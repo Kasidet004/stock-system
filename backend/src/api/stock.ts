@@ -1,0 +1,325 @@
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import type { SessionLookupRepository } from '../auth/guard.js';
+import { createPermissionGuard } from '../auth/guard.js';
+import type { StockAdjustmentActor, StockAdjustmentDetail, StockAdjustmentResult, StockAdjustmentListItem } from '../repositories/stock-adjustment-repository.js';
+import type {
+  DashboardStats,
+  ProductStockDetail,
+  ProductSummary,
+  StockMovementItem,
+  InventoryMetadata,
+  CreateProductResult,
+  StockIssueResult,
+  StockReceiptResult,
+} from '../repositories/stock-repository.js';
+import { StockOperationError } from '../repositories/stock-repository.js';
+import { StockAdjustmentError } from '../repositories/stock-adjustment-repository.js';
+import type { PostgresNotificationRepository } from '../repositories/notification-repository.js';
+import type { StockAdjustmentDraftInput } from '../services/stock-adjustment-service.js';
+import { stockAdjustmentDraftSchema } from '../services/stock-adjustment-service.js';
+import {
+  productSearchSchema,
+  stockMovementQuerySchema,
+  createProductSchema,
+  stockIssueSchema,
+  stockReceiptSchema,
+  type ProductSearchInput,
+  type StockMovementQueryInput,
+  type CreateProductInputSchema,
+  type StockIssueInputSchema,
+  type StockReceiptInputSchema,
+} from '../services/stock-service.js';
+
+export interface StockReadService {
+  searchProducts(filters: ProductSearchInput): Promise<ProductSummary[]>;
+  getProductStock(itemId: string): Promise<ProductStockDetail | null>;
+  getStockMovements(filters: StockMovementQueryInput): Promise<StockMovementItem[]>;
+  getDashboardStats(): Promise<DashboardStats>;
+  exportStockCatalog(filters: ProductSearchInput, exportedBy: string): Promise<{ buffer: Buffer; filename: string }>;
+  getInventoryMetadata(): Promise<InventoryMetadata>;
+  createProduct(creatorId: string, input: CreateProductInputSchema): Promise<CreateProductResult>;
+  issueStock(performedBy: string, input: StockIssueInputSchema): Promise<StockIssueResult>;
+  receiveStock(performedBy: string, input: StockReceiptInputSchema): Promise<StockReceiptResult>;
+}
+
+export interface StockRouteOptions {
+  authRepository: SessionLookupRepository;
+  stockService: StockReadService;
+  adjustmentService: StockAdjustmentServiceApi;
+  notificationRepository?: PostgresNotificationRepository;
+}
+
+const productIdSchema = z.object({ itemId: z.uuid() });
+const adjustmentParamsSchema = z.object({ adjustmentId: z.uuid() });
+const adjustmentLineParamsSchema = z.object({ adjustmentId: z.uuid(), lineId: z.uuid() });
+const quantityAfterSchema = z.object({
+  quantityAfter: z.string().regex(/^(?:0|[1-9]\d{0,8})(?:\.\d{1,3})?$/),
+}).strict();
+
+export interface StockAdjustmentServiceApi {
+  createDraft(actor: StockAdjustmentActor, input: StockAdjustmentDraftInput): Promise<StockAdjustmentResult>;
+  getAdjustment(actor: StockAdjustmentActor, adjustmentId: string): Promise<StockAdjustmentDetail | null>;
+  updateDraftLine(actor: StockAdjustmentActor, adjustmentId: string, lineId: string, quantityAfter: string): Promise<boolean>;
+  approveAdjustment(actor: StockAdjustmentActor, adjustmentId: string): Promise<boolean>;
+  listAdjustments(actor: StockAdjustmentActor): Promise<StockAdjustmentListItem[]>;
+}
+
+function requestActor(userId: string, roles: string[], permissions: string[] = []): StockAdjustmentActor {
+  return {
+    userId,
+    isAdmin: roles.includes('admin'),
+    isStaff: roles.includes('staff'),
+    canRead: permissions.includes('inventory.read'),
+    canCreate: permissions.includes('inventory.create'),
+    canUpdate: permissions.includes('inventory.update'),
+  };
+}
+
+function adjustmentErrorResponse(error: unknown, reply: FastifyReply) {
+  if (error instanceof StockOperationError) {
+    return reply.code(error.statusCode).send({ message: error.message });
+  }
+  if (error instanceof StockAdjustmentError) {
+    return reply.code(error.statusCode).send({ message: error.message });
+  }
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? (error as { code: unknown }).code
+    : undefined;
+  if (code === 'IV002') return reply.code(409).send({ message: 'จำนวนคงเหลือในคลังไม่เพียงพอสำหรับการตัดยอด' });
+  if (code === 'IV003') return reply.code(409).send({ message: 'เอกสารนี้เปลี่ยนแปลงไม่ได้ในสถานะปัจจุบัน' });
+  if (code === '23514') return reply.code(400).send({ message: 'จำนวนสต็อกไม่ถูกต้อง หรือทำให้ยอดคงเหลือติดลบ' });
+  if (code === 'IV004' || code === '23503') {
+    return reply.code(400).send({ message: 'ข้อมูลคลังสินค้าหรือตำแหน่งจัดเก็บไม่ถูกต้องหรือไม่สอดคล้องกับข้อมูลในระบบ' });
+  }
+  return reply.code(500).send({ message: 'ระบบขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง' });
+}
+
+/** Registers authenticated product search and aggregate stock read endpoints. */
+export async function registerStockRoutes(app: FastifyInstance, options: StockRouteOptions): Promise<void> {
+  const readPermission = createPermissionGuard(options.authRepository, 'inventory.read');
+  const createPermission = createPermissionGuard(options.authRepository, 'inventory.create');
+  const updatePermission = createPermissionGuard(options.authRepository, 'inventory.update');
+  const approvePermission = createPermissionGuard(options.authRepository, 'inventory.approve');
+
+  app.get('/api/stock/dashboard', { preHandler: readPermission }, async (_request, reply) => {
+    const stats = await options.stockService.getDashboardStats();
+    return reply.send({ stats });
+  });
+
+  app.get('/api/stock/movements', { preHandler: readPermission }, async (request, reply) => {
+    const parsed = stockMovementQuerySchema.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ message: 'เงื่อนไขค้นหาประวัติไม่ถูกต้อง' });
+    const movements = await options.stockService.getStockMovements(parsed.data);
+    return reply.send({ movements });
+  });
+
+  app.get('/api/stock/export', { preHandler: readPermission }, async (request, reply) => {
+    const parsed = productSearchSchema.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ message: 'เงื่อนไขค้นหาไม่ถูกต้อง' });
+    const principal = request.authPrincipal;
+    const actorName = principal?.userId ?? 'Cirrus Marine Staff';
+    const { buffer, filename } = await options.stockService.exportStockCatalog(parsed.data, actorName);
+    reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    reply.header('Content-Disposition', `attachment; filename="${filename}"`);
+    return reply.send(buffer);
+  });
+
+  app.get('/api/products', { preHandler: readPermission }, async (request, reply) => {
+    const parsed = productSearchSchema.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ message: 'เงื่อนไขค้นหาไม่ถูกต้อง' });
+    const items = await options.stockService.searchProducts(parsed.data);
+    return reply.send({ items });
+  });
+
+  app.get<{ Params: { itemId: string } }>('/api/products/:itemId/stock', { preHandler: readPermission }, async (request, reply) => {
+    const parsed = productIdSchema.safeParse(request.params);
+    if (!parsed.success) return reply.code(400).send({ message: 'รหัสสินค้าไม่ถูกต้อง' });
+    const stock = await options.stockService.getProductStock(parsed.data.itemId);
+    if (!stock) return reply.code(404).send({ message: 'ไม่พบสินค้าที่เปิดใช้งาน' });
+    return reply.send({ stock });
+  });
+
+  app.get('/api/inventory/meta', { preHandler: readPermission }, async (_request, reply) => {
+    const meta = await options.stockService.getInventoryMetadata();
+    return reply.send({ meta });
+  });
+
+  app.post('/api/products', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = createProductSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลสินค้าไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const product = await options.stockService.createProduct(principal.userId, parsed.data);
+      return reply.code(201).send({ product });
+    } catch (error: unknown) {
+      const code = typeof error === 'object' && error !== null && 'code' in error
+        ? (error as { code: unknown }).code
+        : undefined;
+      if (code === '23505') {
+        return reply.code(409).send({ message: 'รหัสสินค้า (Part No.) นี้มีอยู่ในระบบแล้ว' });
+      }
+      const message = error instanceof Error ? error.message : 'ไม่สามารถเพิ่มสินค้าได้';
+      return reply.code(500).send({ message });
+    }
+  });
+
+  app.post('/api/stock/issue', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = stockIssueSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการเบิกจ่ายไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const result = await options.stockService.issueStock(principal.userId, parsed.data);
+      if (options.notificationRepository) {
+        void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+      }
+      return reply.code(200).send({ result });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  app.post('/api/stock/receive', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = stockReceiptSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการรับเข้าไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const result = await options.stockService.receiveStock(principal.userId, parsed.data);
+      if (options.notificationRepository) {
+        void options.notificationRepository.createNotification({
+          userId: principal.userId,
+          title: 'รับพัสดุเข้าคลังสำเร็จ',
+          message: `${result.partName} จำนวน +${result.receivedQuantity} หน่วย (คงเหลือใหม่: ${result.newStock})`,
+          type: 'info',
+          link: '/products',
+        });
+      }
+      return reply.code(200).send({ result });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  app.post('/api/stock/adjustments', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = stockAdjustmentDraftSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลใบปรับสต็อกไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const adjustment = await options.adjustmentService.createDraft(
+        requestActor(principal.userId, principal.roles, principal.permissions), parsed.data,
+      );
+      if (options.notificationRepository) {
+        void options.notificationRepository.broadcastToRole('admin', {
+          title: `มีใบปรับปรุงสต็อกรออนุมัติ: ${adjustment.adjustmentNo}`,
+          message: `เหตุผล: ${parsed.data.reason}`,
+          type: 'reminder',
+          link: '/adjustments',
+        });
+      }
+      return reply.code(201).send({ adjustment });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  app.get('/api/stock/adjustments', { preHandler: readPermission }, async (request, reply) => {
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const adjustments = await options.adjustmentService.listAdjustments(
+        requestActor(principal.userId, principal.roles, principal.permissions),
+      );
+      return reply.send({ adjustments });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  app.get<{ Params: { adjustmentId: string } }>('/api/stock/adjustments/:adjustmentId', { preHandler: readPermission }, async (request, reply) => {
+    const parsed = adjustmentParamsSchema.safeParse(request.params);
+    if (!parsed.success) return reply.code(400).send({ message: 'รหัสใบปรับสต็อกไม่ถูกต้อง' });
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const adjustment = await options.adjustmentService.getAdjustment(
+        requestActor(principal.userId, principal.roles, principal.permissions), parsed.data.adjustmentId,
+      );
+      if (!adjustment) return reply.code(404).send({ message: 'ไม่พบใบปรับสต็อก' });
+      return reply.send({ adjustment });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  app.patch<{ Params: { adjustmentId: string; lineId: string } }>(
+    '/api/stock/adjustments/:adjustmentId/lines/:lineId', { preHandler: updatePermission }, async (request, reply) => {
+      const params = adjustmentLineParamsSchema.safeParse(request.params);
+      const body = quantityAfterSchema.safeParse(request.body);
+      if (!params.success || !body.success) return reply.code(400).send({ message: 'ข้อมูลรายการปรับสต็อกไม่ถูกต้อง' });
+      const principal = request.authPrincipal;
+      if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+      try {
+        const updated = await options.adjustmentService.updateDraftLine(
+          requestActor(principal.userId, principal.roles, principal.permissions),
+          params.data.adjustmentId, params.data.lineId, body.data.quantityAfter,
+        );
+        if (!updated) return reply.code(404).send({ message: 'ไม่พบรายการร่างที่แก้ไขได้' });
+        return reply.send({ updated: true });
+      } catch (error) {
+        return adjustmentErrorResponse(error, reply);
+      }
+    },
+  );
+
+  app.post<{ Params: { adjustmentId: string } }>(
+    '/api/stock/adjustments/:adjustmentId/approve', { preHandler: approvePermission }, async (request, reply) => {
+      const parsed = adjustmentParamsSchema.safeParse(request.params);
+      if (!parsed.success) return reply.code(400).send({ message: 'รหัสใบปรับสต็อกไม่ถูกต้อง' });
+      const principal = request.authPrincipal;
+      if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+      try {
+        const actor = requestActor(principal.userId, principal.roles, principal.permissions);
+        const approved = await options.adjustmentService.approveAdjustment(actor, parsed.data.adjustmentId);
+        if (!approved) return reply.code(409).send({ message: 'ไม่สามารถอนุมัติใบปรับสต็อกนี้ได้' });
+
+        if (options.notificationRepository) {
+          try {
+            const detail = await options.adjustmentService.getAdjustment(actor, parsed.data.adjustmentId);
+            if (detail?.adjustedBy) {
+              void options.notificationRepository.createNotification({
+                userId: detail.adjustedBy,
+                title: `ใบปรับปรุงสต็อกได้รับการอนุมัติแล้ว: ${detail.adjustmentNo}`,
+                message: 'ผู้ดูแลระบบได้อนุมัติและปรับปรุงยอดสต็อกจริงเรียบร้อยแล้ว',
+                type: 'success',
+                link: '/adjustments',
+              });
+            }
+            void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+          } catch {
+            // non-critical notification error
+          }
+        }
+
+        return reply.send({ approved: true });
+      } catch (error) {
+        return adjustmentErrorResponse(error, reply);
+      }
+    },
+  );
+}

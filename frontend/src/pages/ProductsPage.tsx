@@ -1,0 +1,1085 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { api } from '../lib/api';
+import type { Product, ProductStockDetail, StockMovementItem, InventoryMetadata } from '../types';
+import {
+  Search,
+  Package,
+  AlertTriangle,
+  Building2,
+  X,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  FileSpreadsheet,
+  History,
+  Plus,
+  PackageMinus,
+  PackagePlus,
+  CheckCircle2,
+  AlertCircle,
+  Filter,
+  XCircle,
+} from 'lucide-react';
+import { IssueStockModal } from '../components/IssueStockModal';
+import { ReceiveStockModal } from '../components/ReceiveStockModal';
+
+export interface ProductsPageProps {
+  initialSearch?: string;
+  initialStockStatus?: 'all' | 'normal' | 'low_stock' | 'out_of_stock';
+}
+
+export const ProductsPage: React.FC<ProductsPageProps> = ({
+  initialSearch = '',
+  initialStockStatus = 'all',
+}) => {
+  const { hasPermission } = useAuth();
+  const { t, locale } = useLanguage();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [stockStatus, setStockStatus] = useState<'all' | 'normal' | 'low_stock' | 'out_of_stock'>(initialStockStatus);
+  const [exporting, setExporting] = useState(false);
+  const [page, setPage] = useState(0);
+  const limit = 15;
+
+  // Add Product Modal
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [meta, setMeta] = useState<InventoryMetadata | null>(null);
+  const [loadingMeta, setLoadingMeta] = useState(false);
+  const [submittingAdd, setSubmittingAdd] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addSuccess, setAddSuccess] = useState<string | null>(null);
+
+  const [formData, setFormData] = useState({
+    partName: '',
+    partNo: '',
+    barcode: '',
+    itemType: 'part',
+    categoryId: '',
+    unitId: '',
+    brandId: '',
+    unitCost: '0',
+    unitSellPrice: '0',
+    reorderPoint: '',
+    initialStock: '0',
+    warehouseId: '',
+  });
+
+  // Stock Detail Modal
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [stockDetail, setStockDetail] = useState<ProductStockDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [modalTab, setModalTab] = useState<'warehouses' | 'movements'>('warehouses');
+  const [movements, setMovements] = useState<StockMovementItem[]>([]);
+
+  // Issue & Receive Modals
+  const [showIssueModal, setShowIssueModal] = useState(false);
+  const [issueTargetProduct, setIssueTargetProduct] = useState<Product | null>(null);
+  const [showReceiveModal, setShowReceiveModal] = useState(false);
+  const [receiveTargetProduct, setReceiveTargetProduct] = useState<Product | null>(null);
+
+  useEffect(() => {
+    if (initialSearch) {
+      setSearchTerm(initialSearch);
+      setPage(0);
+    }
+  }, [initialSearch]);
+
+  const loadProducts = useCallback(async (query: string, pageNum: number, status: string = 'all') => {
+    setLoading(true);
+    try {
+      const data = await api.searchProducts({
+        q: query || undefined,
+        stockStatus: status !== 'all' ? status : undefined,
+        limit,
+        offset: pageNum * limit,
+      });
+      setProducts(data.items);
+    } catch (err) {
+      console.error('Failed to load products', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [limit]);
+
+  useEffect(() => {
+    if (initialStockStatus) {
+      setStockStatus(initialStockStatus);
+      setPage(0);
+    }
+  }, [initialStockStatus]);
+
+  useEffect(() => {
+    loadProducts(searchTerm, page, stockStatus);
+  }, [loadProducts, searchTerm, page, stockStatus]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPage(0);
+    loadProducts(searchTerm, 0, stockStatus);
+  };
+
+  const handleOpenStockDetail = async (product: Product) => {
+    setSelectedProduct(product);
+    setModalTab('warehouses');
+    setLoadingDetail(true);
+    setMovements([]);
+    try {
+      const [detail, movs] = await Promise.all([
+        api.getProductStock(product.id),
+        api.getStockMovements({ itemId: product.id, limit: 30 }),
+      ]);
+      setStockDetail(detail);
+      setMovements(movs);
+    } catch (err) {
+      console.error('Failed to load stock detail or movements', err);
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  const handleCloseDetail = () => {
+    setSelectedProduct(null);
+    setStockDetail(null);
+    setMovements([]);
+  };
+
+  const handleExport = async () => {
+    try {
+      setExporting(true);
+      await api.downloadStockExcel({
+        q: searchTerm || undefined,
+        stockStatus: stockStatus !== 'all' ? stockStatus : undefined,
+      });
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'ดาวน์โหลด Excel ไม่สำเร็จ');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleOpenAddModal = async () => {
+    setShowAddModal(true);
+    setAddError(null);
+    setAddSuccess(null);
+    if (!meta) {
+      setLoadingMeta(true);
+      try {
+        const m = await api.getInventoryMeta();
+        setMeta(m);
+        setFormData((prev) => ({
+          ...prev,
+          categoryId: prev.categoryId || m.categories[0]?.id || '',
+          unitId: prev.unitId || m.units[0]?.id || '',
+          brandId: prev.brandId || m.brands[0]?.id || '',
+          warehouseId: prev.warehouseId || m.warehouses[0]?.id || '',
+        }));
+      } catch (err: unknown) {
+        setAddError(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลตัวเลือกได้');
+      } finally {
+        setLoadingMeta(false);
+      }
+    }
+  };
+
+  const handleCreateProductSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddError(null);
+    setAddSuccess(null);
+    setSubmittingAdd(true);
+    try {
+      await api.createProduct({
+        partName: formData.partName.trim(),
+        partNo: formData.partNo.trim(),
+        barcode: formData.barcode.trim() || null,
+        itemType: formData.itemType,
+        categoryId: formData.categoryId,
+        unitId: formData.unitId,
+        brandId: formData.brandId || null,
+        unitCost: Number(formData.unitCost) || 0,
+        unitSellPrice: Number(formData.unitSellPrice) || 0,
+        reorderPoint: formData.reorderPoint !== '' ? Number(formData.reorderPoint) : null,
+        initialStock: Number(formData.initialStock) || 0,
+        warehouseId: Number(formData.initialStock) > 0 ? formData.warehouseId : null,
+      });
+
+      setAddSuccess('บันทึกเพิ่มสินค้าใหม่สำเร็จเรียบร้อยแล้ว');
+      loadProducts(searchTerm, page);
+      setTimeout(() => {
+        setShowAddModal(false);
+        setAddSuccess(null);
+        setFormData({
+          partName: '',
+          partNo: '',
+          barcode: '',
+          itemType: 'part',
+          categoryId: meta?.categories[0]?.id || '',
+          unitId: meta?.units[0]?.id || '',
+          brandId: meta?.brands[0]?.id || '',
+          unitCost: '0',
+          unitSellPrice: '0',
+          reorderPoint: '',
+          initialStock: '0',
+          warehouseId: meta?.warehouses[0]?.id || '',
+        });
+      }, 1200);
+    } catch (err: unknown) {
+      setAddError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการบันทึกสินค้า');
+    } finally {
+      setSubmittingAdd(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+            <Package className="w-7 h-7 text-sky-600" />
+            <span>{t.prodTitle}</span>
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {t.prodSubtitle}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {hasPermission('inventory.create') && (
+            <>
+              <button
+                onClick={() => {
+                  setIssueTargetProduct(null);
+                  setShowIssueModal(true);
+                }}
+                className="flex items-center gap-2 px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
+              >
+                <PackageMinus className="w-4 h-4" />
+                <span>{t.prodBtnIssue}</span>
+              </button>
+              <button
+                onClick={() => {
+                  setReceiveTargetProduct(null);
+                  setShowReceiveModal(true);
+                }}
+                className="flex items-center gap-2 px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
+              >
+                <PackagePlus className="w-4 h-4" />
+                <span>{t.prodBtnReceive}</span>
+              </button>
+              <button
+                onClick={handleOpenAddModal}
+                className="flex items-center gap-2 px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t.prodBtnAdd}</span>
+              </button>
+            </>
+          )}
+          <button
+            onClick={handleExport}
+            disabled={exporting}
+            className="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>{exporting ? t.loading : t.prodBtnExport}</span>
+          </button>
+          <button
+            onClick={() => loadProducts(searchTerm, page, stockStatus)}
+            className="flex items-center gap-2 px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 text-sm font-medium rounded-xl border border-slate-200 shadow-sm transition-all"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>{t.refresh}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search & Stock Status Filters */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <form onSubmit={handleSearchSubmit} className="flex gap-3">
+          <div className="relative flex-1">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <Search className="w-5 h-5" />
+            </div>
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={t.prodSearchPlaceholder}
+              className="w-full pl-11 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-all"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-medium rounded-xl text-sm shadow-md shadow-sky-600/20 transition-all whitespace-nowrap cursor-pointer"
+          >
+            {t.search}
+          </button>
+        </form>
+
+        {/* Filter Chips for Stock Status */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+          <span className="font-semibold text-slate-500 mr-1 flex items-center gap-1">
+            <Filter className="w-3.5 h-3.5" />
+            <span>{t.prodFilterStock}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => { setStockStatus('all'); setPage(0); }}
+            className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+              stockStatus === 'all'
+                ? 'bg-slate-800 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            {t.prodFilterAll}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStockStatus('normal'); setPage(0); }}
+            className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+              stockStatus === 'normal'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60'
+            }`}
+          >
+            {t.prodFilterNormal}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStockStatus('low_stock'); setPage(0); }}
+            className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+              stockStatus === 'low_stock'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/60'
+            }`}
+          >
+            {t.prodFilterLow}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStockStatus('out_of_stock'); setPage(0); }}
+            className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+              stockStatus === 'out_of_stock'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60'
+            }`}
+          >
+            {t.prodFilterEmpty}
+          </button>
+        </div>
+      </div>
+
+      {/* Products Table Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm text-slate-600">
+            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-500 tracking-wider">
+              <tr>
+                <th className="px-5 py-3.5 whitespace-nowrap">{t.prodTableSku}</th>
+                <th className="px-5 py-3.5 min-w-[200px]">{t.prodTableName}</th>
+                <th className="px-5 py-3.5 min-w-[150px]">{t.prodTableCategory}</th>
+                <th className="px-5 py-3.5 text-right whitespace-nowrap">{t.prodTableQty}</th>
+                <th className="px-5 py-3.5 text-right whitespace-nowrap">{t.prodTableReorderPoint}</th>
+                <th className="px-5 py-3.5 text-center whitespace-nowrap">{t.prodTableStatus}</th>
+                <th className="px-5 py-3.5 text-center whitespace-nowrap min-w-[180px]">{t.prodTableStockManage}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading && products.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                    <div className="flex flex-col items-center gap-2">
+                      <RefreshCw className="w-6 h-6 animate-spin text-sky-500" />
+                      <span>{t.loading}</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : products.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                    {t.prodNoData}
+                  </td>
+                </tr>
+              ) : (
+                products.map((p) => {
+                  const availableNum = Number(p.quantityAvailable ?? p.quantityOnHand);
+                  const reorderNum = p.reorderPoint !== null ? Number(p.reorderPoint) : null;
+                  const isOutOfStock = availableNum <= 0;
+                  const isLowStock = !isOutOfStock && reorderNum !== null && availableNum <= reorderNum;
+
+                  return (
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-5 py-4 font-mono font-medium text-slate-800 whitespace-nowrap">
+                        {p.partNo || '-'}
+                      </td>
+                      <td className="px-5 py-4 font-medium text-slate-800">
+                        <div>{p.partName}</div>
+                        {p.barcode && (
+                          <div className="text-xs text-slate-400 font-mono mt-0.5">
+                            Barcode: {p.barcode}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-slate-500">
+                        <div>{p.categoryName || '-'}</div>
+                        {p.brandName && (
+                          <div className="text-xs text-slate-400">{t.prodTableBrand}: {p.brandName}</div>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-right whitespace-nowrap">
+                        <span
+                          className={`font-mono ${
+                            isOutOfStock
+                              ? 'font-bold text-rose-600'
+                              : isLowStock
+                              ? 'font-semibold text-amber-600'
+                              : 'font-semibold text-slate-800'
+                          }`}
+                        >
+                          {p.quantityOnHand}
+                        </span>{' '}
+                        <span className="text-xs text-slate-400">{p.unitAbbreviation || t.itemsUnit}</span>
+                      </td>
+                      <td className="px-5 py-4 text-right font-mono text-slate-500 whitespace-nowrap">
+                        {p.reorderPoint ? `${p.reorderPoint} ${p.unitAbbreviation || ''}` : '-'}
+                      </td>
+                      <td className="px-5 py-4 text-center whitespace-nowrap">
+                        {isOutOfStock ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+                            <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                            {t.statusOutOfStock}
+                          </span>
+                        ) : isLowStock ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                            {t.statusLowStock}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            {t.statusNormal}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-center whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1.5">
+                          {hasPermission('inventory.create') && (
+                            <>
+                              <button
+                                onClick={() => {
+                                  setIssueTargetProduct(p);
+                                  setShowIssueModal(true);
+                                }}
+                                title="เบิกจ่ายพัสดุนี้"
+                                className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-xs font-semibold rounded-lg transition-all flex items-center gap-1"
+                              >
+                                <PackageMinus className="w-3.5 h-3.5" />
+                                <span>เบิก</span>
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setReceiveTargetProduct(p);
+                                  setShowReceiveModal(true);
+                                }}
+                                title="รับพัสดุนี้เข้าคลัง"
+                                className="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/80 text-xs font-semibold rounded-lg transition-all flex items-center gap-1"
+                              >
+                                <PackagePlus className="w-3.5 h-3.5" />
+                                <span>รับเข้า</span>
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={() => handleOpenStockDetail(p)}
+                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-sky-50 hover:text-sky-600 text-slate-600 text-xs font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer"
+                          >
+                            {t.prodViewStock}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+          <div>
+            {t.total} {products.length} {t.itemsUnit} ({t.pageText} {page + 1})
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              disabled={page === 0 || loading}
+              className="p-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 transition-all cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setPage((p) => p + 1)}
+              disabled={products.length < limit || loading}
+              className="p-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 transition-all cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Stock Detail Modal */}
+      {selectedProduct && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCloseDetail();
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-scale-up">
+            {/* Modal Header */}
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-sky-100 text-sky-700 rounded-xl">
+                  <Package className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-slate-800">
+                      {selectedProduct.partName}
+                    </h3>
+                    {stockDetail && (
+                      Number(stockDetail.quantityAvailable) <= 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          <XCircle className="w-3 h-3 text-rose-600" />
+                          สินค้าหมด
+                        </span>
+                      ) : selectedProduct.reorderPoint !== null && Number(stockDetail.quantityAvailable) <= Number(selectedProduct.reorderPoint) ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          <AlertTriangle className="w-3 h-3 text-amber-600" />
+                          สินค้าใกล้หมด
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          ปกติ
+                        </span>
+                      )
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                    <span>รหัส: {selectedProduct.partNo || '-'}</span>
+                    <span>| หมวดหมู่: {selectedProduct.categoryName || '-'}</span>
+                    {selectedProduct.unitSellPrice && (
+                      <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-semibold font-sans">
+                        ราคาขาย: ฿{Number(selectedProduct.unitSellPrice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {hasPermission('inventory.create') && (
+                  <>
+                    <button
+                      onClick={() => {
+                        setIssueTargetProduct(selectedProduct);
+                        setShowIssueModal(true);
+                      }}
+                      className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow-sm transition-all"
+                    >
+                      <PackageMinus className="w-3.5 h-3.5" />
+                      <span>{t.prodBtnIssueThis}</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setReceiveTargetProduct(selectedProduct);
+                        setShowReceiveModal(true);
+                      }}
+                      className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow-sm transition-all"
+                    >
+                      <PackagePlus className="w-3.5 h-3.5" />
+                      <span>{t.prodBtnReceiveThis}</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={handleCloseDetail}
+                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Navigation Tabs */}
+            <div className="flex border-b border-slate-200 px-6 pt-3 bg-white gap-4">
+              <button
+                onClick={() => setModalTab('warehouses')}
+                className={`pb-2.5 text-xs font-semibold flex items-center gap-1.5 transition-colors border-b-2 ${
+                  modalTab === 'warehouses'
+                    ? 'border-sky-600 text-sky-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <Building2 className="w-4 h-4" />
+                <span>{t.prodTabWarehouses}</span>
+              </button>
+              <button
+                onClick={() => setModalTab('movements')}
+                className={`pb-2.5 text-xs font-semibold flex items-center gap-1.5 transition-colors border-b-2 ${
+                  modalTab === 'movements'
+                    ? 'border-sky-600 text-sky-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <History className="w-4 h-4" />
+                <span>{t.prodTabMovements}</span>
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-6 flex-1">
+              {modalTab === 'warehouses' ? (
+                <div>
+                  <div className="grid grid-cols-3 gap-3 mb-6">
+                    <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-center">
+                      <div className="text-xs text-slate-500 font-medium">{t.prodOnHandCol}</div>
+                      <div className="text-lg font-bold text-slate-800 font-mono mt-1">
+                        {stockDetail ? stockDetail.quantityOnHand : '...'}
+                      </div>
+                    </div>
+                    <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-center">
+                      <div className="text-xs text-slate-500 font-medium">{t.prodReservedCol}</div>
+                      <div className="text-lg font-bold text-amber-600 font-mono mt-1">
+                        {stockDetail ? stockDetail.quantityReserved : '...'}
+                      </div>
+                    </div>
+                    <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-center">
+                      <div className="text-xs text-slate-500 font-medium">{t.prodAvailableCol}</div>
+                      <div className="text-lg font-bold text-emerald-600 font-mono mt-1">
+                        {stockDetail ? stockDetail.quantityAvailable : '...'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-sky-600" />
+                    <span>{t.prodWhListTitle}</span>
+                  </h4>
+
+                  {loadingDetail ? (
+                    <div className="py-8 text-center text-slate-400 flex flex-col items-center gap-2">
+                      <RefreshCw className="w-5 h-5 animate-spin text-sky-500" />
+                      <span className="text-xs">{t.prodLoadingStock}</span>
+                    </div>
+                  ) : !stockDetail || stockDetail.warehouses.length === 0 ? (
+                    <div className="p-4 bg-slate-50 rounded-xl text-center text-slate-400 text-sm border border-slate-200">
+                      {t.prodNoStockWh}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                          <tr>
+                            <th className="py-2.5 px-3">{t.prodWhNameCol}</th>
+                            <th className="py-2.5 px-3 text-right">{t.prodOnHandCol}</th>
+                            <th className="py-2.5 px-3 text-right">{t.prodReservedCol}</th>
+                            <th className="py-2.5 px-3 text-right">{t.prodAvailableCol}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {stockDetail.warehouses.map((wh) => (
+                            <tr key={wh.warehouseId} className="hover:bg-slate-50/60">
+                              <td className="py-2.5 px-3 font-medium text-slate-700">{wh.warehouseName}</td>
+                              <td className="py-2.5 px-3 text-right font-mono text-slate-800">{wh.quantityOnHand}</td>
+                              <td className="py-2.5 px-3 text-right font-mono text-amber-600">{wh.quantityReserved}</td>
+                              <td className="py-2.5 px-3 text-right font-mono font-semibold text-emerald-600">{wh.quantityAvailable}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                    <History className="w-4 h-4 text-sky-600" />
+                    <span>{t.prodLedgerTitle}</span>
+                  </h4>
+
+                  {loadingDetail ? (
+                    <div className="py-8 text-center text-slate-400 flex flex-col items-center gap-2">
+                      <RefreshCw className="w-5 h-5 animate-spin text-sky-500" />
+                      <span className="text-xs">{t.prodLoadingLedger}</span>
+                    </div>
+                  ) : movements.length === 0 ? (
+                    <div className="p-4 bg-slate-50 rounded-xl text-center text-slate-400 text-sm border border-slate-200">
+                      {t.prodDetailNoHistory}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                          <tr>
+                            <th className="py-2.5 px-3 whitespace-nowrap">{t.dashColDateTime}</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">{t.dashColType}</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">{t.dashColWarehouse}</th>
+                            <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.dashColQty}</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">{t.dashColPerformer}</th>
+                            <th className="py-2.5 px-3 min-w-[150px]">{t.dashColNotes}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {movements.map((m) => {
+                            const isPositive = Number(m.quantity) > 0;
+                            return (
+                              <tr key={m.id} className="hover:bg-slate-50/60">
+                                <td className="py-2.5 px-3 whitespace-nowrap text-slate-500 font-mono">
+                                  {new Date(m.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}
+                                </td>
+                                <td className="py-2.5 px-3 whitespace-nowrap">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-700 font-medium whitespace-nowrap">
+                                    {m.movementType === 'receipt' ? t.movReceipt :
+                                     m.movementType === 'issue' ? t.movIssue :
+                                     m.movementType === 'adjustment' ? t.movAdjustment :
+                                     m.movementType}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{m.warehouseName}</td>
+                                <td className="py-2.5 px-3 text-right font-mono font-semibold whitespace-nowrap">
+                                  <span className={isPositive ? 'text-emerald-600' : 'text-rose-600'}>
+                                    {isPositive ? `+${m.quantity}` : m.quantity}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{m.performerName || '-'}</td>
+                                <td className="py-2.5 px-3 text-slate-500 truncate max-w-[150px]">{m.notes || '-'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                onClick={handleCloseDetail}
+                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-medium rounded-xl transition-colors"
+              >
+                {t.prodCloseWindow}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Add Product Modal */}
+      {showAddModal && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddModal(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-scale-up">
+            {/* Modal Header */}
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-sky-100 text-sky-700 rounded-xl">
+                  <Package className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800">
+                    {t.prodAddModalTitle}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {t.prodAddModalSubtitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleCreateProductSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+              {addError && (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm flex items-center gap-2">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <span>{addError}</span>
+                </div>
+              )}
+              {addSuccess && (
+                <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-sm flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+                  <span>{addSuccess}</span>
+                </div>
+              )}
+
+              {loadingMeta ? (
+                <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
+                  <RefreshCw className="w-6 h-6 animate-spin text-sky-500" />
+                  <span className="text-sm">{t.loading}</span>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddPartNo} <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.partNo}
+                        onChange={(e) => setFormData({ ...formData, partNo: e.target.value })}
+                        placeholder="เช่น STL-SS400-06"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddBarcode}
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.barcode}
+                        onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
+                        placeholder="เช่น 8851234000018"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                      {t.prodAddPartName} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.partName}
+                      onChange={(e) => setFormData({ ...formData, partName: e.target.value })}
+                      placeholder="เช่น เหล็กแผ่นต่อเรือ SS400 (6x1500x6000 mm)"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddCategory} <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        required
+                        value={formData.categoryId}
+                        onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      >
+                        {meta?.categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddUnit} <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        required
+                        value={formData.unitId}
+                        onChange={(e) => setFormData({ ...formData, unitId: e.target.value })}
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      >
+                        {meta?.units.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.name} ({u.abbreviation})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddBrand}
+                      </label>
+                      <select
+                        value={formData.brandId}
+                        onChange={(e) => setFormData({ ...formData, brandId: e.target.value })}
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      >
+                        <option value="">{t.prodAddUnspecified}</option>
+                        {meta?.brands.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddCost}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.unitCost}
+                        onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddPrice}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.unitSellPrice}
+                        onChange={(e) => setFormData({ ...formData, unitSellPrice: e.target.value })}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {t.prodAddReorder}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={formData.reorderPoint}
+                        onChange={(e) => setFormData({ ...formData, reorderPoint: e.target.value })}
+                        placeholder="10"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Initial Stock Section */}
+                  <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                    <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Layers className="w-4 h-4 text-sky-600" />
+                      <span>{t.prodAddInitialStockTitle}</span>
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {t.prodAddInitialQty}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={formData.initialStock}
+                          onChange={(e) => setFormData({ ...formData, initialStock: e.target.value })}
+                          className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          {t.prodAddWarehouse}
+                        </label>
+                        <select
+                          disabled={Number(formData.initialStock) <= 0}
+                          value={formData.warehouseId}
+                          onChange={(e) => setFormData({ ...formData, warehouseId: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-50"
+                        >
+                          {meta?.warehouses.map((w) => (
+                            <option key={w.id} value={w.id}>
+                              {w.name} ({w.code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Modal Buttons */}
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-medium transition-colors"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingAdd || loadingMeta}
+                  className="px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-sm font-medium shadow-md shadow-sky-600/20 transition-all disabled:opacity-50 flex items-center gap-2"
+                >
+                  {submittingAdd && <RefreshCw className="w-4 h-4 animate-spin" />}
+                  <span>{submittingAdd ? t.prodAddSaving : t.prodAddBtnSave}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Issue Stock Modal */}
+      <IssueStockModal
+        isOpen={showIssueModal}
+        onClose={() => {
+          setShowIssueModal(false);
+          setIssueTargetProduct(null);
+        }}
+        onSuccess={() => {
+          loadProducts(searchTerm, page, stockStatus);
+          if (selectedProduct) {
+            handleOpenStockDetail(selectedProduct);
+          }
+        }}
+        preselectedProduct={issueTargetProduct}
+        products={products}
+      />
+
+      {/* Receive Stock Modal */}
+      <ReceiveStockModal
+        isOpen={showReceiveModal}
+        onClose={() => {
+          setShowReceiveModal(false);
+          setReceiveTargetProduct(null);
+        }}
+        onSuccess={() => {
+          loadProducts(searchTerm, page, stockStatus);
+          if (selectedProduct) {
+            handleOpenStockDetail(selectedProduct);
+          }
+        }}
+        preselectedProduct={receiveTargetProduct}
+        products={products}
+      />
+    </div>
+  );
+};

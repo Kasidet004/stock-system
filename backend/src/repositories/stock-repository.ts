@@ -1,0 +1,920 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+
+export interface InventoryCategoryItem {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface InventoryUnitItem {
+  id: string;
+  name: string;
+  abbreviation: string;
+}
+
+export interface InventoryBrandItem {
+  id: string;
+  name: string;
+}
+
+export interface InventoryWarehouseItem {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface InventoryMetadata {
+  categories: InventoryCategoryItem[];
+  units: InventoryUnitItem[];
+  brands: InventoryBrandItem[];
+  warehouses: InventoryWarehouseItem[];
+}
+
+export interface CreateProductInput {
+  partName: string;
+  partNo: string;
+  barcode?: string | null | undefined;
+  itemType?: string | undefined;
+  categoryId: string;
+  unitId: string;
+  brandId?: string | null | undefined;
+  unitCost?: number | string | undefined;
+  unitSellPrice?: number | string | undefined;
+  reorderPoint?: number | string | null | undefined;
+  initialStock?: number | string | null | undefined;
+  warehouseId?: string | null | undefined;
+}
+
+export interface CreateProductResult {
+  id: string;
+  partName: string;
+  partNo: string;
+}
+
+export class StockOperationError extends Error {
+  constructor(readonly statusCode: number, message: string) {
+    super(message);
+    this.name = 'StockOperationError';
+  }
+}
+
+export interface StockIssueInput {
+  itemId: string;
+  warehouseId: string;
+  locationId?: string | undefined;
+  quantity: string | number;
+  recipientName: string;
+  reason?: string | undefined;
+  performedBy: string;
+}
+
+export interface StockIssueResult {
+  movementId: string;
+  itemId: string;
+  partName: string;
+  warehouseId: string;
+  issuedQuantity: string;
+  remainingStock: string;
+}
+
+export interface StockReceiptInput {
+  itemId: string;
+  warehouseId: string;
+  locationId?: string | undefined;
+  quantity: string | number;
+  unitCost?: string | number | undefined;
+  unitSellPrice?: string | number | undefined;
+  supplierName?: string | undefined;
+  notes?: string | undefined;
+  performedBy: string;
+}
+
+export interface StockReceiptResult {
+  movementId: string;
+  itemId: string;
+  partName: string;
+  warehouseId: string;
+  receivedQuantity: string;
+  newStock: string;
+}
+
+export interface ProductSearchFilters {
+  q?: string | undefined;
+  categoryId?: string | undefined;
+  brandId?: string | undefined;
+  equivalentGroupId?: string | undefined;
+  itemType?: string | undefined;
+  stockStatus?: 'all' | 'normal' | 'low_stock' | 'out_of_stock' | undefined;
+  limit: number;
+  offset: number;
+}
+
+export interface ProductSummary {
+  id: string;
+  partName: string;
+  partNo: string | null;
+  barcode: string | null;
+  itemType: string;
+  categoryName: string | null;
+  brandName: string | null;
+  equivalentGroupId: string | null;
+  unitAbbreviation: string | null;
+  trackingType: string;
+  reorderPoint: string | null;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+}
+
+export interface WarehouseStockSummary {
+  warehouseId: string;
+  warehouseName: string;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+}
+
+export interface ProductStockDetail {
+  itemId: string;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+  warehouses: WarehouseStockSummary[];
+}
+
+export interface StockMovementItem {
+  id: string;
+  itemId: string;
+  partName: string;
+  partNo: string | null;
+  warehouseId: string;
+  warehouseName: string;
+  movementType: string;
+  quantity: string;
+  referenceType: string;
+  referenceId: string | null;
+  performedBy: string | null;
+  performerName: string | null;
+  notes: string | null;
+  createdAt: Date;
+}
+
+export interface StockMovementFilters {
+  itemId?: string | undefined;
+  warehouseId?: string | undefined;
+  limit: number;
+  offset: number;
+}
+
+export interface DailyMovementStat {
+  date: string;
+  label: string;
+  receipts: number;
+  issues: number;
+  adjustments: number;
+}
+
+export interface TopMovingItemStat {
+  id: string;
+  partName: string;
+  partNo: string | null;
+  unitAbbreviation: string | null;
+  totalQuantity: number;
+  remainingStock: number;
+}
+
+export interface WarehouseDistributionStat {
+  id: string;
+  name: string;
+  code: string | null;
+  itemCount: number;
+  totalQuantity: number;
+}
+
+export interface CategoryDistributionStat {
+  categoryName: string;
+  itemCount: number;
+  totalQuantity: number;
+}
+
+export interface DashboardStats {
+  totalItems: number;
+  pendingAdjustments: number;
+  lowStockItems: number;
+  outOfStockItems: number;
+  normalStockItems?: number;
+  recentMovements: StockMovementItem[];
+  dailyMovements?: DailyMovementStat[];
+  topFastMovingItems?: TopMovingItemStat[];
+  warehouseDistribution?: WarehouseDistributionStat[];
+  categoryDistribution?: CategoryDistributionStat[];
+}
+
+function escapeSearchTerm(value: string): string {
+  return `%${value.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_')}%`;
+}
+
+/** Reads safe product fields and on-hand summaries from the existing inventory schema. */
+export class PostgresStockRepository {
+  constructor(private readonly pool: Pool) {}
+
+  async searchProducts(filters: ProductSearchFilters): Promise<ProductSummary[]> {
+    const searchPattern = filters.q ? escapeSearchTerm(filters.q) : null;
+    let havingClause = '';
+    if (filters.stockStatus === 'low_stock') {
+      havingClause = `HAVING COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000) > 0 
+                      AND item.reorder_point IS NOT NULL 
+                      AND COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000) <= item.reorder_point`;
+    } else if (filters.stockStatus === 'out_of_stock') {
+      havingClause = 'HAVING COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000) <= 0';
+    } else if (filters.stockStatus === 'normal') {
+      havingClause = `HAVING COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000) > 0 
+                      AND (item.reorder_point IS NULL OR COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000) > item.reorder_point)`;
+    }
+
+    const result = await this.pool.query<ProductSummary>(
+      `WITH matched_groups AS (
+         SELECT DISTINCT item.equivalent_group_id
+         FROM inventory.items AS item
+         LEFT JOIN inventory.item_categories AS category ON category.id = item.category_id
+         LEFT JOIN inventory.brands AS brand ON brand.id = item.brand_id
+         WHERE item.is_active = true
+           AND $1::text IS NOT NULL
+           AND item.equivalent_group_id IS NOT NULL
+           AND (item.part_name ILIKE $1 ESCAPE '!'
+             OR COALESCE(item.part_no, '') ILIKE $1 ESCAPE '!'
+             OR COALESCE(item.barcode, '') ILIKE $1 ESCAPE '!'
+             OR COALESCE(category.name, '') ILIKE $1 ESCAPE '!'
+             OR COALESCE(brand.name, '') ILIKE $1 ESCAPE '!')
+       )
+       SELECT item.id,
+              item.part_name AS "partName",
+              item.part_no AS "partNo",
+              item.barcode,
+              item.item_type AS "itemType",
+              category.name AS "categoryName",
+              brand.name AS "brandName",
+              item.equivalent_group_id AS "equivalentGroupId",
+              unit.abbreviation AS "unitAbbreviation",
+              item.tracking_type AS "trackingType",
+              item.reorder_point::text AS "reorderPoint",
+              COALESCE(SUM(balance.quantity_on_hand), 0.000)::text AS "quantityOnHand",
+              COALESCE(SUM(balance.quantity_reserved), 0.000)::text AS "quantityReserved",
+              COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000)::text AS "quantityAvailable"
+       FROM inventory.items AS item
+       LEFT JOIN inventory.item_categories AS category ON category.id = item.category_id
+       LEFT JOIN inventory.brands AS brand ON brand.id = item.brand_id
+       LEFT JOIN inventory.units AS unit ON unit.id = item.unit_id
+       LEFT JOIN inventory.stock_balances AS balance ON balance.item_id = item.id
+       WHERE item.is_active = true
+         AND ($2::uuid IS NULL OR item.category_id = $2)
+         AND ($3::uuid IS NULL OR item.brand_id = $3)
+         AND ($4::uuid IS NULL OR item.equivalent_group_id = $4)
+         AND ($5::text IS NULL OR item.item_type = $5)
+         AND ($1::text IS NULL
+           OR item.part_name ILIKE $1 ESCAPE '!'
+           OR COALESCE(item.part_no, '') ILIKE $1 ESCAPE '!'
+           OR COALESCE(item.barcode, '') ILIKE $1 ESCAPE '!'
+           OR COALESCE(category.name, '') ILIKE $1 ESCAPE '!'
+           OR COALESCE(brand.name, '') ILIKE $1 ESCAPE '!'
+           OR item.equivalent_group_id IN (SELECT equivalent_group_id FROM matched_groups))
+       GROUP BY item.id, category.name, brand.name, unit.abbreviation
+       ${havingClause}
+       ORDER BY item.part_name, item.part_no NULLS LAST, item.id
+       LIMIT $6 OFFSET $7`,
+      [searchPattern, filters.categoryId ?? null, filters.brandId ?? null,
+        filters.equivalentGroupId ?? null, filters.itemType ?? null, filters.limit, filters.offset],
+    );
+    return result.rows;
+  }
+
+  async getProductStock(itemId: string): Promise<ProductStockDetail | null> {
+    const itemResult = await this.pool.query<{ id: string }>(
+      'SELECT id FROM inventory.items WHERE id = $1 AND is_active = true',
+      [itemId],
+    );
+    if (!itemResult.rows[0]) return null;
+
+    const warehousesResult = await this.pool.query<WarehouseStockSummary>(
+      `SELECT warehouse.id AS "warehouseId",
+              warehouse.name AS "warehouseName",
+              COALESCE(SUM(balance.quantity_on_hand), 0.000)::text AS "quantityOnHand",
+              COALESCE(SUM(balance.quantity_reserved), 0.000)::text AS "quantityReserved",
+              COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000)::text AS "quantityAvailable"
+       FROM inventory.stock_balances AS balance
+       JOIN inventory.warehouses AS warehouse ON warehouse.id = balance.warehouse_id
+       WHERE balance.item_id = $1
+       GROUP BY warehouse.id, warehouse.name
+       ORDER BY warehouse.name, warehouse.id`,
+      [itemId],
+    );
+    const totalResult = await this.pool.query<{
+      quantityOnHand: string;
+      quantityReserved: string;
+      quantityAvailable: string;
+    }>(
+      `SELECT COALESCE(SUM(quantity_on_hand), 0.000)::text AS "quantityOnHand",
+              COALESCE(SUM(quantity_reserved), 0.000)::text AS "quantityReserved",
+              COALESCE(SUM(quantity_on_hand - quantity_reserved), 0.000)::text AS "quantityAvailable"
+       FROM inventory.stock_balances WHERE item_id = $1`,
+      [itemId],
+    );
+    const totals = totalResult.rows[0];
+    if (!totals) return null;
+
+    return {
+      itemId,
+      ...totals,
+      warehouses: warehousesResult.rows,
+    };
+  }
+
+  async getStockMovements(filters: StockMovementFilters): Promise<StockMovementItem[]> {
+    const result = await this.pool.query<StockMovementItem>(
+      `SELECT ledger.id,
+              ledger.item_id AS "itemId",
+              item.part_name AS "partName",
+              item.part_no AS "partNo",
+              ledger.warehouse_id AS "warehouseId",
+              warehouse.name AS "warehouseName",
+              ledger.movement_type AS "movementType",
+              ledger.quantity::text AS "quantity",
+              ledger.reference_type AS "referenceType",
+              ledger.reference_id AS "referenceId",
+              ledger.performed_by AS "performedBy",
+              u.name AS "performerName",
+              ledger.notes,
+              ledger.created_at AS "createdAt"
+       FROM inventory.stock_ledger AS ledger
+       JOIN inventory.items AS item ON item.id = ledger.item_id
+       JOIN inventory.warehouses AS warehouse ON warehouse.id = ledger.warehouse_id
+       LEFT JOIN core.users AS u ON u.id = ledger.performed_by
+       WHERE ($1::uuid IS NULL OR ledger.item_id = $1)
+         AND ($2::uuid IS NULL OR ledger.warehouse_id = $2)
+       ORDER BY ledger.created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [filters.itemId ?? null, filters.warehouseId ?? null, filters.limit, filters.offset],
+    );
+    return result.rows;
+  }
+
+  async getDashboardStats(): Promise<DashboardStats> {
+    const countsResult = await this.pool.query<{
+      totalItems: number;
+      pendingAdjustments: number;
+      lowStockItems: number;
+      outOfStockItems: number;
+      normalStockItems: number;
+    }>(
+      `SELECT 
+        (SELECT COUNT(*)::int FROM inventory.items WHERE is_active = true) AS "totalItems",
+        (SELECT COUNT(*)::int FROM inventory.stock_adjustments WHERE status = 'draft') AS "pendingAdjustments",
+        (SELECT COUNT(*)::int FROM (
+           SELECT item.id
+           FROM inventory.items item
+           LEFT JOIN inventory.stock_balances b ON b.item_id = item.id
+           WHERE item.is_active = true AND item.reorder_point IS NOT NULL
+           GROUP BY item.id, item.reorder_point
+           HAVING COALESCE(SUM(b.quantity_on_hand), 0) > 0 
+              AND COALESCE(SUM(b.quantity_on_hand), 0) <= item.reorder_point
+        ) t) AS "lowStockItems",
+        (SELECT COUNT(*)::int FROM (
+           SELECT item.id
+           FROM inventory.items item
+           LEFT JOIN inventory.stock_balances b ON b.item_id = item.id
+           WHERE item.is_active = true
+           GROUP BY item.id
+           HAVING COALESCE(SUM(b.quantity_on_hand), 0) <= 0
+        ) t) AS "outOfStockItems",
+        (SELECT COUNT(*)::int FROM (
+           SELECT item.id
+           FROM inventory.items item
+           LEFT JOIN inventory.stock_balances b ON b.item_id = item.id
+           WHERE item.is_active = true
+           GROUP BY item.id, item.reorder_point
+           HAVING COALESCE(SUM(b.quantity_on_hand), 0) > 0
+              AND (item.reorder_point IS NULL OR COALESCE(SUM(b.quantity_on_hand), 0) > item.reorder_point)
+        ) t) AS "normalStockItems"`
+    );
+    const counts = countsResult.rows[0] ?? {
+      totalItems: 0,
+      pendingAdjustments: 0,
+      lowStockItems: 0,
+      outOfStockItems: 0,
+      normalStockItems: 0,
+    };
+
+    // 1. Daily movements for past 7 days
+    const dailyRes = await this.pool.query<{
+      day: string;
+      movement_type: string;
+      qty: string;
+    }>(
+      `SELECT 
+         to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS day,
+         movement_type,
+         SUM(ABS(quantity))::numeric(12,3)::text AS qty
+       FROM inventory.stock_ledger
+       WHERE created_at >= (NOW() AT TIME ZONE 'Asia/Bangkok' - INTERVAL '6 days')::date
+       GROUP BY to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD'), movement_type
+       ORDER BY day ASC`
+    );
+
+    const thaiDays = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+    const now = new Date();
+    const dailyMovements: DailyMovementStat[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000);
+      const ymd = d.toISOString().slice(0, 10);
+      const dayName = thaiDays[d.getDay()] + ' ' + d.getDate();
+
+      let receipts = 0;
+      let issues = 0;
+      let adjustments = 0;
+
+      for (const row of dailyRes.rows) {
+        if (row.day === ymd) {
+          const q = Number(row.qty);
+          if (row.movement_type === 'receipt') receipts += q;
+          else if (row.movement_type === 'issue') issues += q;
+          else if (row.movement_type === 'adjustment') adjustments += q;
+        }
+      }
+
+      dailyMovements.push({
+        date: ymd,
+        label: i === 0 ? `วันนี้ (${dayName})` : dayName,
+        receipts,
+        issues,
+        adjustments,
+      });
+    }
+
+    // 2. Top Fast-Moving Items
+    const topItemsRes = await this.pool.query<{
+      id: string;
+      partName: string;
+      partNo: string | null;
+      unitAbbreviation: string | null;
+      totalQuantity: string;
+      remainingStock: string;
+    }>(
+      `SELECT 
+         item.id,
+         item.part_name AS "partName",
+         item.part_no AS "partNo",
+         u.abbreviation AS "unitAbbreviation",
+         COALESCE(SUM(ABS(l.quantity)), 0)::numeric(12,3)::text AS "totalQuantity",
+         COALESCE(b.total_on_hand, 0)::numeric(12,3)::text AS "remainingStock"
+       FROM inventory.items item
+       JOIN inventory.stock_ledger l ON l.item_id = item.id
+       LEFT JOIN inventory.units u ON u.id = item.unit_id
+       LEFT JOIN (
+         SELECT item_id, SUM(quantity_on_hand - quantity_reserved) AS total_on_hand
+         FROM inventory.stock_balances
+         GROUP BY item_id
+       ) b ON b.item_id = item.id
+       WHERE item.is_active = true
+       GROUP BY item.id, item.part_name, item.part_no, u.abbreviation, b.total_on_hand
+       ORDER BY SUM(ABS(l.quantity)) DESC
+       LIMIT 5`
+    );
+    const topFastMovingItems: TopMovingItemStat[] = topItemsRes.rows.map((r) => ({
+      id: r.id,
+      partName: r.partName,
+      partNo: r.partNo,
+      unitAbbreviation: r.unitAbbreviation,
+      totalQuantity: Number(r.totalQuantity),
+      remainingStock: Number(r.remainingStock),
+    }));
+
+    // 3. Warehouse Distribution
+    const warehouseRes = await this.pool.query<{
+      id: string;
+      name: string;
+      code: string | null;
+      itemCount: number;
+      totalQuantity: string;
+    }>(
+      `SELECT 
+         w.id,
+         w.name,
+         w.code,
+         COUNT(DISTINCT b.item_id)::int AS "itemCount",
+         COALESCE(SUM(b.quantity_on_hand), 0)::numeric(12,3)::text AS "totalQuantity"
+       FROM inventory.warehouses w
+       LEFT JOIN inventory.stock_balances b ON b.warehouse_id = w.id
+       WHERE w.status = 'active' OR w.status IS NULL
+       GROUP BY w.id, w.name, w.code
+       ORDER BY SUM(b.quantity_on_hand) DESC NULLS LAST`
+    );
+    const warehouseDistribution: WarehouseDistributionStat[] = warehouseRes.rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      code: r.code,
+      itemCount: r.itemCount,
+      totalQuantity: Number(r.totalQuantity),
+    }));
+
+    // 4. Category Distribution
+    const categoryRes = await this.pool.query<{
+      categoryName: string;
+      itemCount: number;
+      totalQuantity: string;
+    }>(
+      `SELECT 
+         COALESCE(c.name, 'ไม่ระบุหมวดหมู่') AS "categoryName",
+         COUNT(i.id)::int AS "itemCount",
+         COALESCE(SUM(b.quantity_on_hand), 0)::numeric(12,3)::text AS "totalQuantity"
+       FROM inventory.items i
+       LEFT JOIN inventory.item_categories c ON c.id = i.category_id
+       LEFT JOIN inventory.stock_balances b ON b.item_id = i.id
+       WHERE i.is_active = true
+       GROUP BY c.name
+       ORDER BY COUNT(i.id) DESC, SUM(b.quantity_on_hand) DESC
+       LIMIT 6`
+    );
+    const categoryDistribution: CategoryDistributionStat[] = categoryRes.rows.map((r) => ({
+      categoryName: r.categoryName,
+      itemCount: r.itemCount,
+      totalQuantity: Number(r.totalQuantity),
+    }));
+
+    const recentMovements = await this.getStockMovements({ limit: 10, offset: 0 });
+
+    return {
+      ...counts,
+      recentMovements,
+      dailyMovements,
+      topFastMovingItems,
+      warehouseDistribution,
+      categoryDistribution,
+    };
+  }
+
+  async getInventoryMetadata(): Promise<InventoryMetadata> {
+    const [cats, units, brands, warehouses] = await Promise.all([
+      this.pool.query<InventoryCategoryItem>(
+        'SELECT id, name, code FROM inventory.item_categories ORDER BY name ASC',
+      ),
+      this.pool.query<InventoryUnitItem>(
+        'SELECT id, name, abbreviation FROM inventory.units ORDER BY name ASC',
+      ),
+      this.pool.query<InventoryBrandItem>(
+        'SELECT id, name FROM inventory.brands ORDER BY name ASC',
+      ),
+      this.pool.query<InventoryWarehouseItem>(
+        'SELECT id, name, code FROM inventory.warehouses WHERE status = \'active\' OR status IS NULL ORDER BY name ASC',
+      ),
+    ]);
+    return {
+      categories: cats.rows,
+      units: units.rows,
+      brands: brands.rows,
+      warehouses: warehouses.rows,
+    };
+  }
+
+  async createProduct(creatorId: string, input: CreateProductInput): Promise<CreateProductResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      // Resolve company
+      const companyRes = await client.query<{ id: string }>(
+        'SELECT id FROM inventory.companies LIMIT 1',
+      );
+      const companyId = companyRes.rows[0]?.id;
+      if (!companyId) {
+        throw new Error('ไม่พบข้อมูลบริษัทในระบบ (inventory.companies)');
+      }
+
+      const itemId = randomUUID();
+      const partName = input.partName.trim();
+      const partNo = input.partNo.trim();
+      const barcode = input.barcode ? input.barcode.trim() : null;
+      const itemType = input.itemType || 'part';
+      const unitCost = input.unitCost !== undefined && input.unitCost !== null ? Number(input.unitCost) : 0;
+      const unitSellPrice = input.unitSellPrice !== undefined && input.unitSellPrice !== null ? Number(input.unitSellPrice) : 0;
+      const reorderPoint = input.reorderPoint !== undefined && input.reorderPoint !== null && input.reorderPoint !== '' ? Number(input.reorderPoint) : null;
+      const initialStock = input.initialStock !== undefined && input.initialStock !== null ? Number(input.initialStock) : 0;
+
+      await client.query(
+        `INSERT INTO inventory.items
+          (id, part_name, part_no, barcode, item_type, unit_cost, unit_sell_price,
+           reorder_point, company_id, unit_id, category_id, brand_id, created_by, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true)`,
+        [
+          itemId,
+          partName,
+          partNo,
+          barcode,
+          itemType,
+          unitCost,
+          unitSellPrice,
+          reorderPoint,
+          companyId,
+          input.unitId,
+          input.categoryId,
+          input.brandId || null,
+          creatorId,
+        ],
+      );
+
+      if (initialStock > 0 && input.warehouseId) {
+        const locRes = await client.query<{ id: string }>(
+          `SELECT id FROM inventory.warehouse_locations
+           WHERE warehouse_id = $1 AND is_default = true LIMIT 1`,
+          [input.warehouseId],
+        );
+        let locationId = locRes.rows[0]?.id;
+        if (!locationId) {
+          const anyLoc = await client.query<{ id: string }>(
+            `SELECT id FROM inventory.warehouse_locations
+             WHERE warehouse_id = $1 LIMIT 1`,
+            [input.warehouseId],
+          );
+          locationId = anyLoc.rows[0]?.id;
+        }
+        if (!locationId) {
+          throw new Error('ไม่พบตำแหน่งจัดเก็บ (location) สำหรับคลังสินค้าที่เลือก');
+        }
+
+        const movementId = randomUUID();
+        await client.query(
+          `INSERT INTO inventory.stock_ledger
+             (id, item_id, warehouse_id, location_id, movement_type, quantity,
+              unit_cost_at_movement, reference_type, performed_by, notes)
+           VALUES ($1, $2, $3, $4, 'receipt', $5, $6, 'manual', $7, 'Initial Stock / ยอดยกมารับเข้าเริ่มต้น')`,
+          [
+            movementId,
+            itemId,
+            input.warehouseId,
+            locationId,
+            initialStock,
+            unitCost,
+            creatorId,
+          ],
+        );
+      }
+
+      await client.query('COMMIT');
+      return { id: itemId, partName, partNo };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async recordStockIssue(input: StockIssueInput): Promise<StockIssueResult> {
+    const client = await this.pool.connect();
+    const quantityNum = Number(input.quantity);
+    if (isNaN(quantityNum) || quantityNum <= 0) {
+      throw new StockOperationError(400, 'จำนวนที่เบิกต้องเป็นตัวเลขมากกว่า 0');
+    }
+
+    try {
+      await client.query('BEGIN');
+
+      const itemRes = await client.query<{ part_name: string; is_active: boolean }>(
+        `SELECT part_name, is_active FROM inventory.items WHERE id = $1`,
+        [input.itemId],
+      );
+      const item = itemRes.rows[0];
+      if (!item || !item.is_active) {
+        throw new StockOperationError(404, 'ไม่พบสินค้าที่เปิดใช้งาน');
+      }
+
+      const balRes = await client.query<{ onHand: string; reserved: string }>(
+        `SELECT COALESCE(SUM(quantity_on_hand), 0)::text AS "onHand",
+                COALESCE(SUM(quantity_reserved), 0)::text AS "reserved"
+         FROM inventory.stock_balances
+         WHERE item_id = $1 AND warehouse_id = $2`,
+        [input.itemId, input.warehouseId],
+      );
+      const onHand = Number(balRes.rows[0]?.onHand ?? '0');
+      const reserved = Number(balRes.rows[0]?.reserved ?? '0');
+      const available = onHand - reserved;
+
+      if (available < quantityNum) {
+        throw new StockOperationError(
+          400,
+          `จำนวนคงเหลือในคลังไม่เพียงพอ (คงเหลือเบิกได้ ${available.toFixed(3)}, ต้องการเบิก ${quantityNum.toFixed(3)})`,
+        );
+      }
+
+      let locationId = input.locationId;
+      if (!locationId) {
+        const locRes = await client.query<{ location_id: string }>(
+          `SELECT slb.location_id
+           FROM inventory.stock_location_balances slb
+           JOIN inventory.warehouse_locations wl ON wl.id = slb.location_id
+           WHERE slb.item_id = $1 AND slb.warehouse_id = $2 AND slb.quantity_on_hand >= $3
+           ORDER BY wl.is_default DESC, slb.quantity_on_hand DESC
+           LIMIT 1`,
+          [input.itemId, input.warehouseId, quantityNum],
+        );
+        locationId = locRes.rows[0]?.location_id;
+        if (!locationId) {
+          const defLoc = await client.query<{ id: string }>(
+            `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 AND is_default LIMIT 1`,
+            [input.warehouseId],
+          );
+          locationId = defLoc.rows[0]?.id;
+        }
+        if (!locationId) {
+          const anyLoc = await client.query<{ id: string }>(
+            `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 LIMIT 1`,
+            [input.warehouseId],
+          );
+          locationId = anyLoc.rows[0]?.id;
+        }
+      }
+
+      if (!locationId) {
+        throw new StockOperationError(400, 'ไม่พบตำแหน่งจัดเก็บในคลังสินค้าที่เลือก');
+      }
+
+      const movementId = randomUUID();
+      const notes = `เบิกจ่าย: ${input.recipientName.trim()}${input.reason ? ` | ${input.reason.trim()}` : ''}`;
+      const negativeQty = -quantityNum;
+
+      await client.query(
+        `INSERT INTO inventory.stock_ledger
+           (id, item_id, warehouse_id, location_id, movement_type, quantity,
+            unit_cost_at_movement, reference_type, performed_by, notes)
+         VALUES ($1, $2, $3, $4, 'issue', $5, 0, 'manual', $6, $7)`,
+        [
+          movementId,
+          input.itemId,
+          input.warehouseId,
+          locationId,
+          negativeQty,
+          input.performedBy,
+          notes,
+        ],
+      );
+
+      await client.query(
+        `INSERT INTO core.audit_logs (actor_user_id, action, entity_type, entity_id, description, severity)
+         VALUES ($1, 'stock.issue', 'stock_ledger', $2, $3, 'info'::core.audit_severity)`,
+        [
+          input.performedBy,
+          movementId,
+          `Goods issued: ${item.part_name} (${quantityNum}) to ${input.recipientName}`,
+        ],
+      );
+
+      const updatedBalRes = await client.query<{ total: string }>(
+        `SELECT COALESCE(SUM(quantity_on_hand), 0)::text AS total
+         FROM inventory.stock_balances WHERE item_id = $1`,
+        [input.itemId],
+      );
+
+      await client.query('COMMIT');
+      return {
+        movementId,
+        itemId: input.itemId,
+        partName: item.part_name,
+        warehouseId: input.warehouseId,
+        issuedQuantity: quantityNum.toString(),
+        remainingStock: updatedBalRes.rows[0]?.total ?? '0',
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async recordStockReceipt(input: StockReceiptInput): Promise<StockReceiptResult> {
+    const client = await this.pool.connect();
+    const quantityNum = Number(input.quantity);
+    if (isNaN(quantityNum) || quantityNum <= 0) {
+      throw new StockOperationError(400, 'จำนวนที่รับเข้าต้องเป็นตัวเลขมากกว่า 0');
+    }
+
+    try {
+      await client.query('BEGIN');
+
+      const itemRes = await client.query<{ part_name: string; is_active: boolean }>(
+        `SELECT part_name, is_active FROM inventory.items WHERE id = $1`,
+        [input.itemId],
+      );
+      const item = itemRes.rows[0];
+      if (!item || !item.is_active) {
+        throw new StockOperationError(404, 'ไม่พบสินค้าที่เปิดใช้งาน');
+      }
+
+      let locationId = input.locationId;
+      if (!locationId) {
+        const defLoc = await client.query<{ id: string }>(
+          `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 AND is_default LIMIT 1`,
+          [input.warehouseId],
+        );
+        locationId = defLoc.rows[0]?.id;
+        if (!locationId) {
+          const anyLoc = await client.query<{ id: string }>(
+            `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 LIMIT 1`,
+            [input.warehouseId],
+          );
+          locationId = anyLoc.rows[0]?.id;
+        }
+      }
+
+      if (!locationId) {
+        throw new StockOperationError(400, 'ไม่พบตำแหน่งจัดเก็บในคลังสินค้าที่เลือก');
+      }
+
+      const effectiveUnitCost =
+        input.unitCost !== undefined && input.unitCost !== '' && Number(input.unitCost) >= 0
+          ? Number(input.unitCost)
+          : 0;
+
+      const effectiveSellPrice =
+        input.unitSellPrice !== undefined && input.unitSellPrice !== '' && Number(input.unitSellPrice) >= 0
+          ? Number(input.unitSellPrice)
+          : undefined;
+
+      // If unit sell price or unit cost was provided, update master item prices
+      if (effectiveSellPrice !== undefined && effectiveUnitCost > 0) {
+        await client.query(
+          `UPDATE inventory.items SET unit_sell_price = $1, unit_cost = $2, updated_at = NOW() WHERE id = $3`,
+          [effectiveSellPrice, effectiveUnitCost, input.itemId],
+        );
+      } else if (effectiveSellPrice !== undefined) {
+        await client.query(
+          `UPDATE inventory.items SET unit_sell_price = $1, updated_at = NOW() WHERE id = $2`,
+          [effectiveSellPrice, input.itemId],
+        );
+      } else if (effectiveUnitCost > 0) {
+        await client.query(
+          `UPDATE inventory.items SET unit_cost = $1, updated_at = NOW() WHERE id = $2`,
+          [effectiveUnitCost, input.itemId],
+        );
+      }
+
+      const movementId = randomUUID();
+      const notesParts = [
+        input.supplierName ? `ผู้จำหน่าย: ${input.supplierName.trim()}` : '',
+        effectiveSellPrice !== undefined
+          ? `ราคาขาย: ฿${Number(effectiveSellPrice).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+          : '',
+        input.notes ? input.notes.trim() : 'รับเข้าพัสดุเพิ่มเติม',
+      ].filter(Boolean);
+      const notes = notesParts.join(' | ');
+
+      await client.query(
+        `INSERT INTO inventory.stock_ledger
+           (id, item_id, warehouse_id, location_id, movement_type, quantity,
+            unit_cost_at_movement, reference_type, performed_by, notes)
+         VALUES ($1, $2, $3, $4, 'receipt', $5, $6, 'manual', $7, $8)`,
+        [
+          movementId,
+          input.itemId,
+          input.warehouseId,
+          locationId,
+          quantityNum,
+          effectiveUnitCost,
+          input.performedBy,
+          notes,
+        ],
+      );
+
+      await client.query(
+        `INSERT INTO core.audit_logs (actor_user_id, action, entity_type, entity_id, description, severity)
+         VALUES ($1, 'stock.receipt', 'stock_ledger', $2, $3, 'info'::core.audit_severity)`,
+        [
+          input.performedBy,
+          movementId,
+          `Goods received: ${item.part_name} (${quantityNum})${effectiveSellPrice !== undefined ? `, selling price: ${effectiveSellPrice}` : ''}`,
+        ],
+      );
+
+      const updatedBalRes = await client.query<{ total: string }>(
+        `SELECT COALESCE(SUM(quantity_on_hand), 0)::text AS total
+         FROM inventory.stock_balances WHERE item_id = $1`,
+        [input.itemId],
+      );
+
+      await client.query('COMMIT');
+      return {
+        movementId,
+        itemId: input.itemId,
+        partName: item.part_name,
+        warehouseId: input.warehouseId,
+        receivedQuantity: quantityNum.toString(),
+        newStock: updatedBalRes.rows[0]?.total ?? '0',
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}

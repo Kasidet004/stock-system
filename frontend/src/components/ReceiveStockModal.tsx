@@ -1,0 +1,356 @@
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useLanguage } from '../context/LanguageContext';
+import { api } from '../lib/api';
+import type { Product, InventoryMetadata } from '../types';
+import {
+  X,
+  PackagePlus,
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw,
+  Truck,
+} from 'lucide-react';
+import { ProductCombobox } from './ProductCombobox';
+
+interface ReceiveStockModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  preselectedProduct?: Product | null;
+  products?: Product[];
+}
+
+export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  preselectedProduct,
+  products = [],
+}) => {
+  const { t } = useLanguage();
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
+  const [quantity, setQuantity] = useState<string>('');
+  const [unitCost, setUnitCost] = useState<string>('');
+  const [unitSellPrice, setUnitSellPrice] = useState<string>('');
+  const [supplierName, setSupplierName] = useState<string>('');
+  const [notes, setNotes] = useState<string>('');
+
+  const [meta, setMeta] = useState<InventoryMetadata | null>(null);
+  const [loadingMeta, setLoadingMeta] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Load inventory metadata (warehouses)
+  useEffect(() => {
+    if (isOpen) {
+      setLoadingMeta(true);
+      api.getInventoryMeta()
+        .then((m) => {
+          setMeta(m);
+          if (m.warehouses.length > 0 && !selectedWarehouseId) {
+            setSelectedWarehouseId(m.warehouses[0].id);
+          }
+        })
+        .catch((err) => console.error('Failed to load metadata', err))
+        .finally(() => setLoadingMeta(false));
+    }
+  }, [isOpen]);
+
+  // Reset form when opened
+  useEffect(() => {
+    if (isOpen) {
+      setError(null);
+      setSuccessMessage(null);
+      setQuantity('');
+      setSupplierName('');
+      setNotes('');
+
+      const prod = preselectedProduct || (products.length > 0 ? products[0] : null);
+      if (prod) {
+        setSelectedProductId(prod.id);
+        setUnitCost(prod.unitCost ? String(prod.unitCost) : '');
+        setUnitSellPrice(prod.unitSellPrice ? String(prod.unitSellPrice) : '');
+      } else {
+        setSelectedProductId('');
+        setUnitCost('');
+        setUnitSellPrice('');
+      }
+    }
+  }, [isOpen, preselectedProduct, products]);
+
+  const handleProductSelect = (prod: Product | null) => {
+    if (prod) {
+      setSelectedProductId(prod.id);
+      setUnitCost(prod.unitCost ? String(prod.unitCost) : '');
+      setUnitSellPrice(prod.unitSellPrice ? String(prod.unitSellPrice) : '');
+    } else {
+      setSelectedProductId('');
+      setUnitCost('');
+      setUnitSellPrice('');
+    }
+  };
+
+  if (!isOpen) return null;
+
+  const currentProduct = preselectedProduct || products.find((p) => p.id === selectedProductId);
+  const quantityNum = Number(quantity);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMessage(null);
+
+    if (!selectedProductId) {
+      setError('กรุณาเลือกสินค้าที่ต้องการรับเข้า');
+      return;
+    }
+    if (!selectedWarehouseId) {
+      setError('กรุณาเลือกคลังสินค้าปลายทาง');
+      return;
+    }
+    if (!quantity || isNaN(quantityNum) || quantityNum <= 0) {
+      setError('กรุณาระบุจำนวนที่รับเข้าเป็นตัวเลขมากกว่า 0');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await api.receiveStock({
+        itemId: selectedProductId,
+        warehouseId: selectedWarehouseId,
+        quantity: quantityNum,
+        unitCost: unitCost ? Number(unitCost) : undefined,
+        unitSellPrice: unitSellPrice ? Number(unitSellPrice) : undefined,
+        supplierName: supplierName.trim() || undefined,
+        notes: notes.trim() || undefined,
+      });
+
+      setSuccessMessage(
+        `รับพัสดุเข้าคลังสำเร็จ! ${res.result.partName} จำนวน +${res.result.receivedQuantity} หน่วย (ยอดคงเหลือรวมใหม่: ${res.result.newStock})`,
+      );
+      onSuccess();
+      setTimeout(() => {
+        onClose();
+      }, 1500);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการรับสินค้าเข้าคลัง');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+        >
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="px-6 py-4 bg-gradient-to-r from-emerald-900 via-teal-800 to-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
+              <PackagePlus className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-base tracking-tight">{t.receiveModalHeader}</h3>
+              <p className="text-xs text-emerald-200/80">{t.receiveModalSubtitle}</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            disabled={submitting}
+            className="p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+          {error && (
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-start gap-2.5 animate-shake">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+              <div className="font-medium">{error}</div>
+            </div>
+          )}
+
+          {successMessage && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+              <div className="font-medium">{successMessage}</div>
+            </div>
+          )}
+
+          {/* Product Selection / Searchable Combobox */}
+          <div>
+            <ProductCombobox
+              label={t.receiveItemLabel}
+              required
+              value={selectedProductId}
+              onChange={handleProductSelect}
+              initialProduct={preselectedProduct || products.find((p) => p.id === selectedProductId)}
+              fallbackProducts={products}
+              disabled={submitting}
+            />
+          </div>
+
+          {/* Destination Warehouse */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              {t.receiveWarehouseLabel} <span className="text-rose-500">*</span>
+            </label>
+            <select
+              value={selectedWarehouseId}
+              onChange={(e) => setSelectedWarehouseId(e.target.value)}
+              disabled={submitting || loadingMeta}
+              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all bg-white"
+            >
+              {meta?.warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name} ({w.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Quantity */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              {t.receiveQtyLabel} <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                step="any"
+                min="0.001"
+                placeholder="10"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                disabled={submitting}
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono"
+              />
+              <div className="absolute right-3 top-2.5 text-xs text-slate-400 pointer-events-none">
+                {currentProduct?.unitAbbreviation || t.itemsUnit}
+              </div>
+            </div>
+          </div>
+
+          {/* Unit Cost & Unit Sell Price in 2 columns */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.receiveCostLabel}
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder={currentProduct?.unitCost ? `เดิม: ฿${currentProduct.unitCost}` : t.receiveCostPlaceholder}
+                  value={unitCost}
+                  onChange={(e) => setUnitCost(e.target.value)}
+                  disabled={submitting}
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono"
+                />
+                <div className="absolute right-3 top-2.5 text-xs text-slate-400 pointer-events-none">
+                  ฿
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.receivePriceLabel}
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder={currentProduct?.unitSellPrice ? `เดิม: ฿${currentProduct.unitSellPrice}` : t.receivePricePlaceholder}
+                  value={unitSellPrice}
+                  onChange={(e) => setUnitSellPrice(e.target.value)}
+                  disabled={submitting}
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono"
+                />
+                <div className="absolute right-3 top-2.5 text-xs text-slate-400 pointer-events-none">
+                  ฿
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Supplier / Vendor / PO */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1">
+              <Truck className="w-3.5 h-3.5 text-slate-400" />
+              <span>{t.receiveSupplierLabel}</span>
+            </label>
+            <input
+              type="text"
+              placeholder={t.receiveSupplierPlaceholder}
+              value={supplierName}
+              onChange={(e) => setSupplierName(e.target.value)}
+              disabled={submitting}
+              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+            />
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              {t.receiveNotesLabel}
+            </label>
+            <textarea
+              rows={2}
+              placeholder={t.receiveNotesPlaceholder}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              disabled={submitting}
+              className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all resize-none"
+            />
+          </div>
+
+          {/* Submit Actions */}
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || !quantity || quantityNum <= 0}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-all shadow-md shadow-emerald-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
+            >
+              {submitting ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>{t.receiveSubmitting}</span>
+                </>
+              ) : (
+                <>
+                  <PackagePlus className="w-4 h-4" />
+                  <span>{t.receiveBtnSubmit}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
+  ) : null;
+};

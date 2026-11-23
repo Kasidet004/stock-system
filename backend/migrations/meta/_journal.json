@@ -1,0 +1,69 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795058841497,
+      "tag": "0000_typical_rockslide",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795059177574,
+      "tag": "0001_chat-stock-view",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795059242056,
+      "tag": "0002_warehouse-manager-view",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795061560390,
+      "tag": "0003_auth-sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795061706665,
+      "tag": "0004_auth-session-expiry-index",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795062123887,
+      "tag": "0005_auth-login-lockout",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795065346000,
+      "tag": "0006_secure-stock-adjustment-approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795068941000,
+      "tag": "0007_fix-stock-balance-sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795071500000,
+      "tag": "0008_chat-stock-equivalent-group",
+      "breakpoints": true
+    }
+  ]
+}

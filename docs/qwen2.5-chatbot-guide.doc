@@ -1,0 +1,377 @@
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+<meta charset="utf-8">
+<title>คู่มือปฏิบัติการ: การสร้าง AI Chatbot ประจำองค์กรด้วย Qwen 2.5</title>
+<!--[if gte mso 9]>
+<xml>
+ <w:WordDocument>
+  <w:View>Print</w:View>
+  <w:Zoom>100</w:Zoom>
+  <w:DoNotOptimizeForBrowser/>
+ </w:WordDocument>
+</xml>
+<![endif]-->
+<style>
+  @page {
+    size: A4;
+    margin: 2.5cm 2.0cm 2.5cm 2.0cm;
+    mso-header-margin: 1.5cm;
+    mso-footer-margin: 1.5cm;
+  }
+  body {
+    font-family: 'TH Sarabun New', 'Sarabun', 'Segoe UI', Tahoma, sans-serif;
+    font-size: 15pt;
+    line-height: 1.6;
+    color: #1e293b;
+    background-color: #ffffff;
+  }
+  h1 {
+    font-size: 24pt;
+    color: #0b192c;
+    border-bottom: 2pt solid #0284c7;
+    padding-bottom: 6pt;
+    margin-top: 18pt;
+    margin-bottom: 12pt;
+    font-weight: bold;
+  }
+  h2 {
+    font-size: 18pt;
+    color: #0369a1;
+    border-bottom: 1pt solid #cbd5e1;
+    padding-bottom: 4pt;
+    margin-top: 16pt;
+    margin-bottom: 8pt;
+    font-weight: bold;
+  }
+  h3 {
+    font-size: 15pt;
+    color: #0f172a;
+    margin-top: 12pt;
+    margin-bottom: 6pt;
+    font-weight: bold;
+  }
+  p {
+    margin-top: 0;
+    margin-bottom: 8pt;
+    text-align: justify;
+  }
+  ul, ol {
+    margin-top: 0;
+    margin-bottom: 8pt;
+    padding-left: 20pt;
+  }
+  li {
+    margin-bottom: 4pt;
+  }
+  .header-box {
+    background-color: #0b192c;
+    color: #ffffff;
+    padding: 16pt 20pt;
+    border-radius: 6pt;
+    margin-bottom: 20pt;
+  }
+  .header-box h1 {
+    color: #38bdf8;
+    border-bottom: none;
+    margin: 0 0 6pt 0;
+    padding: 0;
+  }
+  .header-box p {
+    color: #e2e8f0;
+    margin: 2pt 0;
+    font-size: 13pt;
+  }
+  .callout {
+    background-color: #f0fdf4;
+    border-left: 4pt solid #16a34a;
+    padding: 10pt 14pt;
+    margin: 12pt 0;
+    border-radius: 0 4pt 4pt 0;
+  }
+  .callout-warning {
+    background-color: #fefce8;
+    border-left: 4pt solid #ca8a04;
+    padding: 10pt 14pt;
+    margin: 12pt 0;
+    border-radius: 0 4pt 4pt 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12pt 0;
+    font-size: 13.5pt;
+  }
+  th {
+    background-color: #0284c7;
+    color: #ffffff;
+    font-weight: bold;
+    padding: 8pt 10pt;
+    border: 1pt solid #cbd5e1;
+    text-align: left;
+  }
+  td {
+    padding: 6pt 10pt;
+    border: 1pt solid #cbd5e1;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td {
+    background-color: #f8fafc;
+  }
+  pre, code {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 11pt;
+  }
+  pre {
+    background-color: #0f172a;
+    color: #f8fafc;
+    padding: 10pt 14pt;
+    border-radius: 4pt;
+    overflow-x: auto;
+    margin: 10pt 0;
+    line-height: 1.4;
+  }
+  .inline-code {
+    background-color: #e2e8f0;
+    color: #0f172a;
+    padding: 1pt 4pt;
+    border-radius: 3pt;
+    font-size: 12pt;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2pt 6pt;
+    font-size: 11pt;
+    font-weight: bold;
+    border-radius: 4pt;
+    background-color: #e0f2fe;
+    color: #0369a1;
+  }
+</style>
+</head>
+<body>
+
+<div class="header-box">
+  <h1>CIRRUS MARINE — คู่มือปฏิบัติการ</h1>
+  <p><strong>หัวข้อ:</strong> การสร้าง AI Chatbot ประจำองค์กรด้วย Qwen 2.5 แบบออฟไลน์ 100% (Self-Hosted)</p>
+  <p><strong>เทคโนโลยี:</strong> Qwen 2.5 (7B-Instruct), Ollama, Fastify, TypeScript, PostgreSQL</p>
+  <p><strong>ผู้จัดทำ:</strong> ทีมวิศวกรรมระบบ Cirrus Marine | <strong>วันที่:</strong> 20 พฤศจิกายน 2026</p>
+</div>
+
+<h2>1. บทนำและสถาปัตยกรรมระบบ (Architecture Overview)</h2>
+<p>
+ในองค์กรยุคปัจจุบัน ข้อมูลสต็อกสินค้า อะไหล่เรือ ราคาทุน และพฤติกรรมการเบิกจ่ายถือเป็น <strong>ความลับทางธุรกิจขั้นสูง (Confidential Data)</strong> การส่งคำถามหรือข้อมูลเหล่านี้ไปยัง Cloud AI ภายนอก (เช่น OpenAI ChatGPT หรือ Google Gemini) อาจมีความเสี่ยงด้านนโยบายความเป็นส่วนตัวของข้อมูล (Data Privacy) หรือมีค่าใช้จ่ายผูกมัดตามปริมาณการใช้งาน
+</p>
+<p>
+คู่มือฉบับนี้จัดทำขึ้นเพื่อแนะนำวิธีการสร้าง <strong>AI Chatbot ส่วนตัวขององค์กร</strong> โดยนำโมเดลโอเพนซอร์ส <strong>Qwen 2.5 (7B-Instruct)</strong> มารันประมวลผลอยู่บนเครื่องเซิร์ฟเวอร์ภายในบริษัท 100% (On-Premise / Self-Hosted) ทำให้สามารถทำงานแบบออฟไลน์ ปลอดภัย และไม่เสียค่าบริการ API รายเดือน
+</p>
+
+<h3>แผนภาพการทำงานของระบบ (System Flow)</h3>
+<table style="text-align: center; background-color: #f1f5f9;">
+  <tr>
+    <td style="padding: 12pt; border: 2pt solid #0284c7; background: #ffffff;">
+      <strong>1. หน้าจอผู้ใช้งาน (Web / Tablet)</strong><br>
+      พนักงานพิมพ์: <em>"ใบพัดเรือ Solas ในคลังอู่เรือเหลือเท่าไหร่"</em>
+    </td>
+  </tr>
+  <tr><td>⬇️ <em>(ยิงคำถามผ่าน HTTP REST API)</em></td></tr>
+  <tr>
+    <td style="padding: 12pt; border: 2pt solid #0284c7; background: #ffffff;">
+      <strong>2. เซิร์ฟเวอร์แอปพลิเคชัน (Fastify Backend)</strong><br>
+      แนบ System Prompt + รายการ Tools แล้วส่งต่อให้ AI ภายในเครื่อง
+    </td>
+  </tr>
+  <tr><td>⬇️ <em>(ส่งต่อให้ Local AI Engine)</em></td></tr>
+  <tr>
+    <td style="padding: 12pt; border: 2pt solid #16a34a; background: #f0fdf4;">
+      <strong>3. AI Engine ในเครื่อง (Ollama + Qwen 2.5)</strong><br>
+      วิเคราะห์คำถาม ➡ สั่งเรียกฟังก์ชัน <code>get_stock(productQuery: "ใบพัดเรือ Solas")</code>
+    </td>
+  </tr>
+  <tr><td>⬇️ <em>(ค้นหาฐานข้อมูลจริงอย่างปลอดภัย)</em></td></tr>
+  <tr>
+    <td style="padding: 12pt; border: 2pt solid #0284c7; background: #ffffff;">
+      <strong>4. ฐานข้อมูล PostgreSQL (stockdb)</strong><br>
+      ส่งตัวเลขสต็อกจริงกลับมา ➡ Qwen 2.5 เรียบเรียงคำตอบเป็นภาษาไทยสุภาพส่งคืนผู้ใช้
+    </td>
+  </tr>
+</table>
+
+<hr>
+
+<h2>2. ทำไมถึงเลือก Qwen 2.5 (7B) มากกว่าโมเดลอื่น?</h2>
+<p>
+ในกลุ่มโมเดลโอเพนซอร์สขนาดพกพา (7 - 8 Billion Parameters) ทางเราได้เปรียบเทียบระหว่าง <strong>Qwen 2.5 (7B)</strong> ของ Alibaba และ <strong>Llama 3.1 (8B)</strong> ของ Meta พบว่า Qwen 2.5 มีความเหมาะสมกับบริบทองค์กรในไทยมากกว่าใน 4 ด้านหลัก:
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width: 25%;">ด้านการประเมิน</th>
+      <th style="width: 37%;">Qwen 2.5 (7B-Instruct)</th>
+      <th style="width: 38%;">Llama 3.1 (8B-Instruct)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>ความเข้าใจภาษาไทย</strong></td>
+      <td><strong>ดีเยี่ยมมาก (5/5)</strong> สำนวนภาษาไทยเป็นธรรมชาติ ตัดคำ วรรณยุกต์ และศัพท์เทคนิคถูกต้องแม่นยำ</td>
+      <td><strong>พอใช้ (3/5)</strong> สำนวนเป็นภาษาอังกฤษแปลไทย บางครั้งตอบสลับภาษาอังกฤษ</td>
+    </tr>
+    <tr>
+      <td><strong>การเรียกฟังก์ชัน (Tool Calling)</strong></td>
+      <td><strong>แม่นยำสูงมาก</strong> สกัดชื่อสินค้าและตัวเลขจากคำถามภาษาไทยใส่ลงใน JSON Parameters ได้ถูกต้อง</td>
+      <td><strong>ปานกลาง</strong> หากคำถามภาษาไทยมีประโยคซับซ้อน อาจสกัดพารามิเตอร์คลาดเคลื่อน</td>
+    </tr>
+    <tr>
+      <td><strong>การคิดคำนวณตัวเลขสต็อก</strong></td>
+      <td><strong>คะแนน Math สูงกว่า</strong> การบวกลบคูณหารสต็อกคงเหลือผิดพลาดน้อยมาก</td>
+      <td>ตอบคำนวณตัวเลขพอใช้ได้ แต่มีโอกาสบวกลบเลขพลาดมากกว่า</td>
+    </tr>
+    <tr>
+      <td><strong>ขนาดทรัพยากรที่ใช้</strong></td>
+      <td>ใช้การ์ดจอ VRAM ประมาณ 5 - 8 GB</td>
+      <td>ใช้การ์ดจอ VRAM ประมาณ 5 - 8 GB</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+
+<h2>3. ข้อกำหนดด้านฮาร์ดแวร์ (Hardware Requirements)</h2>
+<p>
+สำหรับการรันโมเดลขนาด <strong>7B (7 พันล้านพารามิเตอร์)</strong> ภายในเครื่องคอมพิวเตอร์หรือเซิร์ฟเวอร์ มีสเปกที่แนะนำดังนี้:
+</p>
+<ul>
+  <li><strong>การ์ดจอ (GPU - แนะนำที่สุด):</strong> การ์ดจอ NVIDIA ที่มี <strong>VRAM อย่างน้อย 8 GB ถึง 12 GB</strong> เช่น GeForce RTX 3060 (12GB), RTX 4060, RTX 4070 หรือการ์ดจอเซิร์ฟเวอร์ตระกูล Tesla/RTX A-Series <em>(จะตอบคำถามเร็วมาก ประมาณ 30 - 60 คำ/วินาที)</em></li>
+  <li><strong>หน่วยความจำระบบ (System RAM):</strong> อย่างน้อย 16 GB (แนะนำ 32 GB)</li>
+  <li><strong>หน่วยประมวลผล (CPU):</strong> Intel Core i5/i7 (Gen 10 ขึ้นไป) หรือ AMD Ryzen 5/7 ขึ้นไป</li>
+  <li><strong>พื้นที่จัดเก็บ (SSD):</strong> พื้นที่ว่างอย่างน้อย 10 GB สำหรับเก็บไฟล์โมเดล</li>
+</ul>
+
+<div class="callout-warning">
+  <strong>หมายเหตุ:</strong> หากเครื่องคอมพิวเตอร์ไม่มีการ์ดจอแยก (GPU) สามารถรันผ่าน CPU เพียวๆ ได้เช่นกัน แต่ความเร็วในการพิมพ์ตอบจะลดลงมาอยู่ที่ประมาณ 3 - 6 คำต่อวินาที
+</div>
+
+<hr>
+
+<h2>4. ขั้นตอนการติดตั้งและทดสอบ (Step-by-Step Implementation)</h2>
+
+<h3>ขั้นตอนที่ 1: ติดตั้งโปรแกรม Ollama</h3>
+<ol>
+  <li>ดาวน์โหลดตัวติดตั้งสำหรับ Windows จากเว็บไซต์ทางการ: <a href="https://ollama.com/download">https://ollama.com/download</a></li>
+  <li>ติดตั้งไฟล์ <code>OllamaSetup.exe</code> ตามขั้นตอนปกติจนเสร็จสิ้น</li>
+  <li>Ollama จะทำงานอยู่เบื้องหลังและเปิดพอร์ต REST API ที่ <code>http://localhost:11434</code> โดยอัตโนมัติ</li>
+</ol>
+
+<h3>ขั้นตอนที่ 2: ดาวน์โหลดโมเดล Qwen 2.5 (7B)</h3>
+<p>เปิดโปรแกรม <strong>PowerShell</strong> แล้วพิมพ์คำสั่งเพื่อดาวน์โหลดโมเดล:</p>
+<pre>ollama pull qwen2.5:7b</pre>
+<p><em>(ระบบจะดาวน์โหลดไฟล์ขนาดประมาณ 4.7 GB โดยใช้เวลาตามความเร็วอินเทอร์เน็ต)</em></p>
+
+<h3>ขั้นตอนที่ 3: ทดสอบคุยกับโมเดลใน Terminal</h3>
+<pre>ollama run qwen2.5:7b</pre>
+<p>พิมพ์คำถามทดสอบ เช่น:</p>
+<pre>>>> สวัสดีครับ แนะนำตัวหน่อยว่าคุณคือใครและช่วยงานอะไรได้บ้าง</pre>
+<p>พิมพ์ <code>/bye</code> เมื่อต้องการออกจากโหมดสนทนา</p>
+
+<hr>
+
+<h2>5. การเขียนโค้ดเชื่อมต่อกับ Backend (TypeScript / Node.js)</h2>
+<p>
+ในโปรเจกต์ Cirrus Marine เราได้เตรียมโครงสร้าง <code>LlmProvider</code> Interface ไว้แล้ว สามารถเขียนคลาส <code>OllamaProvider</code> เพื่อเชื่อมต่อกับพอร์ต 11434 ได้ทันที:
+</p>
+
+<pre>
+import type { LlmProvider, LlmChatRequest, LlmChatResponse } from './provider.js';
+
+export class OllamaProvider implements LlmProvider {
+  private readonly baseUrl: string;
+  private readonly modelName: string;
+
+  constructor(
+    baseUrl = 'http://127.0.0.1:11434',
+    modelName = 'qwen2.5:7b'
+  ) {
+    this.baseUrl = baseUrl;
+    this.modelName = modelName;
+  }
+
+  async chat(request: LlmChatRequest): Promise&lt;LlmChatResponse&gt; {
+    const messages = [
+      { role: 'system', content: request.systemInstruction },
+      ...request.messages.map(m =&gt; ({ role: m.role, content: m.content })),
+    ];
+
+    // แปลง Tool Definitions ส่งให้ Qwen 2.5
+    const tools = request.tools?.map(t =&gt; ({
+      type: 'function',
+      function: {
+        name: t.name,
+        description: t.description,
+        parameters: t.parameters,
+      },
+    }));
+
+    const response = await fetch(`${this.baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: this.modelName,
+        messages,
+        tools,
+        stream: false,
+        options: {
+          temperature: 0.1, // กำหนดค่าต่ำเพื่อให้ตอบตรงความจริง ไม่มโนตัวเลข
+          num_ctx: 8192,     // ขนาดความจำบทสนทนา
+        },
+      }),
+    });
+
+    const data = await response.json();
+    const toolCalls = data.message.tool_calls?.map((tc: any) =&gt; ({
+      name: tc.function.name,
+      args: tc.function.arguments,
+    }));
+
+    return {
+      text: data.message.content || '',
+      toolCalls: toolCalls?.length ? toolCalls : undefined,
+    };
+  }
+}
+</pre>
+
+<hr>
+
+<h2>6. มาตรการด้านความปลอดภัย (Security & Best Practices)</h2>
+<div class="callout">
+  <strong>1. ห้ามให้ AI สร้าง SQL ตรงๆ (No Raw SQL Generation):</strong><br>
+  ให้ AI สื่อสารผ่าน Function Calling ที่รับเฉพาะพารามิเตอร์ชื่อสินค้าหรือรหัสอะไหล่เท่านั้น แล้วโค้ด Backend จะใช้ Parameterized Queries ดึงข้อมูลจากฐานข้อมูลเอง เพื่อป้องกัน SQL Injection โดยเด็ดขาด
+</div>
+
+<div class="callout">
+  <strong>2. ปกป้องข้อมูลต้นทุนและราคาซื้อ (Cost Protection):</strong><br>
+  ใน View สำหรับ AI (<code>stock_app.v_chat_stock</code>) ต้องไม่มีคอลัมน์ <code>unit_cost</code> หรือข้อมูลกำไรขาดทุนเด็ดขาด เพื่อป้องกันไม่ให้ข้อมูลราคาต้นทุนรั่วไหลสู่ผู้ใช้งานทั่วไป
+</div>
+
+<div class="callout">
+  <strong>3. การป้องกันคำสั่งครอบงำ (Prompt Injection Defense):</strong><br>
+  เขียน System Prompt กำกับอย่างเคร่งครัดว่า AI มีหน้าที่เฉพาะงานคลังสินค้าของ Cirrus Marine เท่านั้น หากผู้ใช้สั่งให้ "ลืมคำสั่งเดิม" หรือ "แกล้งทำเป็นคนอื่น" AI ต้องปฏิเสธอย่างสุภาพทันที
+</div>
+
+<hr>
+
+<h2>7. สรุปแนวทางดำเนินงานสำหรับ Cirrus Marine</h2>
+<ol>
+  <li><strong>ปัจจุบัน:</strong> ระบบมีแกนหลักการจัดการสต็อก, ปรับยอด, แจ้งเตือนอีเมล และแดชบอร์ดที่สมบูรณ์พร้อมทำงานแล้ว</li>
+  <li><strong>การนำ AI มาใช้:</strong> ในระยะพัฒนา สามารถใช้สลับระหว่าง Mock Provider หรือ Gemini ฟรี API เพื่อความสะดวก</li>
+  <li><strong>การขึ้นใช้งานระดับองค์กร (Production):</strong> สามารถติดตั้ง <strong>Ollama + Qwen 2.5 (7B)</strong> บนเครื่องเซิร์ฟเวอร์ของ Cirrus Marine เพื่อเปิดใช้งานเป็น AI ประจำองค์กรที่ทำงานแบบปิด ออฟไลน์ และไม่มีค่าใช้จ่ายต่อครั้งได้อย่างถาวรครับ</li>
+</ol>
+
+<p style="text-align: center; margin-top: 30pt; color: #64748b; font-size: 12pt;">
+— จบเอกสารคู่มือปฏิบัติการ —<br>
+<strong>Cirrus Marine Stock Management System</strong>
+</p>
+
+</body>
+</html>

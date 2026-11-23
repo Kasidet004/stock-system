@@ -1,0 +1,1 @@
+CREATE INDEX "auth_sessions_user_access_expiry_idx" ON "stock_app"."auth_sessions" USING btree ("user_id","access_expires_at");

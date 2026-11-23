@@ -1,0 +1,984 @@
+export type Language = 'th' | 'en';
+
+export interface Translations {
+  // Brand & Nav
+  brandTitle: string;
+  brandSubtitle: string;
+  navDashboard: string;
+  navProducts: string;
+  navAdjustments: string;
+  navAlerts: string;
+  navLogout: string;
+  userDefaultRole: string;
+
+  // Common UI
+  loading: string;
+  loadingCheckingAuth: string;
+  refresh: string;
+  cancel: string;
+  confirm: string;
+  save: string;
+  close: string;
+  delete: string;
+  search: string;
+  searchPlaceholder: string;
+  total: string;
+  itemsUnit: string;
+  actions: string;
+  date: string;
+  status: string;
+  success: string;
+  error: string;
+  details: string;
+  back: string;
+  all: string;
+  copyright: string;
+  systemDescription: string;
+  pageText: string;
+  ofText: string;
+  prevText: string;
+  nextText: string;
+
+  // Stock Status Badges
+  statusNormal: string;
+  statusLowStock: string;
+  statusOutOfStock: string;
+  statusDraft: string;
+  statusApproved: string;
+  statusCancelled: string;
+
+  // Movement Types
+  movReceipt: string;
+  movIssue: string;
+  movAdjustment: string;
+  movTransferIn: string;
+  movTransferOut: string;
+  movReturn: string;
+  movDisposal: string;
+
+  // Dashboard Page
+  dashTitle: string;
+  dashSubtitle: string;
+  dashFleetBanner: string;
+  dashTotalProducts: string;
+  dashNormalStock: string;
+  dashLowStock: string;
+  dashOutOfStock: string;
+  dashStockMovementsTitle: string;
+  dashStockMovementsSubtitle: string;
+  dashReceipts: string;
+  dashIssues: string;
+  dashAdjustments: string;
+  dashStockHealthTitle: string;
+  dashFastMovingTitle: string;
+  dashFastMovingSubtitle: string;
+  dashWarehouseDistTitle: string;
+  dashCategoryDistTitle: string;
+  dashRemaining: string;
+  dashLowStockCard: string;
+  dashLowStockDesc: string;
+  dashCheckStock: string;
+  dashOutOfStockCard: string;
+  dashOutOfStockDesc: string;
+  dashViewOutOfStock: string;
+  dashPendingAdjustments: string;
+  dashPendingAdjustmentsDesc: string;
+  dashGoToAdjustments: string;
+  dashInflowOutflowDesc: string;
+  dashRealtimeNote: string;
+  dashDailyAnalysis: string;
+  dashStockHealthDesc: string;
+  dashAllHistory: string;
+  dashNoMovement: string;
+  dashNoMovementSystem: string;
+  dashWarehouseReal: string;
+  dashStoredItems: string;
+  dashTotalOnHand: string;
+  dashMainCategories: string;
+  dashSparesCard: string;
+  dashSparesCardDesc: string;
+  dashAdjustmentCard: string;
+  dashAdjustmentCardDesc: string;
+  dashDownloadExcelCard: string;
+  dashDownloadExcelCardDesc: string;
+  dashRecentMovements: string;
+  dashRecentMovementsDesc: string;
+  dashViewItemBalances: string;
+  dashLoadingMovements: string;
+  dashNoMovementsTable: string;
+  dashColDateTime: string;
+  dashColType: string;
+  dashColItem: string;
+  dashColWarehouse: string;
+  dashColQty: string;
+  dashColPerformer: string;
+  dashColNotes: string;
+
+  // Products Page
+  prodTitle: string;
+  prodSubtitle: string;
+  prodBtnExport: string;
+  prodBtnIssue: string;
+  prodBtnReceive: string;
+  prodBtnAdd: string;
+  prodTableSku: string;
+  prodTableName: string;
+  prodTableCategory: string;
+  prodTableBrand: string;
+  prodTableQty: string;
+  prodTableReorderPoint: string;
+  prodTableStatus: string;
+  prodTableStockManage: string;
+  prodFilterStock: string;
+  prodFilterAll: string;
+  prodFilterNormal: string;
+  prodFilterLow: string;
+  prodFilterEmpty: string;
+  prodDetailTitle: string;
+  prodAvailable: string;
+  prodReserved: string;
+  prodLocation: string;
+  prodLot: string;
+  prodNoData: string;
+  prodSearchPlaceholder: string;
+  prodViewStock: string;
+  prodTotalOnHand: string;
+  prodDetailHistoryTitle: string;
+  prodDetailNoHistory: string;
+  prodAddModalTitle: string;
+  prodAddModalSubtitle: string;
+  prodTypeLabel: string;
+  prodUnitLabel: string;
+  prodTabWarehouses: string;
+  prodTabMovements: string;
+  prodOnHandCol: string;
+  prodReservedCol: string;
+  prodAvailableCol: string;
+  prodWhListTitle: string;
+  prodLoadingStock: string;
+  prodNoStockWh: string;
+  prodWhNameCol: string;
+  prodLedgerTitle: string;
+  prodLoadingLedger: string;
+  prodBtnIssueThis: string;
+  prodBtnReceiveThis: string;
+  prodCloseWindow: string;
+  prodAddPartNo: string;
+  prodAddBarcode: string;
+  prodAddPartName: string;
+  prodAddCategory: string;
+  prodAddUnit: string;
+  prodAddBrand: string;
+  prodAddUnspecified: string;
+  prodAddCost: string;
+  prodAddPrice: string;
+  prodAddReorder: string;
+  prodAddInitialStockTitle: string;
+  prodAddInitialQty: string;
+  prodAddWarehouse: string;
+  prodAddBtnSave: string;
+  prodAddSaving: string;
+
+  // Adjustments Page
+  adjTitle: string;
+  adjSubtitle: string;
+  adjBtnCreate: string;
+  adjRecentTableTitle: string;
+  adjTableDocNo: string;
+  adjTableReason: string;
+  adjTableCreator: string;
+  adjTableDate: string;
+  adjTableStatus: string;
+  adjBtnViewDetail: string;
+  adjBtnViewOrApprove: string;
+  adjSearchTitle: string;
+  adjSearchPlaceholder: string;
+  adjModalTitle: string;
+  adjModalSubtitle: string;
+  adjReasonLabel: string;
+  adjReasonPlaceholder: string;
+  adjItemsTitle: string;
+  adjBtnAddLine: string;
+  adjItemNumber: string;
+  adjSelectProduct: string;
+  adjSelectWarehouse: string;
+  adjCountedQty: string;
+  adjSystemStock: string;
+  adjDiffStock: string;
+  adjDiffIncrease: string;
+  adjDiffDecrease: string;
+  adjDiffEqual: string;
+  adjBtnSaveDraft: string;
+  adjSavingDraft: string;
+  adjBtnApproveDoc: string;
+  adjApprovingDoc: string;
+  adjConfirmApprove: string;
+  adjApproveSuccess: string;
+  adjDetailTitle: string;
+  adjDetailDocInfo: string;
+  adjTotalLines: string;
+  adjNoData: string;
+  adjTableColBefore: string;
+  adjTableColAfter: string;
+  adjTableColDiff: string;
+  adjTableColLocation: string;
+  adjTableColLot: string;
+  adjQuickReasonMonthly: string;
+  adjQuickReasonDamage: string;
+  adjQuickReasonLost: string;
+  adjQuickReasonSurplus: string;
+  adjStatusApprovedBadge: string;
+  adjStatusDraftBadge: string;
+  adjReasonHeader: string;
+  adjBtnAdminApprove: string;
+  adjAdminOnlyApprove: string;
+  adjTablePartHeader: string;
+  adjTableWarehouseHeader: string;
+  adjBtnEditQty: string;
+  adjDraftItemsCount: string;
+  adjDeleteLine: string;
+  adjAddLineToDraft: string;
+  adjLocationPrefix: string;
+
+  // Alerts Page
+  alertTitle: string;
+  alertSubtitle: string;
+  alertBtnRunCheck: string;
+  alertRunningCheck: string;
+  alertHistoryTitle: string;
+  alertTableProduct: string;
+  alertTableWarehouse: string;
+  alertTableManager: string;
+  alertTableChannel: string;
+  alertTableSentAt: string;
+  alertTableResult: string;
+  alertDateCol: string;
+  alertRecipientCol: string;
+  alertStatusSent: string;
+  alertStatusPending: string;
+  alertStatusFailed: string;
+  alertEmpty: string;
+  alertHistoryHeader: string;
+  alertTableProductHeader: string;
+  alertTableWarehouseHeader: string;
+  alertTableManagerHeader: string;
+  alertTableOnHandHeader: string;
+  alertTableReorderHeader: string;
+  alertTableStatusHeader: string;
+  alertLoadingHistory: string;
+
+  // Issue & Receive Modals
+  issueModalTitle: string;
+  issueModalHeader: string;
+  issueModalSubtitle: string;
+  issueSelectProduct: string;
+  issueSelectWarehouse: string;
+  issueAvailableStock: string;
+  issueQtyLabel: string;
+  issueRecipientLabel: string;
+  issueRecipientPlaceholder: string;
+  issueReasonLabel: string;
+  issueReasonPlaceholder: string;
+  issueBtnSubmit: string;
+  issueSubmitting: string;
+
+  receiveModalTitle: string;
+  receiveModalHeader: string;
+  receiveModalSubtitle: string;
+  receiveItemLabel: string;
+  receiveSelectPlaceholder: string;
+  receiveWarehouseLabel: string;
+  receiveSelectWhPlaceholder: string;
+  receiveQtyLabel: string;
+  receiveCostLabel: string;
+  receiveCostPlaceholder: string;
+  receivePriceLabel: string;
+  receivePricePlaceholder: string;
+  receiveSupplierLabel: string;
+  receiveSupplierPlaceholder: string;
+  receiveNotesLabel: string;
+  receiveNotesPlaceholder: string;
+  receiveBtnSubmit: string;
+  receiveSubmitting: string;
+
+  // Login Page
+  loginWelcome: string;
+  loginSubtitle: string;
+  loginEmailLabel: string;
+  loginEmailPlaceholder: string;
+  loginPasswordLabel: string;
+  loginPasswordPlaceholder: string;
+  loginBtnSubmit: string;
+  loginSubmitting: string;
+  loginDemoCredentials: string;
+
+  // In-App Notifications
+  notifTitle: string;
+  notifMarkAllRead: string;
+  notifEmpty: string;
+  notifUnreadBadge: string;
+  notifJustNow: string;
+  notifMinutesAgo: string;
+  notifHoursAgo: string;
+  notifDaysAgo: string;
+  notifTypeWarning: string;
+  notifTypeSuccess: string;
+  notifTypeInfo: string;
+  notifTypeReminder: string;
+}
+
+export const translations: Record<Language, Translations> = {
+  th: {
+    // Brand & Nav
+    brandTitle: 'CIRRUS MARINE',
+    brandSubtitle: 'ระบบจัดการสต็อกและคลังสินค้า',
+    navDashboard: 'ภาพรวม (Dashboard)',
+    navProducts: 'สินค้าและสต็อก',
+    navAdjustments: 'ปรับปรุงสต็อก',
+    navAlerts: 'แจ้งเตือนสต็อกต่ำ',
+    navLogout: 'ออกจากระบบ',
+    userDefaultRole: 'ผู้ใช้ทั่วไป',
+
+    // Common UI
+    loading: 'กำลังโหลด...',
+    loadingCheckingAuth: 'กำลังตรวจสอบสถานะการเข้าสู่ระบบ...',
+    refresh: 'รีเฟรช',
+    cancel: 'ยกเลิก',
+    confirm: 'ยืนยัน',
+    save: 'บันทึก',
+    close: 'ปิด',
+    delete: 'ลบ',
+    search: 'ค้นหา',
+    searchPlaceholder: 'พิมพ์คำค้นหา...',
+    total: 'รวมทั้งหมด',
+    itemsUnit: 'รายการ',
+    actions: 'จัดการ',
+    date: 'วันที่',
+    status: 'สถานะ',
+    success: 'สำเร็จ',
+    error: 'ข้อผิดพลาด',
+    details: 'รายละเอียด',
+    back: 'ย้อนกลับ',
+    all: 'ทั้งหมด',
+    copyright: 'สงวนลิขสิทธิ์',
+    systemDescription: 'ระบบจัดการสต็อกและคลังสินค้าภายในองค์กร',
+    pageText: 'หน้า',
+    ofText: 'จาก',
+    prevText: 'ก่อนหน้า',
+    nextText: 'ถัดไป',
+
+    // Stock Status Badges
+    statusNormal: 'ปกติ',
+    statusLowStock: 'สินค้าใกล้หมด',
+    statusOutOfStock: 'สินค้าหมด',
+    statusDraft: 'แบบร่าง (Draft)',
+    statusApproved: 'อนุมัติแล้ว',
+    statusCancelled: 'ยกเลิก',
+
+    // Movement Types
+    movReceipt: 'รับเข้าพัสดุ',
+    movIssue: 'เบิกจ่ายพัสดุ',
+    movAdjustment: 'ปรับปรุงสต็อก',
+    movTransferIn: 'โอนย้ายเข้า',
+    movTransferOut: 'โอนย้ายออก',
+    movReturn: 'ส่งคืนพัสดุ',
+    movDisposal: 'ตัดจำหน่าย',
+
+    // Dashboard Page
+    dashTitle: 'ภาพรวมคลังสินค้าและสถิติ (Warehouse Dashboard)',
+    dashSubtitle: 'สถิติแบบเรียลไทม์ วิเคราะห์ยอดเคลื่อนไหว และสถานะความพร้อมของพัสดุในระบบ',
+    dashFleetBanner: 'Cirrus Marine Fleet & Spares Management',
+    dashTotalProducts: 'สินค้าทั้งหมดในระบบ',
+    dashNormalStock: 'สต็อกพร้อมใช้ (ปกติ)',
+    dashLowStock: 'สินค้าใกล้หมดเกณฑ์ (Low Stock)',
+    dashOutOfStock: 'สินค้าหมดคลัง (Out of Stock)',
+    dashStockMovementsTitle: 'สถิติการเคลื่อนไหวสต็อกย้อนหลัง 7 วัน (7-Day Stock Inflow vs Outflow)',
+    dashStockMovementsSubtitle: 'เปรียบเทียบปริมาณพัสดุรับเข้า (Inflow) และการเบิกจ่ายออก (Outflow)',
+    dashReceipts: 'รับเข้า (Receipts)',
+    dashIssues: 'เบิกจ่าย (Issues)',
+    dashAdjustments: 'ปรับยอด (Adjustments)',
+    dashStockHealthTitle: 'สัดส่วนสุขภาพสต็อก (Stock Health Distribution)',
+    dashFastMovingTitle: '5 อันดับพัสดุที่มีการเคลื่อนไหวสูงสุด (Top Fast-Moving Items)',
+    dashFastMovingSubtitle: 'พัสดุที่มีการรับเข้า/เบิกจ่ายมากที่สุด เพื่อเฝ้าระวังไม่ให้ของขาด',
+    dashWarehouseDistTitle: 'สัดส่วนสต็อกแยกตามคลัง (Warehouse Distribution)',
+    dashCategoryDistTitle: 'สัดส่วนสต็อกแยกตามหมวดหมู่ (Category Distribution)',
+    dashRemaining: 'คงเหลือ',
+    dashLowStockCard: 'สินค้าใกล้หมด (Reorder)',
+    dashLowStockDesc: 'ต่ำกว่าหรือเท่ากับจุดสั่งซื้อ',
+    dashCheckStock: 'ตรวจสอบสต็อก',
+    dashOutOfStockCard: 'สินค้าหมดสต็อก',
+    dashOutOfStockDesc: 'ยอดคงเหลือพร้อมใช้เป็น 0',
+    dashViewOutOfStock: 'ดูรายการที่หมด',
+    dashPendingAdjustments: 'ปรับยอดรออนุมัติ',
+    dashPendingAdjustmentsDesc: 'เอกสารร่างที่รอผู้จัดการอนุมัติ',
+    dashGoToAdjustments: 'ไปที่หน้าปรับยอด',
+    dashInflowOutflowDesc: 'เปรียบเทียบปริมาณพัสดุรับเข้า (เขียว) กับเบิกจ่ายออก (แดง) ข้อมูลจริงจากสมุดบัญชีสต็อก',
+    dashRealtimeNote: '💡 ข้อมูลอัปเดตเรียลไทม์ตามการบันทึกเอกสารและสมุดบัญชีสต็อก',
+    dashDailyAnalysis: 'วิเคราะห์ตามรอบวัน',
+    dashStockHealthDesc: 'แบ่งตามเกณฑ์ความปลอดภัยของสต็อก',
+    dashAllHistory: 'ประวัติทั้งหมด',
+    dashNoMovement: 'ยังไม่มีข้อมูลการเคลื่อนไหวในช่วง 7 วันนี้',
+    dashNoMovementSystem: 'ยังไม่มีข้อมูลการเคลื่อนไหวของพัสดุในระบบ',
+    dashWarehouseReal: 'คลังจริง',
+    dashStoredItems: 'ชนิดสินค้าที่จัดเก็บ',
+    dashTotalOnHand: 'ยอดคงเหลือรวม',
+    dashMainCategories: 'หมวดหมู่พัสดุหลัก',
+    dashSparesCard: 'คลังอะไหล่เรือและอุปกรณ์',
+    dashSparesCardDesc: 'ค้นหา ดูยอดแยกตามคลัง และตรวจสอบจุดสั่งซื้อ',
+    dashAdjustmentCard: 'ปรับปรุงยอดคงเหลือ (Adjustment)',
+    dashAdjustmentCardDesc: 'สร้างใบปรับยอดจากการนับจริง พร้อมกระบวนการอนุมัติ',
+    dashDownloadExcelCard: 'ดาวน์โหลดรายงานสต็อก Excel',
+    dashDownloadExcelCardDesc: 'ส่งออกรายงานยอดคงเหลือพร้อมใช้งานและจุดสั่งซื้อ',
+    dashRecentMovements: 'ประวัติความเคลื่อนไหวสต็อกล่าสุด (Recent Stock Movements)',
+    dashRecentMovementsDesc: 'สมุดบัญชีสต็อก (Stock Ledger) บันทึกทุกการรับเข้า เบิกจ่าย และปรับยอด',
+    dashViewItemBalances: 'ดูยอดคงเหลือรายสินค้า',
+    dashLoadingMovements: 'กำลังโหลดประวัติการเคลื่อนไหว...',
+    dashNoMovementsTable: 'ยังไม่มีประวัติการเคลื่อนไหวสต็อกในระบบ',
+    dashColDateTime: 'วัน-เวลา',
+    dashColType: 'ประเภท',
+    dashColItem: 'สินค้า / อะไหล่',
+    dashColWarehouse: 'คลังสินค้า',
+    dashColQty: 'จำนวน (+/-)',
+    dashColPerformer: 'ผู้ทำรายการ',
+    dashColNotes: 'หมายเหตุ',
+
+    // Products Page
+    prodTitle: 'สินค้าและสต็อกพัสดุ (Inventory Items)',
+    prodSubtitle: 'จัดการข้อมูลพัสดุ ตรวจสอบยอดคงเหลือจริง และบันทึกการเคลื่อนไหว',
+    prodBtnExport: 'ส่งออก Excel',
+    prodBtnIssue: 'เบิกพัสดุ (Issue)',
+    prodBtnReceive: 'รับสินค้าเข้า (Receive)',
+    prodBtnAdd: 'เพิ่มสินค้าใหม่',
+    prodTableSku: 'รหัสพัสดุ (SKU)',
+    prodTableName: 'ชื่อสินค้า / พัสดุ',
+    prodTableCategory: 'หมวดหมู่ / ยี่ห้อ',
+    prodTableBrand: 'ยี่ห้อ / แบรนด์',
+    prodTableQty: 'คงเหลือรวม',
+    prodTableReorderPoint: 'จุดสั่งซื้อ',
+    prodTableStatus: 'สถานะสต็อก',
+    prodTableStockManage: 'จัดการสต็อก',
+    prodFilterStock: 'กรองตามสถานะสต็อก:',
+    prodFilterAll: 'ทั้งหมด (All)',
+    prodFilterNormal: 'สต็อกปกติ (Normal)',
+    prodFilterLow: 'สินค้าใกล้หมด (Low Stock)',
+    prodFilterEmpty: 'สินค้าหมดสต็อก (Out of Stock)',
+    prodDetailTitle: 'รายละเอียดสต็อกพัสดุ',
+    prodAvailable: 'พร้อมใช้งานจริง',
+    prodReserved: 'ยอดจองใช้งาน',
+    prodLocation: 'ตำแหน่งจัดเก็บ',
+    prodLot: 'ล็อต',
+    prodNoData: 'ไม่พบรายการสินค้าที่ตรงกับเงื่อนไขการค้นหา',
+    prodSearchPlaceholder: 'ค้นหาด้วยรหัสสินค้า, ชื่อสินค้า, บาร์โค้ด หรือยี่ห้อ...',
+    prodViewStock: 'ดูสต็อก',
+    prodTotalOnHand: 'ยอดคงเหลือรวม:',
+    prodDetailHistoryTitle: 'ประวัติการเคลื่อนไหวสต็อกล่าสุด',
+    prodDetailNoHistory: 'ยังไม่มีประวัติการเคลื่อนไหวสต็อกสำหรับสินค้านี้',
+    prodAddModalTitle: 'เพิ่มสินค้าใหม่เข้าสู่ระบบ',
+    prodAddModalSubtitle: 'กรอกข้อมูลสินค้าและกำหนดยอดสต็อกตั้งต้น',
+    prodTypeLabel: 'ประเภทสินค้า',
+    prodUnitLabel: 'หน่วยนับ',
+    prodTabWarehouses: 'ยอดสต็อกแยกตามคลัง',
+    prodTabMovements: 'ประวัติความเคลื่อนไหว (Ledger)',
+    prodOnHandCol: 'คงเหลือรวม (On Hand)',
+    prodReservedCol: 'จองแล้ว (Reserved)',
+    prodAvailableCol: 'พร้อมใช้ (Available)',
+    prodWhListTitle: 'รายการคลังสินค้าที่จัดเก็บ',
+    prodLoadingStock: 'กำลังดึงข้อมูลยอดสต็อก...',
+    prodNoStockWh: 'สินค้านี้ยังไม่มียอดคงเหลือในคลังใดๆ',
+    prodWhNameCol: 'ชื่อคลังสินค้า',
+    prodLedgerTitle: 'ประวัติบันทึกความเคลื่อนไหว (Stock Ledger Audit Trail)',
+    prodLoadingLedger: 'กำลังดึงข้อมูลประวัติ...',
+    prodBtnIssueThis: 'เบิกสินค้านี้',
+    prodBtnReceiveThis: 'รับเข้าสินค้านี้',
+    prodCloseWindow: 'ปิดหน้าต่าง',
+    prodAddPartNo: 'รหัสสินค้า (Part No. / SKU)',
+    prodAddBarcode: 'บาร์โค้ด (Barcode)',
+    prodAddPartName: 'ชื่อสินค้า / รายละเอียดสินค้า',
+    prodAddCategory: 'หมวดหมู่สินค้า',
+    prodAddUnit: 'หน่วยนับ',
+    prodAddBrand: 'ยี่ห้อ / แบรนด์',
+    prodAddUnspecified: '-- ไม่ระบุ --',
+    prodAddCost: 'ต้นทุนต่อหน่วย (บาท)',
+    prodAddPrice: 'ราคาขาย (บาท)',
+    prodAddReorder: 'จุดสั่งซื้อ (Reorder Point)',
+    prodAddInitialStockTitle: 'กำหนดยอดสต็อกเริ่มต้น (Initial Stock)',
+    prodAddInitialQty: 'จำนวนรับเข้าเริ่มต้น',
+    prodAddWarehouse: 'คลังสินค้าที่จัดเก็บ',
+    prodAddBtnSave: 'บันทึกสินค้า',
+    prodAddSaving: 'กำลังบันทึก...',
+
+    // Adjustments Page
+    adjTitle: 'ปรับปรุงสต็อกสินค้า (Stock Adjustments)',
+    adjSubtitle: 'สร้างแบบร่างปรับยอดโดยเจ้าหน้าที่คลัง และอนุมัติการตัดสต็อกโดยผู้ดูแลระบบ',
+    adjBtnCreate: 'สร้างใบปรับปรุงสต็อก (Draft)',
+    adjRecentTableTitle: 'รายการใบปรับปรุงสต็อกล่าสุด (Recent Adjustments & Drafts)',
+    adjTableDocNo: 'เลขที่เอกสาร',
+    adjTableReason: 'เหตุผลการปรับสต็อก',
+    adjTableCreator: 'ผู้สร้างเอกสาร',
+    adjTableDate: 'วันที่บันทึก',
+    adjTableStatus: 'สถานะ',
+    adjBtnViewDetail: 'ดูรายละเอียด',
+    adjBtnViewOrApprove: 'เปิดดู / อนุมัติ',
+    adjSearchTitle: 'ค้นหาด้วยรหัสเอกสาร (Adjustment UUID)',
+    adjSearchPlaceholder: 'ระบุ UUID เช่น f0b005e1-878c-4f51-9e2b-94c3b87f933c',
+    adjModalTitle: 'สร้างใบปรับปรุงสต็อก (Draft)',
+    adjModalSubtitle: 'บันทึกแบบร่างตรวจนับหรือปรับปรุงยอด สามารถเพิ่มได้หลายรายการใน 1 ใบ',
+    adjReasonLabel: 'เหตุผลการปรับสต็อก *',
+    adjReasonPlaceholder: 'เช่น ปรับยอดจากการตรวจนับประจำเดือน',
+    adjItemsTitle: 'รายการสินค้าที่ต้องการปรับปรุง',
+    adjBtnAddLine: 'เพิ่มรายการ',
+    adjItemNumber: 'รายการที่',
+    adjSelectProduct: 'เลือกสินค้า *',
+    adjSelectWarehouse: 'คลังสินค้า *',
+    adjCountedQty: 'ยอดที่นับได้จริง *',
+    adjSystemStock: 'คงเหลือในระบบ:',
+    adjDiffStock: 'ผลต่างยอดสต็อก:',
+    adjDiffIncrease: 'เพิ่มขึ้น',
+    adjDiffDecrease: 'ลดลง',
+    adjDiffEqual: 'ยอดเท่าเดิม',
+    adjBtnSaveDraft: 'บันทึกแบบร่าง',
+    adjSavingDraft: 'กำลังบันทึกแบบร่าง...',
+    adjBtnApproveDoc: 'อนุมัติเอกสารและปรับปรุงยอดสต็อกจริง',
+    adjApprovingDoc: 'กำลังดำเนินการอนุมัติ...',
+    adjConfirmApprove: 'ยืนยันการอนุมัติเอกสารปรับสต็อกหรือไม่? ระบบจะตัดยอดและบันทึกลง Stock Ledger โดยอัตโนมัติ',
+    adjApproveSuccess: 'อนุมัติเอกสารเรียบร้อยแล้ว สต็อกถูกปรับตามจำนวนใหม่',
+    adjDetailTitle: 'รายละเอียดใบปรับปรุงสต็อก',
+    adjDetailDocInfo: 'ข้อมูลเอกสารและรายการพัสดุ',
+    adjTotalLines: 'รวมทั้งหมด',
+    adjNoData: 'ยังไม่มีรายการใบปรับปรุงสต็อกในระบบ',
+    adjTableColBefore: 'จำนวนก่อนปรับ',
+    adjTableColAfter: 'จำนวนหลังปรับ',
+    adjTableColDiff: 'ผลต่าง (Diff)',
+    adjTableColLocation: 'ตำแหน่งจัดเก็บ',
+    adjTableColLot: 'ล็อต',
+    adjQuickReasonMonthly: 'ตรวจนับสต็อกประจำเดือน',
+    adjQuickReasonDamage: 'สินค้าชำรุดเสียหาย',
+    adjQuickReasonLost: 'พบสินค้าสูญหาย',
+    adjQuickReasonSurplus: 'พบสินค้าเกินจากการตรวจนับ',
+    adjStatusApprovedBadge: 'อนุมัติแล้ว (Approved)',
+    adjStatusDraftBadge: 'แบบร่างรออนุมัติ (Draft)',
+    adjReasonHeader: 'เหตุผล:',
+    adjBtnAdminApprove: 'อนุมัติและตัดสต็อก (Admin Approve)',
+    adjAdminOnlyApprove: 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถอนุมัติได้',
+    adjTablePartHeader: 'รหัสสินค้า / ชื่อสินค้า',
+    adjTableWarehouseHeader: 'คลังสินค้า / ตำแหน่ง',
+    adjBtnEditQty: 'แก้ไขยอด',
+    adjDraftItemsCount: 'รายการสินค้าที่ต้องการปรับปรุง',
+    adjDeleteLine: 'ลบรายการนี้',
+    adjAddLineToDraft: 'เพิ่มรายการสินค้าในใบปรับปรุงนี้',
+    adjLocationPrefix: 'ตำแหน่ง:',
+
+    // Alerts Page
+    alertTitle: 'ระบบแจ้งเตือนสต็อกต่ำ (Low Stock Alerts)',
+    alertSubtitle: 'บันทึกการส่งอีเมลแจ้งเตือนสินค้าต่ำกว่าเกณฑ์ พร้อมไฟล์ Excel แนบไปยังผู้จัดการคลัง',
+    alertBtnRunCheck: 'สั่งตรวจสต็อกและส่งเตือนทันที',
+    alertRunningCheck: 'กำลังตรวจสต็อกและส่งอีเมล...',
+    alertHistoryTitle: 'ประวัติการส่งแจ้งเตือนล่าสุด (Alert Logs)',
+    alertTableProduct: 'รหัสสินค้า / ชื่อสินค้า',
+    alertTableWarehouse: 'คลังสินค้า',
+    alertTableManager: 'ผู้จัดการคลังผู้รับแจ้งเตือน',
+    alertTableChannel: 'ช่องทาง',
+    alertTableSentAt: 'เวลาที่ส่ง',
+    alertTableResult: 'สถานะการส่ง',
+    alertDateCol: 'วันที่ตรวจพบ',
+    alertRecipientCol: 'ผู้รับ (Manager)',
+    alertStatusSent: 'ส่งสำเร็จ',
+    alertStatusPending: 'รอดำเนินการ',
+    alertStatusFailed: 'ส่งไม่สำเร็จ',
+    alertEmpty: 'ยังไม่มีประวัติการแจ้งเตือนสต็อกต่ำในระบบ',
+    alertHistoryHeader: 'ประวัติการแจ้งเตือนสต็อกต่ำ (Alert History)',
+    alertTableProductHeader: 'รหัสสินค้า / ชื่อสินค้า',
+    alertTableWarehouseHeader: 'คลังสินค้า',
+    alertTableManagerHeader: 'ผู้รับ (Manager)',
+    alertTableOnHandHeader: 'คงเหลือ',
+    alertTableReorderHeader: 'จุดสั่งซื้อ',
+    alertTableStatusHeader: 'สถานะการส่ง',
+    alertLoadingHistory: 'กำลังโหลดประวัติการแจ้งเตือน...',
+
+    // Issue & Receive Modals
+    issueModalTitle: 'เบิกพัสดุออกจากคลัง',
+    issueModalHeader: 'เบิกจ่ายพัสดุ (Goods Issue)',
+    issueModalSubtitle: 'ตัดยอดออกจากคลังสินค้าและบันทึกประวัติการเบิก',
+    issueSelectProduct: 'เลือกสินค้าที่ต้องการเบิก *',
+    issueSelectWarehouse: 'เลือกคลังสินค้าที่ต้องการเบิก *',
+    issueAvailableStock: 'ยอดคงเหลือที่ใช้ได้ในคลังนี้:',
+    issueQtyLabel: 'จำนวนที่ต้องการเบิก *',
+    issueRecipientLabel: 'ชื่อผู้เบิก / แผนก / ช่างที่รับผิดชอบ *',
+    issueRecipientPlaceholder: 'เช่น แผนกซ่อมบำรุง หรือ ช่างสมชาย',
+    issueReasonLabel: 'วัตถุประสงค์ / หมายเหตุการเบิก',
+    issueReasonPlaceholder: 'เช่น ใช้เปลี่ยนถ่ายน้ำมันเรือลำที่ 3',
+    issueBtnSubmit: 'ยืนยันการเบิกจ่าย',
+    issueSubmitting: 'กำลังบันทึกการเบิกจ่าย...',
+
+    receiveModalTitle: 'รับพัสดุเข้าคลังสินค้า',
+    receiveModalHeader: 'รับพัสดุเข้าคลัง (Goods Receipt / Restock)',
+    receiveModalSubtitle: 'เติมยอดสต็อกสินค้าเดิมที่มีอยู่ในคลัง',
+    receiveItemLabel: 'สินค้า / อะไหล่',
+    receiveSelectPlaceholder: '-- เลือกสินค้าที่ต้องการเติมสต็อก --',
+    receiveWarehouseLabel: 'คลังสินค้าปลายทาง',
+    receiveSelectWhPlaceholder: '-- เลือกคลังสินค้า --',
+    receiveQtyLabel: 'จำนวนที่รับเข้า',
+    receiveCostLabel: 'ต้นทุนต่อหน่วย (บาท) (ไม่บังคับ)',
+    receiveCostPlaceholder: 'หากเว้นว่างจะใช้ต้นทุนเดิม',
+    receivePriceLabel: 'ราคาขายต่อหน่วย (บาท) (ไม่บังคับ)',
+    receivePricePlaceholder: 'หากระบุจะอัปเดตราคาขายของสินค้านี้',
+    receiveSupplierLabel: 'ซัพพลายเออร์ / ผู้จัดส่ง',
+    receiveSupplierPlaceholder: 'เช่น บจก. สยามมารีน หรือ บริษัทคู่ค้า',
+    receiveNotesLabel: 'หมายเหตุ / เลขที่ใบส่งของ (PO / DO)',
+    receiveNotesPlaceholder: 'เช่น PO-2024-001 หรือ เติมสต็อกประจำสัปดาห์',
+    receiveBtnSubmit: 'ยืนยันการรับเข้าคลัง',
+    receiveSubmitting: 'กำลังบันทึกการรับเข้า...',
+
+    // Login Page
+    loginWelcome: 'ยินดีต้อนรับสู่ระบบสต็อก',
+    loginSubtitle: 'กรุณาเข้าสู่ระบบด้วยบัญชีองค์กร Cirrus Marine',
+    loginEmailLabel: 'อีเมลองค์กร',
+    loginEmailPlaceholder: 'เช่น staff@cirrusmarine.com',
+    loginPasswordLabel: 'รหัสผ่าน',
+    loginPasswordPlaceholder: 'ระบุรหัสผ่านของคุณ',
+    loginBtnSubmit: 'เข้าสู่ระบบ',
+    loginSubmitting: 'กำลังเข้าสู่ระบบ...',
+    loginDemoCredentials: 'บัญชีสำหรับทดสอบระบบ:',
+
+    // In-App Notifications
+    notifTitle: 'การแจ้งเตือน',
+    notifMarkAllRead: 'อ่านทั้งหมด',
+    notifEmpty: 'ไม่มีการแจ้งเตือนในขณะนี้',
+    notifUnreadBadge: 'ยังไม่อ่าน',
+    notifJustNow: 'เมื่อสักครู่',
+    notifMinutesAgo: 'นาทีที่แล้ว',
+    notifHoursAgo: 'ชั่วโมงที่แล้ว',
+    notifDaysAgo: 'วันที่แล้ว',
+    notifTypeWarning: 'แจ้งเตือนสำคัญ',
+    notifTypeSuccess: 'สำเร็จ',
+    notifTypeInfo: 'ข้อมูลพัสดุ',
+    notifTypeReminder: 'รอการตรวจสอบ',
+  },
+
+  en: {
+    // Brand & Nav
+    brandTitle: 'CIRRUS MARINE',
+    brandSubtitle: 'Inventory & Warehouse Management',
+    navDashboard: 'Dashboard',
+    navProducts: 'Products & Stock',
+    navAdjustments: 'Stock Adjustments',
+    navAlerts: 'Low Stock Alerts',
+    navLogout: 'Sign Out',
+    userDefaultRole: 'Standard User',
+
+    // Common UI
+    loading: 'Loading...',
+    loadingCheckingAuth: 'Verifying session authentication...',
+    refresh: 'Refresh',
+    cancel: 'Cancel',
+    confirm: 'Confirm',
+    save: 'Save',
+    close: 'Close',
+    delete: 'Delete',
+    search: 'Search',
+    searchPlaceholder: 'Search query...',
+    total: 'Total',
+    itemsUnit: 'items',
+    actions: 'Actions',
+    date: 'Date',
+    status: 'Status',
+    success: 'Success',
+    error: 'Error',
+    details: 'Details',
+    back: 'Back',
+    all: 'All',
+    copyright: 'All rights reserved.',
+    systemDescription: 'Enterprise Inventory and Warehouse Management System',
+    pageText: 'Page',
+    ofText: 'of',
+    prevText: 'Previous',
+    nextText: 'Next',
+
+    // Stock Status Badges
+    statusNormal: 'Normal',
+    statusLowStock: 'Low Stock',
+    statusOutOfStock: 'Out of Stock',
+    statusDraft: 'Draft',
+    statusApproved: 'Approved',
+    statusCancelled: 'Cancelled',
+
+    // Movement Types
+    movReceipt: 'Receipt',
+    movIssue: 'Issue',
+    movAdjustment: 'Adjustment',
+    movTransferIn: 'Transfer In',
+    movTransferOut: 'Transfer Out',
+    movReturn: 'Return',
+    movDisposal: 'Disposal',
+
+    // Dashboard Page
+    dashTitle: 'Warehouse Dashboard & Analytics',
+    dashSubtitle: 'Real-time metrics, movement trends, and stock availability across all warehouses.',
+    dashFleetBanner: 'Cirrus Marine Fleet & Spares Management',
+    dashTotalProducts: 'Total Catalog Items',
+    dashNormalStock: 'Normal Available Stock',
+    dashLowStock: 'Low Stock (Reorder Alert)',
+    dashOutOfStock: 'Out of Stock',
+    dashStockMovementsTitle: '7-Day Stock Inflow vs Outflow',
+    dashStockMovementsSubtitle: 'Comparing restock receipts and issue movements over the past week',
+    dashReceipts: 'Receipts (In)',
+    dashIssues: 'Issues (Out)',
+    dashAdjustments: 'Adjustments',
+    dashStockHealthTitle: 'Stock Health Distribution',
+    dashFastMovingTitle: 'Top 5 Fast-Moving Items',
+    dashFastMovingSubtitle: 'Ranked by total quantity moved in the Stock Ledger to avoid stockouts',
+    dashWarehouseDistTitle: 'Stock by Warehouse',
+    dashCategoryDistTitle: 'Stock by Category',
+    dashRemaining: 'Remaining',
+    dashLowStockCard: 'Low Stock (Reorder)',
+    dashLowStockDesc: 'At or below reorder threshold',
+    dashCheckStock: 'Inspect Stock',
+    dashOutOfStockCard: 'Out of Stock',
+    dashOutOfStockDesc: 'Available balance is 0',
+    dashViewOutOfStock: 'View Out of Stock',
+    dashPendingAdjustments: 'Pending Adjustments',
+    dashPendingAdjustmentsDesc: 'Draft documents pending approval',
+    dashGoToAdjustments: 'Go to Adjustments',
+    dashInflowOutflowDesc: 'Comparing receipts (green) vs issues (red) based on real Stock Ledger entries',
+    dashRealtimeNote: '💡 Data updated in real time via ledger records',
+    dashDailyAnalysis: 'Daily analysis',
+    dashStockHealthDesc: 'Categorized by inventory safety thresholds',
+    dashAllHistory: 'All History',
+    dashNoMovement: 'No movements recorded in the past 7 days',
+    dashNoMovementSystem: 'No item movements recorded in the system yet',
+    dashWarehouseReal: 'Active Warehouses',
+    dashStoredItems: 'stored item types',
+    dashTotalOnHand: 'Total on-hand balance',
+    dashMainCategories: 'Main Item Categories',
+    dashSparesCard: 'Marine Fleet Spares & Equipment',
+    dashSparesCardDesc: 'Lookup on-hand stock and verify reorder points across warehouses',
+    dashAdjustmentCard: 'Stock Adjustments',
+    dashAdjustmentCardDesc: 'Create physical count drafts with approval workflow',
+    dashDownloadExcelCard: 'Download Stock Excel Report',
+    dashDownloadExcelCardDesc: 'Export on-hand available stock and reorder points',
+    dashRecentMovements: 'Recent Stock Movements',
+    dashRecentMovementsDesc: 'Stock Ledger records every receipt, issue, and adjustment',
+    dashViewItemBalances: 'View Item Balances',
+    dashLoadingMovements: 'Loading movements...',
+    dashNoMovementsTable: 'No stock movements in the system yet',
+    dashColDateTime: 'Date-Time',
+    dashColType: 'Type',
+    dashColItem: 'Item / Part',
+    dashColWarehouse: 'Warehouse',
+    dashColQty: 'Quantity (+/-)',
+    dashColPerformer: 'Performer',
+    dashColNotes: 'Notes',
+
+    // Products Page
+    prodTitle: 'Inventory Items & Stock',
+    prodSubtitle: 'Manage item catalog, monitor on-hand balances, and record ledger movements.',
+    prodBtnExport: 'Export Excel',
+    prodBtnIssue: 'Issue Stock',
+    prodBtnReceive: 'Receive Stock',
+    prodBtnAdd: 'Add Product',
+    prodTableSku: 'Part No / SKU',
+    prodTableName: 'Item Name',
+    prodTableCategory: 'Category / Brand',
+    prodTableBrand: 'Brand',
+    prodTableQty: 'Total On-Hand',
+    prodTableReorderPoint: 'Reorder Point',
+    prodTableStatus: 'Stock Status',
+    prodTableStockManage: 'Stock Actions',
+    prodFilterStock: 'Filter by Stock Status:',
+    prodFilterAll: 'All Products',
+    prodFilterNormal: 'Normal',
+    prodFilterLow: 'Low Stock',
+    prodFilterEmpty: 'Out of Stock',
+    prodDetailTitle: 'Product Stock Breakdown',
+    prodAvailable: 'Available Qty',
+    prodReserved: 'Reserved Qty',
+    prodLocation: 'Location',
+    prodLot: 'Lot No.',
+    prodNoData: 'No items match the current search filters.',
+    prodSearchPlaceholder: 'Search by part no, name, barcode, or brand...',
+    prodViewStock: 'View Stock',
+    prodTotalOnHand: 'Total On-Hand:',
+    prodDetailHistoryTitle: 'Recent Stock Movement History',
+    prodDetailNoHistory: 'No movement history recorded for this item.',
+    prodAddModalTitle: 'Add New Product Item',
+    prodAddModalSubtitle: 'Register new catalog item, category, and initial stock.',
+    prodTypeLabel: 'Item Type',
+    prodUnitLabel: 'Unit',
+    prodTabWarehouses: 'Stock by Warehouse',
+    prodTabMovements: 'Ledger History',
+    prodOnHandCol: 'Total On Hand',
+    prodReservedCol: 'Reserved',
+    prodAvailableCol: 'Available',
+    prodWhListTitle: 'Warehouses Storing This Item',
+    prodLoadingStock: 'Loading stock balances...',
+    prodNoStockWh: 'No stock recorded in any warehouse for this item',
+    prodWhNameCol: 'Warehouse Name',
+    prodLedgerTitle: 'Stock Ledger Audit Trail',
+    prodLoadingLedger: 'Loading ledger movements...',
+    prodBtnIssueThis: 'Issue this item',
+    prodBtnReceiveThis: 'Receive this item',
+    prodCloseWindow: 'Close',
+    prodAddPartNo: 'Part No. / SKU',
+    prodAddBarcode: 'Barcode',
+    prodAddPartName: 'Item Name / Description',
+    prodAddCategory: 'Category',
+    prodAddUnit: 'Unit of Measure',
+    prodAddBrand: 'Brand',
+    prodAddUnspecified: '-- Unspecified --',
+    prodAddCost: 'Unit Cost (THB)',
+    prodAddPrice: 'Selling Price (THB)',
+    prodAddReorder: 'Reorder Point',
+    prodAddInitialStockTitle: 'Initial Stock Setup',
+    prodAddInitialQty: 'Initial Quantity',
+    prodAddWarehouse: 'Storage Warehouse',
+    prodAddBtnSave: 'Save Product',
+    prodAddSaving: 'Saving...',
+
+    // Adjustments Page
+    adjTitle: 'Stock Adjustments',
+    adjSubtitle: 'Draft physical count adjustments by warehouse staff, approved by administrators.',
+    adjBtnCreate: 'Create Adjustment Draft',
+    adjRecentTableTitle: 'Recent Adjustments & Drafts',
+    adjTableDocNo: 'Document No.',
+    adjTableReason: 'Adjustment Reason',
+    adjTableCreator: 'Created By',
+    adjTableDate: 'Date Created',
+    adjTableStatus: 'Status',
+    adjBtnViewDetail: 'View Detail',
+    adjBtnViewOrApprove: 'Review / Approve',
+    adjSearchTitle: 'Lookup Document by UUID',
+    adjSearchPlaceholder: 'Enter UUID e.g. f0b005e1-878c-4f51-9e2b-94c3b87f933c',
+    adjModalTitle: 'Create Stock Adjustment Draft',
+    adjModalSubtitle: 'Record physical inventory counts; multiple items can be adjusted in one draft.',
+    adjReasonLabel: 'Adjustment Reason *',
+    adjReasonPlaceholder: 'e.g. Monthly Physical Inventory Count',
+    adjItemsTitle: 'Adjustment Item Lines',
+    adjBtnAddLine: 'Add Line',
+    adjItemNumber: 'Line #',
+    adjSelectProduct: 'Select Item *',
+    adjSelectWarehouse: 'Warehouse *',
+    adjCountedQty: 'Actual Counted Qty *',
+    adjSystemStock: 'System Balance:',
+    adjDiffStock: 'Stock Difference:',
+    adjDiffIncrease: 'increase',
+    adjDiffDecrease: 'decrease',
+    adjDiffEqual: 'no change',
+    adjBtnSaveDraft: 'Save Draft',
+    adjSavingDraft: 'Saving draft...',
+    adjBtnApproveDoc: 'Approve & Apply to Stock Ledger',
+    adjApprovingDoc: 'Approving...',
+    adjConfirmApprove: 'Confirm stock adjustment approval? This will adjust on-hand balances and record ledger movements.',
+    adjApproveSuccess: 'Document successfully approved. Stock balances updated.',
+    adjDetailTitle: 'Stock Adjustment Details',
+    adjDetailDocInfo: 'Document Information & Item Lines',
+    adjTotalLines: 'Total lines',
+    adjNoData: 'No stock adjustments recorded yet.',
+    adjTableColBefore: 'Before Qty',
+    adjTableColAfter: 'After Qty',
+    adjTableColDiff: 'Difference',
+    adjTableColLocation: 'Location',
+    adjTableColLot: 'Lot No.',
+    adjQuickReasonMonthly: 'Monthly Inventory Count',
+    adjQuickReasonDamage: 'Damaged Goods',
+    adjQuickReasonLost: 'Lost Items',
+    adjQuickReasonSurplus: 'Inventory Surplus Found',
+    adjStatusApprovedBadge: 'Approved',
+    adjStatusDraftBadge: 'Draft (Pending Approval)',
+    adjReasonHeader: 'Reason:',
+    adjBtnAdminApprove: 'Approve & Adjust Stock (Admin)',
+    adjAdminOnlyApprove: 'Only Administrators can approve stock adjustments.',
+    adjTablePartHeader: 'Part No / Item Name',
+    adjTableWarehouseHeader: 'Warehouse / Location',
+    adjBtnEditQty: 'Edit Qty',
+    adjDraftItemsCount: 'Adjustment Item Lines',
+    adjDeleteLine: 'Remove line',
+    adjAddLineToDraft: 'Add item to this draft',
+    adjLocationPrefix: 'Location:',
+
+    // Alerts Page
+    alertTitle: 'Low Stock Alert System',
+    alertSubtitle: 'Log of low-stock alert emails dispatched to warehouse managers with attached Excel reports.',
+    alertBtnRunCheck: 'Run Check & Send Alerts Now',
+    alertRunningCheck: 'Running check & dispatching emails...',
+    alertHistoryTitle: 'Recent Alert Logs',
+    alertTableProduct: 'Part No / Item Name',
+    alertTableWarehouse: 'Warehouse',
+    alertTableManager: 'Recipient Manager',
+    alertTableChannel: 'Channel',
+    alertTableSentAt: 'Sent Time',
+    alertTableResult: 'Result',
+    alertDateCol: 'Detected Date',
+    alertRecipientCol: 'Recipient (Manager)',
+    alertStatusSent: 'Sent',
+    alertStatusPending: 'Pending',
+    alertStatusFailed: 'Failed',
+    alertEmpty: 'No alert logs recorded in the system yet.',
+    alertHistoryHeader: 'Low Stock Alert History',
+    alertTableProductHeader: 'Part No / Item Name',
+    alertTableWarehouseHeader: 'Warehouse',
+    alertTableManagerHeader: 'Recipient (Manager)',
+    alertTableOnHandHeader: 'On-Hand',
+    alertTableReorderHeader: 'Reorder Point',
+    alertTableStatusHeader: 'Delivery Status',
+    alertLoadingHistory: 'Loading alert history...',
+
+    // Issue & Receive Modals
+    issueModalTitle: 'Issue Stock from Warehouse',
+    issueModalHeader: 'Goods Issue',
+    issueModalSubtitle: 'Deduct stock from warehouse and log issue movement',
+    issueSelectProduct: 'Select Item to Issue *',
+    issueSelectWarehouse: 'Select Warehouse *',
+    issueAvailableStock: 'Available in this warehouse:',
+    issueQtyLabel: 'Quantity to Issue *',
+    issueRecipientLabel: 'Recipient / Department / Technician *',
+    issueRecipientPlaceholder: 'e.g. Maintenance Dept or Somchai',
+    issueReasonLabel: 'Purpose / Issue Notes',
+    issueReasonPlaceholder: 'e.g. Engine oil change for Boat #3',
+    issueBtnSubmit: 'Confirm Issue',
+    issueSubmitting: 'Recording issue...',
+
+    receiveModalTitle: 'Receive Stock into Warehouse',
+    receiveModalHeader: 'Goods Receipt / Restock',
+    receiveModalSubtitle: 'Restock existing inventory in warehouse',
+    receiveItemLabel: 'Item / Part',
+    receiveSelectPlaceholder: '-- Select item to restock --',
+    receiveWarehouseLabel: 'Destination Warehouse',
+    receiveSelectWhPlaceholder: '-- Select warehouse --',
+    receiveQtyLabel: 'Quantity Received',
+    receiveCostLabel: 'Unit Cost (THB) (Optional)',
+    receiveCostPlaceholder: 'Leave empty to use existing unit cost',
+    receivePriceLabel: 'Unit Selling Price (THB) (Optional)',
+    receivePricePlaceholder: 'Updates the product selling price if specified',
+    receiveSupplierLabel: 'Supplier / Shipper',
+    receiveSupplierPlaceholder: 'e.g. Siam Marine Co., Ltd.',
+    receiveNotesLabel: 'Notes / PO or Delivery Order #',
+    receiveNotesPlaceholder: 'e.g. PO-2024-001 or weekly restock',
+    receiveBtnSubmit: 'Confirm Receipt',
+    receiveSubmitting: 'Recording receipt...',
+
+    // Login Page
+    loginWelcome: 'Welcome to Cirrus Marine Stock',
+    loginSubtitle: 'Please authenticate with your Cirrus Marine corporate account.',
+    loginEmailLabel: 'Corporate Email',
+    loginEmailPlaceholder: 'e.g. staff@cirrusmarine.com',
+    loginPasswordLabel: 'Password',
+    loginPasswordPlaceholder: 'Enter your password',
+    loginBtnSubmit: 'Sign In',
+    loginSubmitting: 'Signing in...',
+    loginDemoCredentials: 'Demo Credentials:',
+
+    // In-App Notifications
+    notifTitle: 'Notifications',
+    notifMarkAllRead: 'Mark all as read',
+    notifEmpty: 'No notifications at this time',
+    notifUnreadBadge: 'Unread',
+    notifJustNow: 'Just now',
+    notifMinutesAgo: 'm ago',
+    notifHoursAgo: 'h ago',
+    notifDaysAgo: 'd ago',
+    notifTypeWarning: 'Warning Alert',
+    notifTypeSuccess: 'Success',
+    notifTypeInfo: 'Inventory Info',
+    notifTypeReminder: 'Pending Action',
+  },
+};

@@ -1,0 +1,279 @@
+export interface UserPrincipal {
+  userId: string;
+  name: string | null;
+  email: string;
+  departmentId: string | null;
+  roles: string[];
+  permissions: string[];
+}
+
+export interface Product {
+  id: string;
+  partName: string;
+  partNo: string;
+  barcode: string | null;
+  itemType: string;
+  categoryName: string | null;
+  brandName: string | null;
+  equivalentGroupId: string | null;
+  unitAbbreviation: string | null;
+  trackingType: string;
+  reorderPoint: string | null;
+  unitCost?: string | null;
+  unitSellPrice?: string | null;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+}
+
+export interface WarehouseLotStock {
+  lotId: string;
+  lotNumber: string | null;
+  quantityOnHand: string;
+}
+
+export interface WarehouseStockDetail {
+  warehouseId: string;
+  warehouseName: string;
+  warehouseCode: string;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+  lots: WarehouseLotStock[];
+}
+
+export interface ProductStockDetail {
+  itemId: string;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+  warehouses: WarehouseStockDetail[];
+}
+
+export interface StockAdjustmentLine {
+  id: string;
+  itemId: string;
+  partNo: string;
+  partName: string;
+  warehouseName: string;
+  locationName: string;
+  quantityBefore: string;
+  quantityAfter: string;
+}
+
+export interface StockAdjustmentDetail {
+  id: string;
+  adjustmentNo: string;
+  status: 'draft' | 'approved' | 'cancelled';
+  reason: string;
+  adjustedBy: string;
+  approvedBy: string | null;
+  lines: StockAdjustmentLine[];
+}
+
+export interface StockAdjustmentListItem {
+  id: string;
+  adjustmentNo: string;
+  status: 'draft' | 'approved' | 'cancelled';
+  reason: string;
+  createdAt: string;
+  creatorName: string | null;
+}
+
+export interface AlertHistoryItem {
+  id: string;
+  eventId: string;
+  itemId: string;
+  partNo: string;
+  partName: string;
+  warehouseId: string;
+  warehouseName: string;
+  recipientUserId: string;
+  recipientName: string;
+  recipientEmail: string;
+  quantityOnHand: string;
+  reorderPoint: string;
+  deliveryStatus: 'pending' | 'sent' | 'failed';
+  attemptCount: number;
+  detectedAt: string;
+  sentAt: string | null;
+  lastError: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  toolCallsCount?: number;
+  tokensUsed?: number;
+}
+
+export interface StockMovementItem {
+  id: string;
+  itemId: string;
+  partName: string;
+  partNo: string | null;
+  warehouseId: string;
+  warehouseName: string;
+  movementType: string;
+  quantity: string;
+  referenceType: string;
+  referenceId: string | null;
+  performedBy: string | null;
+  performerName: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface DailyMovementStat {
+  date: string;
+  label: string;
+  receipts: number;
+  issues: number;
+  adjustments: number;
+}
+
+export interface TopMovingItemStat {
+  id: string;
+  partName: string;
+  partNo: string | null;
+  unitAbbreviation: string | null;
+  totalQuantity: number;
+  remainingStock: number;
+}
+
+export interface WarehouseDistributionStat {
+  id: string;
+  name: string;
+  code: string | null;
+  itemCount: number;
+  totalQuantity: number;
+}
+
+export interface CategoryDistributionStat {
+  categoryName: string;
+  itemCount: number;
+  totalQuantity: number;
+}
+
+export interface DashboardStats {
+  totalItems: number;
+  pendingAdjustments: number;
+  lowStockItems: number;
+  outOfStockItems: number;
+  normalStockItems?: number;
+  recentMovements: StockMovementItem[];
+  dailyMovements?: DailyMovementStat[];
+  topFastMovingItems?: TopMovingItemStat[];
+  warehouseDistribution?: WarehouseDistributionStat[];
+  categoryDistribution?: CategoryDistributionStat[];
+}
+
+export interface InventoryCategoryItem {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface InventoryUnitItem {
+  id: string;
+  name: string;
+  abbreviation: string;
+}
+
+export interface InventoryBrandItem {
+  id: string;
+  name: string;
+}
+
+export interface InventoryWarehouseItem {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface InventoryMetadata {
+  categories: InventoryCategoryItem[];
+  units: InventoryUnitItem[];
+  brands: InventoryBrandItem[];
+  warehouses: InventoryWarehouseItem[];
+}
+
+export interface CreateProductPayload {
+  partName: string;
+  partNo: string;
+  barcode?: string | null;
+  itemType?: string;
+  categoryId: string;
+  unitId: string;
+  brandId?: string | null;
+  unitCost?: number;
+  unitSellPrice?: number;
+  reorderPoint?: number | null;
+  initialStock?: number;
+  warehouseId?: string | null;
+}
+
+export interface CreateProductResponse {
+  product: {
+    id: string;
+    partName: string;
+    partNo: string;
+  };
+}
+
+export interface StockIssuePayload {
+  itemId: string;
+  warehouseId: string;
+  locationId?: string;
+  quantity: number;
+  recipientName: string;
+  reason?: string;
+}
+
+export interface StockIssueResponse {
+  result: {
+    movementId: string;
+    itemId: string;
+    partName: string;
+    warehouseId: string;
+    issuedQuantity: string;
+    remainingStock: string;
+  };
+}
+
+export interface StockReceiptPayload {
+  itemId: string;
+  warehouseId: string;
+  locationId?: string;
+  quantity: number;
+  unitCost?: number;
+  unitSellPrice?: number;
+  supplierName?: string;
+  notes?: string;
+}
+
+export interface StockReceiptResponse {
+  result: {
+    movementId: string;
+    itemId: string;
+    partName: string;
+    warehouseId: string;
+    receivedQuantity: string;
+    newStock: string;
+  };
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  moduleId: string | null;
+  title: string;
+  message: string;
+  type: 'info' | 'success' | 'warning' | 'error' | 'reminder' | 'update';
+  isRead: boolean;
+  link: string | null;
+  createdAt: string;
+}
+
+
