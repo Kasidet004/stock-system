@@ -1,0 +1,275 @@
+import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { Printer, X, Anchor, CheckCircle2, Building2, Calendar, User, FileText, Layers, Truck } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+
+export interface SlipData {
+  type: 'issue' | 'receive';
+  documentNo: string;
+  date: string;
+  productName: string;
+  partNo?: string;
+  categoryName?: string;
+  brandName?: string;
+  warehouseName: string;
+  quantity: number | string;
+  unit: string;
+  // For Issue:
+  recipientName?: string;
+  reason?: string;
+  // For Receive:
+  poNumber?: string;
+  lotNumber?: string;
+  supplierName?: string;
+  unitCost?: number | string;
+  unitSellPrice?: number | string;
+  notes?: string;
+  performedByName?: string;
+}
+
+interface PrintSlipModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  data: SlipData | null;
+}
+
+export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose, data }) => {
+  const { language } = useLanguage();
+  const printRef = useRef<HTMLDivElement>(null);
+
+  if (!isOpen || !data) return null;
+
+  const isIssue = data.type === 'issue';
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const titleTh = isIssue ? 'ใบเบิกพัสดุและอะไหล่' : 'ใบตรวจรับพัสดุเข้าคลัง';
+  const titleEn = isIssue ? 'GOODS ISSUE SLIP' : 'GOODS RECEIPT SLIP';
+
+  return typeof document !== 'undefined'
+    ? createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm overflow-y-auto">
+          {/* Print-specific style tag to isolate and clean up print view */}
+          <style>{`
+            @media print {
+              body * {
+                visibility: hidden;
+              }
+              #printable-slip, #printable-slip * {
+                visibility: visible;
+              }
+              #printable-slip {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 24px;
+                box-shadow: none !important;
+                border: none !important;
+                background: white !important;
+              }
+              .no-print {
+                display: none !important;
+              }
+            }
+          `}</style>
+
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col my-8">
+            {/* Top Toolbar (Hidden when printing) */}
+            <div className="no-print px-6 py-3.5 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                <Printer className="w-4 h-4 text-sky-400" />
+                <span>{language === 'th' ? 'ตัวอย่างก่อนพิมพ์เอกสาร' : 'Print Document Preview'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-sky-500/20 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{language === 'th' ? 'สั่งพิมพ์ / บันทึก PDF' : 'Print / Save PDF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Slip Paper */}
+            <div
+              id="printable-slip"
+              ref={printRef}
+              className="p-8 sm:p-10 bg-white text-slate-900 font-sans text-sm space-y-6"
+            >
+              {/* Slip Header */}
+              <div className="border-b-2 border-slate-800 pb-5 flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                    <Anchor className="w-7 h-7 text-sky-400" />
+                  </div>
+                  <div>
+                    <h1 className="text-xl font-black tracking-tight text-slate-900 font-['Plus_Jakarta_Sans',sans-serif]">
+                      CIRRUS MARINE CO., LTD.
+                    </h1>
+                    <p className="text-xs text-slate-500 font-medium">
+                      บริษัท เซอร์รัส มารีน จำกัด (ระบบบริหารจัดการคลังพัสดุและสต็อกสินค้า)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <div className="inline-block px-3 py-1 rounded-md bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    {titleEn}
+                  </div>
+                  <div className="text-sm font-bold text-slate-700 mt-1">{titleTh}</div>
+                </div>
+              </div>
+
+              {/* Metadata Box */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div>
+                  <span className="text-slate-400 block font-medium">เลขที่เอกสาร (Doc No.):</span>
+                  <span className="font-mono font-bold text-slate-800">{data.documentNo}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block font-medium">วันที่-เวลา (Date & Time):</span>
+                  <span className="font-semibold text-slate-800">{data.date}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block font-medium">คลังสินค้า (Warehouse):</span>
+                  <span className="font-semibold text-slate-800">{data.warehouseName}</span>
+                </div>
+
+                {isIssue ? (
+                  <>
+                    <div>
+                      <span className="text-slate-400 block font-medium">ผู้ขอเบิก (Recipient):</span>
+                      <span className="font-bold text-rose-700">{data.recipientName || '-'}</span>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-slate-400 block font-medium">เหตุผล / วัตถุประสงค์ (Reason):</span>
+                      <span className="font-medium text-slate-700">{data.reason || '-'}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <span className="text-slate-400 block font-medium">เลขที่ใบสั่งซื้อ (PO No.):</span>
+                      <span className="font-mono font-bold text-emerald-800">{data.poNumber || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block font-medium">เลขที่ล็อต (Lot No.):</span>
+                      <span className="font-mono font-semibold text-slate-800">{data.lotNumber || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block font-medium">ผู้จำหน่าย (Supplier):</span>
+                      <span className="font-semibold text-slate-800">{data.supplierName || '-'}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Item Table */}
+              <div>
+                <table className="w-full text-left border-collapse border border-slate-300 text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-300">
+                      <th className="py-2.5 px-3 border-r border-slate-300 text-center w-12">ลำดับ</th>
+                      <th className="py-2.5 px-3 border-r border-slate-300 w-32 font-mono">รหัสพัสดุ (Part No.)</th>
+                      <th className="py-2.5 px-3 border-r border-slate-300">รายการพัสดุ / รายละเอียด (Description)</th>
+                      <th className="py-2.5 px-3 border-r border-slate-300 w-28">หมวดหมู่ / แบรนด์</th>
+                      <th className="py-2.5 px-3 border-r border-slate-300 text-right w-24">จำนวน</th>
+                      <th className="py-2.5 px-3 text-center w-20">หน่วยนับ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-slate-200">
+                      <td className="py-3 px-3 text-center border-r border-slate-200 font-medium text-slate-500">1</td>
+                      <td className="py-3 px-3 border-r border-slate-200 font-mono font-semibold text-slate-800">
+                        {data.partNo || '-'}
+                      </td>
+                      <td className="py-3 px-3 border-r border-slate-200 font-medium text-slate-900">
+                        <div className="font-bold">{data.productName}</div>
+                        {data.notes && <div className="text-[11px] text-slate-500 mt-0.5">หมายเหตุ: {data.notes}</div>}
+                      </td>
+                      <td className="py-3 px-3 border-r border-slate-200 text-slate-600">
+                        <div>{data.categoryName || '-'}</div>
+                        {data.brandName && <div className="text-[10px] text-slate-400">({data.brandName})</div>}
+                      </td>
+                      <td className="py-3 px-3 text-right border-r border-slate-200 font-mono font-bold text-sm text-slate-900">
+                        {isIssue ? `-${data.quantity}` : `+${data.quantity}`}
+                      </td>
+                      <td className="py-3 px-3 text-center font-medium text-slate-600">{data.unit}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Remarks Note */}
+              <div className="text-xs text-slate-500 flex items-start gap-1.5 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                <span className="font-semibold text-slate-700 shrink-0">ข้อกำหนด:</span>
+                <span>
+                  เอกสารนี้พิมพ์จากระบบจัดการคลังพัสดุอัตโนมัติของ Cirrus Marine Co., Ltd.
+                  กรุณาตรวจสอบสภาพพัสดุและจำนวนให้ถูกต้องก่อนลงนามรับ-ส่งมอบ
+                </span>
+              </div>
+
+              {/* 3 Signature Blocks */}
+              <div className="pt-6 grid grid-cols-3 gap-6 text-center text-xs">
+                {/* Column 1: Requester / Deliverer */}
+                <div className="border border-slate-300 rounded-xl p-3.5 flex flex-col justify-between h-32">
+                  <div className="font-semibold text-slate-700">
+                    {isIssue ? 'ผู้ขอเบิกพัสดุ (Requester)' : 'ผู้ส่งมอบสินค้า (Shipper)'}
+                  </div>
+                  <div className="border-b border-dashed border-slate-400 w-3/4 mx-auto my-2"></div>
+                  <div className="text-[11px] text-slate-500">
+                    <div>(......................................................)</div>
+                    <div className="mt-1">วันที่ ......./......./............</div>
+                  </div>
+                </div>
+
+                {/* Column 2: Warehouse Keeper */}
+                <div className="border border-slate-300 rounded-xl p-3.5 flex flex-col justify-between h-32">
+                  <div className="font-semibold text-slate-700">
+                    {isIssue ? 'ผู้จ่ายพัสดุ (Storekeeper)' : 'ผู้ตรวจรับของ (Receiver)'}
+                  </div>
+                  <div className="border-b border-dashed border-slate-400 w-3/4 mx-auto my-2"></div>
+                  <div className="text-[11px] text-slate-500">
+                    <div>(......................................................)</div>
+                    <div className="mt-1">วันที่ ......./......./............</div>
+                  </div>
+                </div>
+
+                {/* Column 3: Supervisor / Approver */}
+                <div className="border border-slate-300 rounded-xl p-3.5 flex flex-col justify-between h-32">
+                  <div className="font-semibold text-slate-700">
+                    หัวหน้างาน / ผู้อนุมัติ (Approver)
+                  </div>
+                  <div className="border-b border-dashed border-slate-400 w-3/4 mx-auto my-2"></div>
+                  <div className="text-[11px] text-slate-500">
+                    <div>(......................................................)</div>
+                    <div className="mt-1">วันที่ ......./......./............</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="border-t border-slate-200 pt-3 flex items-center justify-between text-[10px] text-slate-400">
+                <span>บันทึกโดย: {data.performedByName || 'System Operator'}</span>
+                <span>Cirrus Marine Stock Management System • ISO 9001 Inventory Control</span>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )
+    : null;
+};

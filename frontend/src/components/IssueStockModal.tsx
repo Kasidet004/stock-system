@@ -10,8 +10,10 @@ import {
   AlertCircle,
   CheckCircle2,
   RefreshCw,
+  Printer,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
+import { PrintSlipModal, type SlipData } from './PrintSlipModal';
 
 interface IssueStockModalProps {
   isOpen: boolean;
@@ -42,6 +44,8 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [slipData, setSlipData] = useState<SlipData | null>(null);
+  const [showPrintModal, setShowPrintModal] = useState(false);
 
   // Load metadata for warehouses
   useEffect(() => {
@@ -57,6 +61,8 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     if (isOpen) {
       setError(null);
       setSuccessMessage(null);
+      setSlipData(null);
+      setShowPrintModal(false);
       setQuantity('');
       setRecipientName('');
       setReason('');
@@ -141,13 +147,30 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         reason: reason.trim() || undefined,
       });
 
+      const createdSlip: SlipData = {
+        type: 'issue',
+        documentNo: `ISS-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
+        date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
+        productName: currentProduct?.partName || res.result.partName,
+        partNo: currentProduct?.partNo,
+        categoryName: currentProduct?.categoryName,
+        brandName: currentProduct?.brandName,
+        warehouseName:
+          selectedWarehouseStock?.warehouseName ||
+          meta?.warehouses.find((w) => w.id === selectedWarehouseId)?.name ||
+          'คลังพัสดุ',
+        quantity: res.result.issuedQuantity,
+        unit: currentProduct?.unitAbbreviation || t.itemsUnit,
+        recipientName: recipientName.trim(),
+        reason: reason.trim(),
+        performedByName: 'เจ้าหน้าที่คลังพัสดุ',
+      };
+      setSlipData(createdSlip);
+
       setSuccessMessage(
-        `เบิกพัสดุสำเร็จ! ${res.result.partName} จำนวน ${res.result.issuedQuantity} หน่วย (คงเหลือรวม ${res.result.remainingStock})`,
+        `เบิกพัสดุสำเร็จ! ${res.result.partName} จำนวน -${res.result.issuedQuantity} หน่วย (คงเหลือรวม: ${res.result.remainingStock})`,
       );
       onSuccess();
-      setTimeout(() => {
-        onClose();
-      }, 1500);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการเบิกจ่ายพัสดุ');
     } finally {
@@ -196,9 +219,28 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
           )}
 
           {successMessage && (
-            <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-              <div className="font-medium">{successMessage}</div>
+            <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl text-xs space-y-2.5 animate-fadeIn">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="font-semibold">{successMessage}</div>
+              </div>
+              <div className="flex items-center gap-2 pt-2 border-t border-emerald-200/80">
+                <button
+                  type="button"
+                  onClick={() => setShowPrintModal(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center gap-1.5 transition-all shadow-sm cursor-pointer text-xs"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์ใบเบิกพัสดุ (Print Slip)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-white font-medium transition-colors cursor-pointer text-xs ml-auto"
+                >
+                  เสร็จสิ้น / ปิดหน้าต่าง
+                </button>
+              </div>
             </div>
           )}
 
@@ -355,6 +397,17 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
           </div>
         </form>
       </div>
+
+      {showPrintModal && (
+        <PrintSlipModal
+          isOpen={showPrintModal}
+          onClose={() => {
+            setShowPrintModal(false);
+            onClose();
+          }}
+          data={slipData}
+        />
+      )}
     </div>,
     document.body,
   ) : null;
