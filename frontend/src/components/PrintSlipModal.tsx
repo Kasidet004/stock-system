@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X, Anchor, CheckCircle2, Building2, Calendar, User, FileText, Layers, Truck } from 'lucide-react';
+import { Printer, X, Anchor } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 export interface SlipData {
@@ -93,7 +93,12 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose,
 
   return typeof document !== 'undefined'
     ? createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm overflow-y-auto">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm overflow-y-auto"
+        >
           {/* Print-specific style tag to isolate and clean up print view */}
           <style>{`
             @media print {

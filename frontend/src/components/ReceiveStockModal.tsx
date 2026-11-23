@@ -94,7 +94,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         setUnitSellPrice('');
       }
     }
-  }, [isOpen, preselectedProduct, products]);
+  }, [isOpen, preselectedProduct]);
 
   const handleProductSelect = (prod: Product | null) => {
     if (prod) {
@@ -152,9 +152,9 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
           : `RCV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
         date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
         productName: currentProduct?.partName || res.result.partName,
-        partNo: currentProduct?.partNo,
-        categoryName: currentProduct?.categoryName,
-        brandName: currentProduct?.brandName,
+        partNo: currentProduct?.partNo || undefined,
+        categoryName: currentProduct?.categoryName || undefined,
+        brandName: currentProduct?.brandName || undefined,
         warehouseName:
           meta?.warehouses.find((w) => w.id === selectedWarehouseId)?.name || 'คลังพัสดุ',
         quantity: res.result.receivedQuantity,
@@ -168,6 +168,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         performedByName: 'เจ้าหน้าที่ตรวจรับพัสดุ',
       };
       setSlipData(createdSlip);
+      setShowPrintModal(true);
 
       setSuccessMessage(
         `รับพัสดุเข้าคลังสำเร็จ! ${res.result.partName} จำนวน +${res.result.receivedQuantity} หน่วย (ยอดคงเหลือรวมใหม่: ${res.result.newStock})`,
@@ -434,32 +435,67 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
           </div>
 
           {/* Submit Actions */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2.5">
             <button
               type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors"
+              disabled={!selectedProductId || !quantity || quantityNum <= 0}
+              onClick={() => {
+                const previewSlip: SlipData = {
+                  type: 'receive',
+                  documentNo: poNumber.trim() ? `RCV-${poNumber.trim()}` : `RCV-DRAFT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+                  date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
+                  productName: currentProduct?.partName || 'สินค้า',
+                  partNo: currentProduct?.partNo || undefined,
+                  categoryName: currentProduct?.categoryName || undefined,
+                  brandName: currentProduct?.brandName || undefined,
+                  warehouseName:
+                    meta?.warehouses.find((w) => w.id === selectedWarehouseId)?.name || 'คลังพัสดุ',
+                  quantity: quantityNum || 1,
+                  unit: currentProduct?.unitAbbreviation || t.itemsUnit,
+                  poNumber: poNumber.trim() || undefined,
+                  lotNumber: lotNumber.trim() || undefined,
+                  supplierName: supplierName.trim() || undefined,
+                  unitCost: unitCost ? Number(unitCost) : undefined,
+                  unitSellPrice: unitSellPrice ? Number(unitSellPrice) : undefined,
+                  notes: notes.trim() || undefined,
+                  performedByName: 'เจ้าหน้าที่ตรวจรับพัสดุ',
+                };
+                setSlipData(previewSlip);
+                setShowPrintModal(true);
+              }}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+              title="ดูตัวอย่างใบตรวจรับพัสดุก่อนบันทึกจริง"
             >
-              {t.cancel}
+              <Printer className="w-3.5 h-3.5 text-slate-500" />
+              <span>ดูตัวอย่างใบรับ</span>
             </button>
-            <button
-              type="submit"
-              disabled={submitting || !quantity || quantityNum <= 0}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-all shadow-md shadow-emerald-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-            >
-              {submitting ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>{t.receiveSubmitting}</span>
-                </>
-              ) : (
-                <>
-                  <PackagePlus className="w-4 h-4" />
-                  <span>{t.receiveBtnSubmit}</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={submitting}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || !quantity || quantityNum <= 0}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-all shadow-md shadow-emerald-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>{t.receiveSubmitting}</span>
+                  </>
+                ) : (
+                  <>
+                    <PackagePlus className="w-4 h-4" />
+                    <span>{t.receiveBtnSubmit}</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>

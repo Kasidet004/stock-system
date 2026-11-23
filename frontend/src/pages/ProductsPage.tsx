@@ -483,23 +483,25 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           {hasPermission('inventory.create') && (
                             <>
                               <button
+                                type="button"
                                 onClick={() => {
                                   setIssueTargetProduct(p);
                                   setShowIssueModal(true);
                                 }}
                                 title="เบิกจ่ายพัสดุนี้"
-                                className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-xs font-semibold rounded-lg transition-all flex items-center gap-1"
+                                className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-xs font-semibold rounded-lg transition-all flex items-center gap-1 cursor-pointer"
                               >
                                 <PackageMinus className="w-3.5 h-3.5" />
                                 <span>เบิก</span>
                               </button>
                               <button
+                                type="button"
                                 onClick={() => {
                                   setReceiveTargetProduct(p);
                                   setShowReceiveModal(true);
                                 }}
                                 title="รับพัสดุนี้เข้าคลัง"
-                                className="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/80 text-xs font-semibold rounded-lg transition-all flex items-center gap-1"
+                                className="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/80 text-xs font-semibold rounded-lg transition-all flex items-center gap-1 cursor-pointer"
                               >
                                 <PackagePlus className="w-3.5 h-3.5" />
                                 <span>รับเข้า</span>

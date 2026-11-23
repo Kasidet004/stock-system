@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search, Check, ChevronDown, RefreshCw, X, Box, Tag } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Product } from '../types';
-import { useLanguage } from '../context/LanguageContext';
 
 export interface ProductComboboxProps {
   value: string; // selected product ID
@@ -23,7 +22,6 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
   required = false,
   label,
 }) => {
-  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Product[]>([]);

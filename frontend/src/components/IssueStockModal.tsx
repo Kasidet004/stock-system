@@ -70,10 +70,10 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       if (preselectedProduct) {
         setSelectedProductId(preselectedProduct.id);
       } else if (products.length > 0) {
-        setSelectedProductId(products[0].id);
+        setSelectedProductId((prev) => prev || products[0].id);
       }
     }
-  }, [isOpen, preselectedProduct, products]);
+  }, [isOpen, preselectedProduct]);
 
   // Load product stock detail when product changes
   useEffect(() => {
@@ -152,9 +152,9 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         documentNo: `ISS-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
         date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
         productName: currentProduct?.partName || res.result.partName,
-        partNo: currentProduct?.partNo,
-        categoryName: currentProduct?.categoryName,
-        brandName: currentProduct?.brandName,
+        partNo: currentProduct?.partNo || undefined,
+        categoryName: currentProduct?.categoryName || undefined,
+        brandName: currentProduct?.brandName || undefined,
         warehouseName:
           selectedWarehouseStock?.warehouseName ||
           meta?.warehouses.find((w) => w.id === selectedWarehouseId)?.name ||
@@ -162,10 +162,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         quantity: res.result.issuedQuantity,
         unit: currentProduct?.unitAbbreviation || t.itemsUnit,
         recipientName: recipientName.trim(),
-        reason: reason.trim(),
+        reason: reason.trim() || undefined,
         performedByName: 'เจ้าหน้าที่คลังพัสดุ',
       };
       setSlipData(createdSlip);
+      setShowPrintModal(true);
 
       setSuccessMessage(
         `เบิกพัสดุสำเร็จ! ${res.result.partName} จำนวน -${res.result.issuedQuantity} หน่วย (คงเหลือรวม: ${res.result.remainingStock})`,
@@ -368,32 +369,65 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
           </div>
 
           {/* Submit Actions */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2.5">
             <button
               type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors"
+              disabled={!selectedProductId || !quantity || quantityNum <= 0}
+              onClick={() => {
+                const previewSlip: SlipData = {
+                  type: 'issue',
+                  documentNo: `ISS-DRAFT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+                  date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
+                  productName: currentProduct?.partName || 'สินค้า',
+                  partNo: currentProduct?.partNo || undefined,
+                  categoryName: currentProduct?.categoryName || undefined,
+                  brandName: currentProduct?.brandName || undefined,
+                  warehouseName:
+                    selectedWarehouseStock?.warehouseName ||
+                    meta?.warehouses.find((w) => w.id === selectedWarehouseId)?.name ||
+                    'คลังพัสดุ',
+                  quantity: quantityNum || 1,
+                  unit: currentProduct?.unitAbbreviation || t.itemsUnit,
+                  recipientName: recipientName.trim() || 'ผู้ขอเบิกพัสดุ',
+                  reason: reason.trim() || undefined,
+                  performedByName: 'เจ้าหน้าที่คลังพัสดุ',
+                };
+                setSlipData(previewSlip);
+                setShowPrintModal(true);
+              }}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+              title="ดูตัวอย่างใบเบิกพัสดุก่อนพิมพ์จริง"
             >
-              {t.cancel}
+              <Printer className="w-3.5 h-3.5 text-slate-500" />
+              <span>ดูตัวอย่างใบเบิก</span>
             </button>
-            <button
-              type="submit"
-              disabled={submitting || isOverQuantity || !quantity || quantityNum <= 0}
-              className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium transition-all shadow-md shadow-rose-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
-            >
-              {submitting ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>{t.issueSubmitting}</span>
-                </>
-              ) : (
-                <>
-                  <PackageMinus className="w-4 h-4" />
-                  <span>{t.issueBtnSubmit}</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={submitting}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || isOverQuantity || !quantity || quantityNum <= 0}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium transition-all shadow-md shadow-rose-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>{t.issueSubmitting}</span>
+                  </>
+                ) : (
+                  <>
+                    <PackageMinus className="w-4 h-4" />
+                    <span>{t.issueBtnSubmit}</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>
