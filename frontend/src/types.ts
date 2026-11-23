@@ -242,6 +242,39 @@ export interface StockIssueResponse {
   };
 }
 
+export interface StockIssueBatchItemPayload {
+  itemId: string;
+  warehouseId?: string;
+  locationId?: string;
+  quantity: number;
+  reason?: string;
+}
+
+export interface StockIssueBatchPayload {
+  recipientName: string;
+  warehouseId?: string;
+  reason?: string;
+  items: StockIssueBatchItemPayload[];
+}
+
+export interface StockIssueBatchResponse {
+  result: {
+    batchId: string;
+    recipientName: string;
+    reason?: string;
+    totalItems: number;
+    items: Array<{
+      movementId: string;
+      itemId: string;
+      partName: string;
+      partNo: string | null;
+      warehouseId: string;
+      issuedQuantity: string;
+      remainingStock: string;
+    }>;
+  };
+}
+
 export interface StockReceiptPayload {
   itemId: string;
   warehouseId: string;
@@ -263,6 +296,47 @@ export interface StockReceiptResponse {
     warehouseId: string;
     receivedQuantity: string;
     newStock: string;
+  };
+}
+
+export interface StockReceiptBatchItemPayload {
+  itemId: string;
+  warehouseId?: string;
+  locationId?: string;
+  quantity: number;
+  unitCost?: number;
+  unitSellPrice?: number;
+  lotNumber?: string;
+  notes?: string;
+}
+
+export interface StockReceiptBatchPayload {
+  poNumber?: string;
+  supplierName?: string;
+  warehouseId?: string;
+  notes?: string;
+  items: StockReceiptBatchItemPayload[];
+}
+
+export interface StockReceiptBatchResponse {
+  result: {
+    batchId: string;
+    poNumber?: string;
+    supplierName?: string;
+    notes?: string;
+    totalItems: number;
+    items: Array<{
+      movementId: string;
+      itemId: string;
+      partName: string;
+      partNo: string | null;
+      warehouseId: string;
+      receivedQuantity: string;
+      newStock: string;
+      unitCost?: number;
+      unitSellPrice?: number;
+      lotNumber?: string;
+    }>;
   };
 }
 

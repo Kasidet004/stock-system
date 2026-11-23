@@ -3,17 +3,35 @@ import { createPortal } from 'react-dom';
 import { Printer, X, Anchor } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
-export interface SlipData {
-  type: 'issue' | 'receive';
-  documentNo: string;
-  date: string;
+export interface SlipItem {
+  id?: string;
   productName: string;
   partNo?: string;
   categoryName?: string;
   brandName?: string;
-  warehouseName: string;
+  warehouseName?: string;
   quantity: number | string;
   unit: string;
+  unitCost?: number | string;
+  unitSellPrice?: number | string;
+  lotNumber?: string;
+  reason?: string;
+  notes?: string;
+}
+
+export interface SlipData {
+  type: 'issue' | 'receive';
+  documentNo: string;
+  date: string;
+  warehouseName?: string;
+  items?: SlipItem[];
+  // Single-item fallback
+  productName?: string;
+  partNo?: string;
+  categoryName?: string;
+  brandName?: string;
+  quantity?: number | string;
+  unit?: string;
   // For Issue:
   recipientName?: string;
   reason?: string;
@@ -252,38 +270,108 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose,
 
               {/* Item Table */}
               <div>
-                <table className="w-full text-left border-collapse border border-slate-300 text-xs">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-300">
-                      <th className="py-2.5 px-3 border-r border-slate-300 text-center w-12">ลำดับ</th>
-                      <th className="py-2.5 px-3 border-r border-slate-300 w-32 font-mono">รหัสพัสดุ (Part No.)</th>
-                      <th className="py-2.5 px-3 border-r border-slate-300">รายการพัสดุ / รายละเอียด (Description)</th>
-                      <th className="py-2.5 px-3 border-r border-slate-300 w-28">หมวดหมู่ / แบรนด์</th>
-                      <th className="py-2.5 px-3 border-r border-slate-300 text-right w-24">จำนวน</th>
-                      <th className="py-2.5 px-3 text-center w-20">หน่วยนับ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-slate-200">
-                      <td className="py-3 px-3 text-center border-r border-slate-200 font-medium text-slate-500">1</td>
-                      <td className="py-3 px-3 border-r border-slate-200 font-mono font-semibold text-slate-800">
-                        {currentData.partNo || '-'}
-                      </td>
-                      <td className="py-3 px-3 border-r border-slate-200 font-medium text-slate-900">
-                        <div className="font-bold">{currentData.productName}</div>
-                        {currentData.notes && <div className="text-[11px] text-slate-500 mt-0.5">หมายเหตุ: {currentData.notes}</div>}
-                      </td>
-                      <td className="py-3 px-3 border-r border-slate-200 text-slate-600">
-                        <div>{currentData.categoryName || '-'}</div>
-                        {currentData.brandName && <div className="text-[10px] text-slate-400">({currentData.brandName})</div>}
-                      </td>
-                      <td className="py-3 px-3 text-right border-r border-slate-200 font-mono font-bold text-sm text-slate-900">
-                        {isIssue ? `-${currentData.quantity}` : `+${currentData.quantity}`}
-                      </td>
-                      <td className="py-3 px-3 text-center font-medium text-slate-600">{currentData.unit}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                {(() => {
+                  const slipItems: SlipItem[] = (currentData.items && currentData.items.length > 0)
+                    ? currentData.items
+                    : [
+                        {
+                          productName: currentData.productName || 'สินค้า',
+                          partNo: currentData.partNo,
+                          categoryName: currentData.categoryName,
+                          brandName: currentData.brandName,
+                          warehouseName: currentData.warehouseName,
+                          quantity: currentData.quantity || 1,
+                          unit: currentData.unit || 'ชิ้น',
+                          unitCost: currentData.unitCost,
+                          unitSellPrice: currentData.unitSellPrice,
+                          lotNumber: currentData.lotNumber,
+                          notes: currentData.notes,
+                        },
+                      ];
+
+                  const totalQuantity = slipItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
+                  const hasUnitCost = slipItems.some((it) => it.unitCost !== undefined && Number(it.unitCost) > 0);
+                  const totalCost = hasUnitCost
+                    ? slipItems.reduce((acc, it) => acc + (Number(it.quantity) || 0) * (Number(it.unitCost) || 0), 0)
+                    : 0;
+
+                  return (
+                    <table className="w-full text-left border-collapse border border-slate-300 text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-300">
+                          <th className="py-2 px-2.5 border-r border-slate-300 text-center w-10">#</th>
+                          <th className="py-2 px-2.5 border-r border-slate-300 w-28 font-mono">รหัสพัสดุ</th>
+                          <th className="py-2 px-2.5 border-r border-slate-300">รายการพัสดุ / รายละเอียด</th>
+                          <th className="py-2 px-2.5 border-r border-slate-300 w-24">หมวด / ยี่ห้อ</th>
+                          {hasUnitCost && (
+                            <th className="py-2 px-2.5 border-r border-slate-300 text-right w-20">ทุน/หน่วย</th>
+                          )}
+                          <th className="py-2 px-2.5 border-r border-slate-300 text-right w-20">จำนวน</th>
+                          <th className="py-2 px-2.5 text-center w-16">หน่วย</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {slipItems.map((item, index) => (
+                          <tr key={item.id || index} className="border-b border-slate-200">
+                            <td className="py-2.5 px-2.5 text-center border-r border-slate-200 font-medium text-slate-500">
+                              {index + 1}
+                            </td>
+                            <td className="py-2.5 px-2.5 border-r border-slate-200 font-mono font-semibold text-slate-800">
+                              {item.partNo || '-'}
+                            </td>
+                            <td className="py-2.5 px-2.5 border-r border-slate-200 font-medium text-slate-900">
+                              <div className="font-bold">{item.productName}</div>
+                              {(item.lotNumber || item.notes) && (
+                                <div className="text-[10px] text-slate-500 mt-0.5 space-x-2">
+                                  {item.lotNumber && <span className="font-mono bg-slate-100 px-1 rounded">Lot: {item.lotNumber}</span>}
+                                  {item.notes && <span>{item.notes}</span>}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-2.5 border-r border-slate-200 text-slate-600 text-[11px]">
+                              <div>{item.categoryName || '-'}</div>
+                              {item.brandName && <div className="text-[10px] text-slate-400">({item.brandName})</div>}
+                            </td>
+                            {hasUnitCost && (
+                              <td className="py-2.5 px-2.5 text-right border-r border-slate-200 font-mono text-[11px] text-slate-700">
+                                {item.unitCost ? `฿${Number(item.unitCost).toLocaleString()}` : '-'}
+                              </td>
+                            )}
+                            <td className="py-2.5 px-2.5 text-right border-r border-slate-200 font-mono font-bold text-sm text-slate-900">
+                              {isIssue ? `-${item.quantity}` : `+${item.quantity}`}
+                            </td>
+                            <td className="py-2.5 px-2.5 text-center font-medium text-slate-600">
+                              {item.unit}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-slate-50 font-bold border-t border-slate-300 text-slate-900">
+                          <td colSpan={hasUnitCost ? 5 : 4} className="py-2 px-3 text-right border-r border-slate-300">
+                            รวมทั้งสิ้น ({slipItems.length} รายการ):
+                          </td>
+                          <td className="py-2 px-2.5 text-right font-mono text-sm border-r border-slate-300 text-sky-800">
+                            {isIssue ? `-${totalQuantity}` : `+${totalQuantity}`}
+                          </td>
+                          <td className="py-2 px-2.5 text-center text-xs text-slate-500">
+                            {slipItems[0]?.unit || 'หน่วย'}
+                          </td>
+                        </tr>
+                        {hasUnitCost && totalCost > 0 && (
+                          <tr className="bg-emerald-50/60 font-bold border-t border-emerald-200 text-emerald-950">
+                            <td colSpan={5} className="py-1.5 px-3 text-right border-r border-emerald-200 text-xs">
+                              มูลค่ารวมต้นทุนรับเข้า:
+                            </td>
+                            <td colSpan={2} className="py-1.5 px-3 text-right font-mono text-sm text-emerald-800">
+                              ฿{totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        )}
+                      </tfoot>
+                    </table>
+                  );
+                })()}
               </div>
 
               {/* Remarks Note */}

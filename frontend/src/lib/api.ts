@@ -12,8 +12,12 @@ import type {
   CreateProductResponse,
   StockIssuePayload,
   StockIssueResponse,
+  StockIssueBatchPayload,
+  StockIssueBatchResponse,
   StockReceiptPayload,
   StockReceiptResponse,
+  StockReceiptBatchPayload,
+  StockReceiptBatchResponse,
   AppNotification,
 } from '../types';
 
@@ -147,8 +151,22 @@ export const api = {
     });
   },
 
+  async issueStockBatch(payload: StockIssueBatchPayload): Promise<StockIssueBatchResponse> {
+    return request<StockIssueBatchResponse>('/stock/issue', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async receiveStock(payload: StockReceiptPayload): Promise<StockReceiptResponse> {
     return request<StockReceiptResponse>('/stock/receive', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async receiveStockBatch(payload: StockReceiptBatchPayload): Promise<StockReceiptBatchResponse> {
+    return request<StockReceiptBatchResponse>('/stock/receive', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

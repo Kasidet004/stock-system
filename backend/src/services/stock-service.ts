@@ -66,6 +66,23 @@ export const stockIssueSchema = z.object({
 
 export type StockIssueInputSchema = z.infer<typeof stockIssueSchema>;
 
+export const stockIssueBatchItemSchema = z.object({
+  itemId: z.uuid('กรุณาระบุรหัสสินค้า'),
+  warehouseId: z.uuid('กรุณาระบุคลังสินค้า').optional(),
+  locationId: z.uuid('ตำแหน่งจัดเก็บไม่ถูกต้อง').optional(),
+  quantity: z.coerce.number().positive('จำนวนที่เบิกต้องมากกว่า 0'),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const stockIssueBatchSchema = z.object({
+  recipientName: z.string().trim().min(1, 'กรุณาระบุชื่อผู้เบิกหรือแผนกที่เบิก').max(200),
+  warehouseId: z.uuid('กรุณาระบุคลังสินค้าหลัก').optional(),
+  reason: z.string().trim().max(500).optional(),
+  items: z.array(stockIssueBatchItemSchema).min(1, 'กรุณาระบุรายการสินค้าที่ต้องการเบิกอย่างน้อย 1 รายการ'),
+});
+
+export type StockIssueBatchInputSchema = z.infer<typeof stockIssueBatchSchema>;
+
 export const stockReceiptSchema = z.object({
   itemId: z.uuid('กรุณาระบุรหัสสินค้า'),
   warehouseId: z.uuid('กรุณาระบุคลังสินค้า'),
@@ -80,6 +97,27 @@ export const stockReceiptSchema = z.object({
 });
 
 export type StockReceiptInputSchema = z.infer<typeof stockReceiptSchema>;
+
+export const stockReceiptBatchItemSchema = z.object({
+  itemId: z.uuid('กรุณาระบุรหัสสินค้า'),
+  warehouseId: z.uuid('กรุณาระบุคลังสินค้า').optional(),
+  locationId: z.uuid('ตำแหน่งจัดเก็บไม่ถูกต้อง').optional(),
+  quantity: z.coerce.number().positive('จำนวนที่รับเข้าต้องมากกว่า 0'),
+  unitCost: z.coerce.number().min(0, 'ต้นทุนต้องไม่ติดลบ').optional(),
+  unitSellPrice: z.coerce.number().min(0, 'ราคาขายต้องไม่ติดลบ').optional(),
+  lotNumber: z.string().trim().max(100).optional(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const stockReceiptBatchSchema = z.object({
+  poNumber: z.string().trim().max(100).optional(),
+  supplierName: z.string().trim().max(200).optional(),
+  warehouseId: z.uuid('กรุณาระบุคลังสินค้าหลัก').optional(),
+  notes: z.string().trim().max(500).optional(),
+  items: z.array(stockReceiptBatchItemSchema).min(1, 'กรุณาระบุรายการสินค้าที่ต้องการรับเข้าอย่างน้อย 1 รายการ'),
+});
+
+export type StockReceiptBatchInputSchema = z.infer<typeof stockReceiptBatchSchema>;
 
 /** Coordinates validated stock queries without changing database quantities. */
 export class StockService {
@@ -142,8 +180,22 @@ export class StockService {
     });
   }
 
+  issueStockBatch(performedBy: string, input: StockIssueBatchInputSchema) {
+    return this.repository.recordStockIssueBatch({
+      ...input,
+      performedBy,
+    });
+  }
+
   receiveStock(performedBy: string, input: StockReceiptInputSchema) {
     return this.repository.recordStockReceipt({
+      ...input,
+      performedBy,
+    });
+  }
+
+  receiveStockBatch(performedBy: string, input: StockReceiptBatchInputSchema) {
+    return this.repository.recordStockReceiptBatch({
       ...input,
       performedBy,
     });

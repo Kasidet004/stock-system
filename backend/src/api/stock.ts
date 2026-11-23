@@ -24,12 +24,20 @@ import {
   createProductSchema,
   stockIssueSchema,
   stockReceiptSchema,
+  stockIssueBatchSchema,
+  stockReceiptBatchSchema,
   type ProductSearchInput,
   type StockMovementQueryInput,
   type CreateProductInputSchema,
   type StockIssueInputSchema,
   type StockReceiptInputSchema,
+  type StockIssueBatchInputSchema,
+  type StockReceiptBatchInputSchema,
 } from '../services/stock-service.js';
+import type {
+  StockIssueBatchResult,
+  StockReceiptBatchResult,
+} from '../repositories/stock-repository.js';
 
 export interface StockReadService {
   searchProducts(filters: ProductSearchInput): Promise<ProductSummary[]>;
@@ -40,7 +48,9 @@ export interface StockReadService {
   getInventoryMetadata(): Promise<InventoryMetadata>;
   createProduct(creatorId: string, input: CreateProductInputSchema): Promise<CreateProductResult>;
   issueStock(performedBy: string, input: StockIssueInputSchema): Promise<StockIssueResult>;
+  issueStockBatch(performedBy: string, input: StockIssueBatchInputSchema): Promise<StockIssueBatchResult>;
   receiveStock(performedBy: string, input: StockReceiptInputSchema): Promise<StockReceiptResult>;
+  receiveStockBatch(performedBy: string, input: StockReceiptBatchInputSchema): Promise<StockReceiptBatchResult>;
 }
 
 export interface StockRouteOptions {
@@ -169,46 +179,100 @@ export async function registerStockRoutes(app: FastifyInstance, options: StockRo
   });
 
   app.post('/api/stock/issue', { preHandler: createPermission }, async (request, reply) => {
-    const parsed = stockIssueSchema.safeParse(request.body);
-    if (!parsed.success) {
-      const firstIssue = parsed.error.issues[0];
-      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการเบิกจ่ายไม่ถูกต้อง' });
-    }
+    const isBatch = Boolean(
+      request.body &&
+      typeof request.body === 'object' &&
+      'items' in request.body &&
+      Array.isArray((request.body as { items: unknown }).items),
+    );
     const principal = request.authPrincipal;
     if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
-    try {
-      const result = await options.stockService.issueStock(principal.userId, parsed.data);
-      if (options.notificationRepository) {
-        void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+
+    if (isBatch) {
+      const parsed = stockIssueBatchSchema.safeParse(request.body);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการเบิกจ่ายไม่ถูกต้อง' });
       }
-      return reply.code(200).send({ result });
-    } catch (error) {
-      return adjustmentErrorResponse(error, reply);
+      try {
+        const result = await options.stockService.issueStockBatch(principal.userId, parsed.data);
+        if (options.notificationRepository) {
+          void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+        }
+        return reply.code(200).send({ result });
+      } catch (error) {
+        return adjustmentErrorResponse(error, reply);
+      }
+    } else {
+      const parsed = stockIssueSchema.safeParse(request.body);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการเบิกจ่ายไม่ถูกต้อง' });
+      }
+      try {
+        const result = await options.stockService.issueStock(principal.userId, parsed.data);
+        if (options.notificationRepository) {
+          void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+        }
+        return reply.code(200).send({ result });
+      } catch (error) {
+        return adjustmentErrorResponse(error, reply);
+      }
     }
   });
 
   app.post('/api/stock/receive', { preHandler: createPermission }, async (request, reply) => {
-    const parsed = stockReceiptSchema.safeParse(request.body);
-    if (!parsed.success) {
-      const firstIssue = parsed.error.issues[0];
-      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการรับเข้าไม่ถูกต้อง' });
-    }
+    const isBatch = Boolean(
+      request.body &&
+      typeof request.body === 'object' &&
+      'items' in request.body &&
+      Array.isArray((request.body as { items: unknown }).items),
+    );
     const principal = request.authPrincipal;
     if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
-    try {
-      const result = await options.stockService.receiveStock(principal.userId, parsed.data);
-      if (options.notificationRepository) {
-        void options.notificationRepository.createNotification({
-          userId: principal.userId,
-          title: 'รับพัสดุเข้าคลังสำเร็จ',
-          message: `${result.partName} จำนวน +${result.receivedQuantity} หน่วย (คงเหลือใหม่: ${result.newStock})`,
-          type: 'info',
-          link: '/products',
-        });
+
+    if (isBatch) {
+      const parsed = stockReceiptBatchSchema.safeParse(request.body);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการรับเข้าไม่ถูกต้อง' });
       }
-      return reply.code(200).send({ result });
-    } catch (error) {
-      return adjustmentErrorResponse(error, reply);
+      try {
+        const result = await options.stockService.receiveStockBatch(principal.userId, parsed.data);
+        if (options.notificationRepository) {
+          void options.notificationRepository.createNotification({
+            userId: principal.userId,
+            title: 'รับพัสดุเข้าคลังสำเร็จ',
+            message: `รับพัสดุเข้าคลังสำเร็จ ${result.totalItems} รายการ`,
+            type: 'info',
+            link: '/products',
+          });
+        }
+        return reply.code(200).send({ result });
+      } catch (error) {
+        return adjustmentErrorResponse(error, reply);
+      }
+    } else {
+      const parsed = stockReceiptSchema.safeParse(request.body);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการรับเข้าไม่ถูกต้อง' });
+      }
+      try {
+        const result = await options.stockService.receiveStock(principal.userId, parsed.data);
+        if (options.notificationRepository) {
+          void options.notificationRepository.createNotification({
+            userId: principal.userId,
+            title: 'รับพัสดุเข้าคลังสำเร็จ',
+            message: `${result.partName} จำนวน +${result.receivedQuantity} หน่วย (คงเหลือใหม่: ${result.newStock})`,
+            type: 'info',
+            link: '/products',
+          });
+        }
+        return reply.code(200).send({ result });
+      } catch (error) {
+        return adjustmentErrorResponse(error, reply);
+      }
     }
   });
 
