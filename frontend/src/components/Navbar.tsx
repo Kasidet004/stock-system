@@ -37,9 +37,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
   return (
     <header className="bg-[#0B192C] text-white border-b border-slate-800 shadow-md sticky top-0 z-40 w-full">
       <div className="w-full px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
+        <div className="relative flex items-center justify-between h-16 gap-4">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-3 cursor-pointer shrink-0" onClick={() => onSelectTab('dashboard')}>
+          <div className="flex items-center gap-3 cursor-pointer shrink-0 z-10" onClick={() => onSelectTab('dashboard')}>
             <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
               <Anchor className="w-6 h-6 text-white" />
             </div>
@@ -47,21 +47,21 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
               <div className="text-lg font-bold tracking-tight text-white flex items-center gap-1.5 font-['Plus_Jakarta_Sans',sans-serif]">
                 CIRRUS MARINE
               </div>
-              <div className="text-xs text-sky-400 font-medium">
+              <div className="text-xs text-sky-400 font-medium hidden sm:block">
                 {t.brandSubtitle}
               </div>
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1.5 lg:gap-2">
+          {/* Navigation Links (Centered) */}
+          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 xl:gap-2 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-0">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap cursor-pointer ${isActive
+                  className={`flex items-center gap-2 px-3 lg:px-3.5 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap cursor-pointer ${isActive
                     ? 'bg-sky-500/20 text-sky-300 border border-sky-400/30 shadow-inner'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
                     }`}
@@ -74,7 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
           </nav>
 
           {/* Language Switcher, User Profile & Logout */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 z-10">
             {/* Notification Bell */}
             <NotificationBell onSelectTab={onSelectTab} />
 
@@ -88,7 +88,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
               <span>{language === 'th' ? '🇹🇭 TH' : '🇬🇧 EN'}</span>
             </button>
 
-            <div className="hidden sm:flex flex-col text-right">
+            <div className="hidden xl:flex flex-col text-right">
               <span className="text-sm font-semibold text-slate-100 flex items-center justify-end gap-1.5">
                 <User className="w-3.5 h-3.5 text-sky-400" />
                 {user?.name || user?.email}
