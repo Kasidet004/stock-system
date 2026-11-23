@@ -36,10 +36,53 @@ interface PrintSlipModalProps {
 export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose, data }) => {
   const { language } = useLanguage();
   const printRef = useRef<HTMLDivElement>(null);
+  const [activeType, setActiveType] = React.useState<'issue' | 'receive'>(data?.type || 'issue');
 
-  if (!isOpen || !data) return null;
+  React.useEffect(() => {
+    if (data?.type) {
+      setActiveType(data.type);
+    }
+  }, [data]);
 
-  const isIssue = data.type === 'issue';
+  if (!isOpen) return null;
+
+  const currentData: SlipData = data || (activeType === 'issue'
+    ? {
+        type: 'issue',
+        documentNo: 'ISS-20261123-0042',
+        date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
+        productName: 'ใบพัดเรือสเตนเลส 3 แฉก 15 นิ้ว (Stainless Steel Propeller 15")',
+        partNo: 'PROP-SS-15-3B',
+        categoryName: 'อะไหล่ระบบขับเคลื่อน (Propulsion)',
+        brandName: 'Yamaha Marine',
+        warehouseName: 'คลังสินค้าหลัก ท่าเรือแหลมฉบัง',
+        quantity: 2,
+        unit: 'ชิ้น',
+        recipientName: 'ช่างสมชาย (ฝ่ายซ่อมบำรุงเรือยอชต์)',
+        reason: 'เบิกไปเปลี่ยนอะไหล่เรือตรวจการณ์ประจำเดือน',
+        performedByName: 'Admin Cirrus Marine',
+      }
+    : {
+        type: 'receive',
+        documentNo: 'RCV-PO-2026-0089',
+        date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
+        productName: 'สีกันเพรียงสำหรับท้องเรือ สีน้ำเงิน 5L (Marine Antifouling Paint Blue 5L)',
+        partNo: 'JOT-AF-BL-5L',
+        categoryName: 'สีและเคมีภัณฑ์ทางน้ำ (Marine Coatings)',
+        brandName: 'Jotun',
+        warehouseName: 'คลังสินค้าหลัก ท่าเรือแหลมฉบัง',
+        quantity: 20,
+        unit: 'ถัง',
+        poNumber: 'PO-2026-0089',
+        lotNumber: 'LOT-202611-01',
+        supplierName: 'บริษัท โจตัน พาทีลเลีย ประเทศไทย จำกัด',
+        unitCost: 3200,
+        unitSellPrice: 4200,
+        notes: 'ตรวจรับสภาพสมบูรณ์ พร้อมใบรับรอง COA',
+        performedByName: 'เจ้าหน้าที่ตรวจรับพัสดุ',
+      });
+
+  const isIssue = (data ? data.type : activeType) === 'issue';
 
   const handlePrint = () => {
     window.print();
@@ -50,7 +93,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose,
 
   return typeof document !== 'undefined'
     ? createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm overflow-y-auto">
           {/* Print-specific style tag to isolate and clean up print view */}
           <style>{`
             @media print {
@@ -80,10 +123,35 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose,
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col my-8">
             {/* Top Toolbar (Hidden when printing) */}
             <div className="no-print px-6 py-3.5 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-                <Printer className="w-4 h-4 text-sky-400" />
-                <span>{language === 'th' ? 'ตัวอย่างก่อนพิมพ์เอกสาร' : 'Print Document Preview'}</span>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                  <Printer className="w-4 h-4 text-sky-400" />
+                  <span>{language === 'th' ? 'ตัวอย่างก่อนพิมพ์เอกสาร' : 'Print Document Preview'}</span>
+                </div>
+
+                {/* Quick Toggle between Issue & Receive for preview */}
+                <div className="hidden sm:flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setActiveType('issue')}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer ${
+                      activeType === 'issue' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    ใบเบิกพัสดุ (Issue)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveType('receive')}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer ${
+                      activeType === 'receive' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    ใบตรวจรับพัสดุ (Receive)
+                  </button>
+                </div>
               </div>
+
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -137,41 +205,41 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose,
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-400 block font-medium">เลขที่เอกสาร (Doc No.):</span>
-                  <span className="font-mono font-bold text-slate-800">{data.documentNo}</span>
+                  <span className="font-mono font-bold text-slate-800">{currentData.documentNo}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block font-medium">วันที่-เวลา (Date & Time):</span>
-                  <span className="font-semibold text-slate-800">{data.date}</span>
+                  <span className="font-semibold text-slate-800">{currentData.date}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block font-medium">คลังสินค้า (Warehouse):</span>
-                  <span className="font-semibold text-slate-800">{data.warehouseName}</span>
+                  <span className="font-semibold text-slate-800">{currentData.warehouseName}</span>
                 </div>
 
                 {isIssue ? (
                   <>
                     <div>
                       <span className="text-slate-400 block font-medium">ผู้ขอเบิก (Recipient):</span>
-                      <span className="font-bold text-rose-700">{data.recipientName || '-'}</span>
+                      <span className="font-bold text-rose-700">{currentData.recipientName || '-'}</span>
                     </div>
                     <div className="col-span-2">
                       <span className="text-slate-400 block font-medium">เหตุผล / วัตถุประสงค์ (Reason):</span>
-                      <span className="font-medium text-slate-700">{data.reason || '-'}</span>
+                      <span className="font-medium text-slate-700">{currentData.reason || '-'}</span>
                     </div>
                   </>
                 ) : (
                   <>
                     <div>
                       <span className="text-slate-400 block font-medium">เลขที่ใบสั่งซื้อ (PO No.):</span>
-                      <span className="font-mono font-bold text-emerald-800">{data.poNumber || '-'}</span>
+                      <span className="font-mono font-bold text-emerald-800">{currentData.poNumber || '-'}</span>
                     </div>
                     <div>
                       <span className="text-slate-400 block font-medium">เลขที่ล็อต (Lot No.):</span>
-                      <span className="font-mono font-semibold text-slate-800">{data.lotNumber || '-'}</span>
+                      <span className="font-mono font-semibold text-slate-800">{currentData.lotNumber || '-'}</span>
                     </div>
                     <div>
                       <span className="text-slate-400 block font-medium">ผู้จำหน่าย (Supplier):</span>
-                      <span className="font-semibold text-slate-800">{data.supplierName || '-'}</span>
+                      <span className="font-semibold text-slate-800">{currentData.supplierName || '-'}</span>
                     </div>
                   </>
                 )}
@@ -194,20 +262,20 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose,
                     <tr className="border-b border-slate-200">
                       <td className="py-3 px-3 text-center border-r border-slate-200 font-medium text-slate-500">1</td>
                       <td className="py-3 px-3 border-r border-slate-200 font-mono font-semibold text-slate-800">
-                        {data.partNo || '-'}
+                        {currentData.partNo || '-'}
                       </td>
                       <td className="py-3 px-3 border-r border-slate-200 font-medium text-slate-900">
-                        <div className="font-bold">{data.productName}</div>
-                        {data.notes && <div className="text-[11px] text-slate-500 mt-0.5">หมายเหตุ: {data.notes}</div>}
+                        <div className="font-bold">{currentData.productName}</div>
+                        {currentData.notes && <div className="text-[11px] text-slate-500 mt-0.5">หมายเหตุ: {currentData.notes}</div>}
                       </td>
                       <td className="py-3 px-3 border-r border-slate-200 text-slate-600">
-                        <div>{data.categoryName || '-'}</div>
-                        {data.brandName && <div className="text-[10px] text-slate-400">({data.brandName})</div>}
+                        <div>{currentData.categoryName || '-'}</div>
+                        {currentData.brandName && <div className="text-[10px] text-slate-400">({currentData.brandName})</div>}
                       </td>
                       <td className="py-3 px-3 text-right border-r border-slate-200 font-mono font-bold text-sm text-slate-900">
-                        {isIssue ? `-${data.quantity}` : `+${data.quantity}`}
+                        {isIssue ? `-${currentData.quantity}` : `+${currentData.quantity}`}
                       </td>
-                      <td className="py-3 px-3 text-center font-medium text-slate-600">{data.unit}</td>
+                      <td className="py-3 px-3 text-center font-medium text-slate-600">{currentData.unit}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -263,7 +331,7 @@ export const PrintSlipModal: React.FC<PrintSlipModalProps> = ({ isOpen, onClose,
 
               {/* Footer */}
               <div className="border-t border-slate-200 pt-3 flex items-center justify-between text-[10px] text-slate-400">
-                <span>บันทึกโดย: {data.performedByName || 'System Operator'}</span>
+                <span>บันทึกโดย: {currentData.performedByName || 'System Operator'}</span>
                 <span>Cirrus Marine Stock Management System • ISO 9001 Inventory Control</span>
               </div>
             </div>

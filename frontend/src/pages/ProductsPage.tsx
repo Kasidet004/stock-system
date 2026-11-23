@@ -23,9 +23,11 @@ import {
   AlertCircle,
   Filter,
   XCircle,
+  Printer,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
+import { PrintSlipModal } from '../components/PrintSlipModal';
 
 export interface ProductsPageProps {
   initialSearch?: string;
@@ -43,6 +45,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [stockStatus, setStockStatus] = useState<'all' | 'normal' | 'low_stock' | 'out_of_stock'>(initialStockStatus);
   const [exporting, setExporting] = useState(false);
+  const [showSlipModal, setShowSlipModal] = useState(false);
   const [page, setPage] = useState(0);
   const limit = 15;
 
@@ -287,6 +290,15 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>{exporting ? t.loading : t.prodBtnExport}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSlipModal(true)}
+            className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all cursor-pointer"
+            title="ดูตัวอย่างเอกสารใบเบิก / ใบตรวจรับพัสดุ (Print Document)"
+          >
+            <Printer className="w-4 h-4 text-sky-400" />
+            <span>พิมพ์ใบเบิก/รับ</span>
           </button>
           <button
             onClick={() => loadProducts(searchTerm, page, stockStatus)}
@@ -1079,6 +1091,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         }}
         preselectedProduct={receiveTargetProduct}
         products={products}
+      />
+
+      {/* Printable Slip Preview Modal */}
+      <PrintSlipModal
+        isOpen={showSlipModal}
+        onClose={() => setShowSlipModal(false)}
+        data={null}
       />
     </div>
   );
