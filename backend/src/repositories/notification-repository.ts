@@ -176,7 +176,9 @@ export class PostgresNotificationRepository {
         input.createdBy ?? null,
       ],
     );
-    return res.rows[0].id;
+    const row = res.rows[0];
+    if (!row) throw new Error('Failed to create notification');
+    return row.id;
   }
 
   /** Sends a notification to all active users with a specified role name (e.g. 'admin' or 'staff') */

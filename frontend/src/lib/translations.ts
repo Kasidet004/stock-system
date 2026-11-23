@@ -294,6 +294,13 @@ export interface Translations {
   receiveCostPlaceholder: string;
   receivePriceLabel: string;
   receivePricePlaceholder: string;
+  receivePoLabel: string;
+  receivePoPlaceholder: string;
+  receiveLotLabel: string;
+  receiveLotPlaceholder: string;
+  receiveSectionProcurement: string;
+  receiveSectionItem: string;
+  receiveSectionPricing: string;
   receiveSupplierLabel: string;
   receiveSupplierPlaceholder: string;
   receiveNotesLabel: string;
@@ -622,6 +629,13 @@ export const translations: Record<Language, Translations> = {
     receiveCostPlaceholder: 'หากเว้นว่างจะใช้ต้นทุนเดิม',
     receivePriceLabel: 'ราคาขายต่อหน่วย (บาท) (ไม่บังคับ)',
     receivePricePlaceholder: 'หากระบุจะอัปเดตราคาขายของสินค้านี้',
+    receivePoLabel: 'เลขที่ใบสั่งซื้อ (PO No.)',
+    receivePoPlaceholder: 'เช่น PO-2026-0042',
+    receiveLotLabel: 'เลขที่ล็อต / ชุดการผลิต (Lot No.)',
+    receiveLotPlaceholder: 'เช่น LOT-202611-01 หรือ BATCH-A',
+    receiveSectionProcurement: '1. ข้อมูลการสั่งซื้อและคู่ค้า (PO / Lot / Supplier)',
+    receiveSectionItem: '2. รายการพัสดุและคลังจัดเก็บ (Product & Warehouse)',
+    receiveSectionPricing: '3. ปริมาณและราคา (Quantity & Pricing)',
     receiveSupplierLabel: 'ซัพพลายเออร์ / ผู้จัดส่ง',
     receiveSupplierPlaceholder: 'เช่น บจก. สยามมารีน หรือ บริษัทคู่ค้า',
     receiveNotesLabel: 'หมายเหตุ / เลขที่ใบส่งของ (PO / DO)',
@@ -949,6 +963,13 @@ export const translations: Record<Language, Translations> = {
     receiveCostPlaceholder: 'Leave empty to use existing unit cost',
     receivePriceLabel: 'Unit Selling Price (THB) (Optional)',
     receivePricePlaceholder: 'Updates the product selling price if specified',
+    receivePoLabel: 'Purchase Order No. (PO)',
+    receivePoPlaceholder: 'e.g. PO-2026-0042',
+    receiveLotLabel: 'Lot / Batch Number',
+    receiveLotPlaceholder: 'e.g. LOT-202611-01 or BATCH-A',
+    receiveSectionProcurement: '1. Procurement & Supplier Info (PO / Lot / Supplier)',
+    receiveSectionItem: '2. Item & Destination Warehouse',
+    receiveSectionPricing: '3. Quantity & Pricing Details',
     receiveSupplierLabel: 'Supplier / Shipper',
     receiveSupplierPlaceholder: 'e.g. Siam Marine Co., Ltd.',
     receiveNotesLabel: 'Notes / PO or Delivery Order #',

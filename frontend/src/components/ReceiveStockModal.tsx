@@ -6,10 +6,14 @@ import type { Product, InventoryMetadata } from '../types';
 import {
   X,
   PackagePlus,
+  PackageCheck,
   AlertCircle,
   CheckCircle2,
   RefreshCw,
   Truck,
+  FileText,
+  Layers,
+  Building2,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
 
@@ -29,12 +33,14 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
   products = [],
 }) => {
   const { t } = useLanguage();
+  const [poNumber, setPoNumber] = useState<string>('');
+  const [lotNumber, setLotNumber] = useState<string>('');
+  const [supplierName, setSupplierName] = useState<string>('');
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
   const [quantity, setQuantity] = useState<string>('');
   const [unitCost, setUnitCost] = useState<string>('');
   const [unitSellPrice, setUnitSellPrice] = useState<string>('');
-  const [supplierName, setSupplierName] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
 
   const [meta, setMeta] = useState<InventoryMetadata | null>(null);
@@ -65,8 +71,10 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     if (isOpen) {
       setError(null);
       setSuccessMessage(null);
-      setQuantity('');
+      setPoNumber('');
+      setLotNumber('');
       setSupplierName('');
+      setQuantity('');
       setNotes('');
 
       const prod = preselectedProduct || (products.length > 0 ? products[0] : null);
@@ -120,12 +128,14 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     setSubmitting(true);
     try {
       const res = await api.receiveStock({
+        poNumber: poNumber.trim() || undefined,
+        lotNumber: lotNumber.trim() || undefined,
+        supplierName: supplierName.trim() || undefined,
         itemId: selectedProductId,
         warehouseId: selectedWarehouseId,
         quantity: quantityNum,
         unitCost: unitCost ? Number(unitCost) : undefined,
         unitSellPrice: unitSellPrice ? Number(unitSellPrice) : undefined,
-        supplierName: supplierName.trim() || undefined,
         notes: notes.trim() || undefined,
       });
 
@@ -153,9 +163,9 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
           }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
         >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-emerald-900 via-teal-800 to-slate-900 text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-gradient-to-r from-emerald-900 via-teal-800 to-slate-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
               <PackagePlus className="w-5 h-5" />
@@ -190,138 +200,195 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
             </div>
           )}
 
-          {/* Product Selection / Searchable Combobox */}
-          <div>
-            <ProductCombobox
-              label={t.receiveItemLabel}
-              required
-              value={selectedProductId}
-              onChange={handleProductSelect}
-              initialProduct={preselectedProduct || products.find((p) => p.id === selectedProductId)}
-              fallbackProducts={products}
-              disabled={submitting}
-            />
-          </div>
+          {/* Section 1: ข้อมูลการสั่งซื้อและคู่ค้า (PO / Lot / Supplier) ตามคำแนะนำของพี่เลี้ยง */}
+          <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 border-b border-slate-200/80 pb-2">
+              <FileText className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{t.receiveSectionProcurement}</span>
+            </div>
 
-          {/* Destination Warehouse */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              {t.receiveWarehouseLabel} <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={selectedWarehouseId}
-              onChange={(e) => setSelectedWarehouseId(e.target.value)}
-              disabled={submitting || loadingMeta}
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all bg-white"
-            >
-              {meta?.warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
-            </select>
-          </div>
+            {/* 1. เลขที่ใบสั่งซื้อ (PO No.) & 2. เลขที่ล็อต (Lot No.) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{t.receivePoLabel}</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder={t.receivePoPlaceholder}
+                  value={poNumber}
+                  onChange={(e) => setPoNumber(e.target.value)}
+                  disabled={submitting}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono placeholder:font-sans placeholder-slate-400 bg-white"
+                />
+              </div>
 
-          {/* Quantity */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              {t.receiveQtyLabel} <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                  <Layers className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{t.receiveLotLabel}</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder={t.receiveLotPlaceholder}
+                  value={lotNumber}
+                  onChange={(e) => setLotNumber(e.target.value)}
+                  disabled={submitting}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono placeholder:font-sans placeholder-slate-400 bg-white"
+                />
+              </div>
+            </div>
+
+            {/* 3. ซัพพลายเออร์ / บริษัทคู่ค้า (Supplier / Vendor) */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                <Truck className="w-3.5 h-3.5 text-slate-400" />
+                <span>{t.receiveSupplierLabel}</span>
+              </label>
               <input
-                type="number"
-                step="any"
-                min="0.001"
-                placeholder="10"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                type="text"
+                placeholder={t.receiveSupplierPlaceholder}
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
                 disabled={submitting}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder-slate-400 bg-white"
               />
-              <div className="absolute right-3 top-2.5 text-xs text-slate-400 pointer-events-none">
-                {currentProduct?.unitAbbreviation || t.itemsUnit}
-              </div>
             </div>
           </div>
 
-          {/* Unit Cost & Unit Sell Price in 2 columns */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Section 2: รายการพัสดุและคลังจัดเก็บ (Product & Destination) */}
+          <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 border-b border-slate-200/80 pb-2">
+              <PackageCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{t.receiveSectionItem}</span>
+            </div>
+
+            {/* 4. สินค้าและรายละเอียดสินค้า (Product Selection / Combobox) */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                {t.receiveCostLabel}
+              <ProductCombobox
+                label={t.receiveItemLabel}
+                required
+                value={selectedProductId}
+                onChange={handleProductSelect}
+                initialProduct={preselectedProduct || products.find((p) => p.id === selectedProductId)}
+                fallbackProducts={products}
+                disabled={submitting}
+              />
+            </div>
+
+            {/* Destination Warehouse */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                <span>{t.receiveWarehouseLabel}</span> <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={selectedWarehouseId}
+                onChange={(e) => setSelectedWarehouseId(e.target.value)}
+                disabled={submitting || loadingMeta}
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all bg-white"
+              >
+                {meta?.warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Section 3: ปริมาณและราคา (Quantity & Pricing) */}
+          <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 border-b border-slate-200/80 pb-2">
+              <span>{t.receiveSectionPricing}</span>
+            </div>
+
+            {/* Quantity */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {t.receiveQtyLabel} <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <input
                   type="number"
                   step="any"
-                  min="0"
-                  placeholder={currentProduct?.unitCost ? `เดิม: ฿${currentProduct.unitCost}` : t.receiveCostPlaceholder}
-                  value={unitCost}
-                  onChange={(e) => setUnitCost(e.target.value)}
+                  min="0.001"
+                  placeholder="10"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
                   disabled={submitting}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono bg-white"
                 />
                 <div className="absolute right-3 top-2.5 text-xs text-slate-400 pointer-events-none">
-                  ฿
+                  {currentProduct?.unitAbbreviation || t.itemsUnit}
                 </div>
               </div>
             </div>
 
+            {/* Unit Cost & Unit Sell Price in 2 columns */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {t.receiveCostLabel}
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder={currentProduct?.unitCost ? `เดิม: ฿${currentProduct.unitCost}` : t.receiveCostPlaceholder}
+                    value={unitCost}
+                    onChange={(e) => setUnitCost(e.target.value)}
+                    disabled={submitting}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono bg-white"
+                  />
+                  <div className="absolute right-3 top-2 text-xs text-slate-400 pointer-events-none">
+                    ฿
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {t.receivePriceLabel}
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder={currentProduct?.unitSellPrice ? `เดิม: ฿${currentProduct.unitSellPrice}` : t.receivePricePlaceholder}
+                    value={unitSellPrice}
+                    onChange={(e) => setUnitSellPrice(e.target.value)}
+                    disabled={submitting}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono bg-white"
+                  />
+                  <div className="absolute right-3 top-2 text-xs text-slate-400 pointer-events-none">
+                    ฿
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Notes */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                {t.receivePriceLabel}
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {t.receiveNotesLabel}
               </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  placeholder={currentProduct?.unitSellPrice ? `เดิม: ฿${currentProduct.unitSellPrice}` : t.receivePricePlaceholder}
-                  value={unitSellPrice}
-                  onChange={(e) => setUnitSellPrice(e.target.value)}
-                  disabled={submitting}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono"
-                />
-                <div className="absolute right-3 top-2.5 text-xs text-slate-400 pointer-events-none">
-                  ฿
-                </div>
-              </div>
+              <textarea
+                rows={2}
+                placeholder={t.receiveNotesPlaceholder}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                disabled={submitting}
+                className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all resize-none bg-white placeholder-slate-400"
+              />
             </div>
-          </div>
-
-          {/* Supplier / Vendor / PO */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1">
-              <Truck className="w-3.5 h-3.5 text-slate-400" />
-              <span>{t.receiveSupplierLabel}</span>
-            </label>
-            <input
-              type="text"
-              placeholder={t.receiveSupplierPlaceholder}
-              value={supplierName}
-              onChange={(e) => setSupplierName(e.target.value)}
-              disabled={submitting}
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-            />
-          </div>
-
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              {t.receiveNotesLabel}
-            </label>
-            <textarea
-              rows={2}
-              placeholder={t.receiveNotesPlaceholder}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              disabled={submitting}
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all resize-none"
-            />
           </div>
 
           {/* Submit Actions */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
@@ -333,7 +400,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
             <button
               type="submit"
               disabled={submitting || !quantity || quantityNum <= 0}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-all shadow-md shadow-emerald-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-all shadow-md shadow-emerald-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
             >
               {submitting ? (
                 <>

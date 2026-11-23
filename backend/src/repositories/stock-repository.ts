@@ -85,6 +85,8 @@ export interface StockReceiptInput {
   quantity: string | number;
   unitCost?: string | number | undefined;
   unitSellPrice?: string | number | undefined;
+  poNumber?: string | undefined;
+  lotNumber?: string | undefined;
   supplierName?: string | undefined;
   notes?: string | undefined;
   performedBy: string;
@@ -860,6 +862,8 @@ export class PostgresStockRepository {
 
       const movementId = randomUUID();
       const notesParts = [
+        input.poNumber ? `PO: ${input.poNumber.trim()}` : '',
+        input.lotNumber ? `ล็อต: ${input.lotNumber.trim()}` : '',
         input.supplierName ? `ผู้จำหน่าย: ${input.supplierName.trim()}` : '',
         effectiveSellPrice !== undefined
           ? `ราคาขาย: ฿${Number(effectiveSellPrice).toLocaleString('en-US', { minimumFractionDigits: 2 })}`

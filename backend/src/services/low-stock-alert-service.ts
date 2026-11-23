@@ -211,7 +211,7 @@ export class LowStockAlertService {
           // Create In-App Notification in core.notifications
           if (this.notificationRepository && bundle.entries.length > 0) {
             const itemCount = bundle.entries.length;
-            const topItem = bundle.entries[0].item.partName;
+            const topItem = bundle.entries[0]?.item.partName ?? 'สินค้า';
             try {
               await this.notificationRepository.createNotification({
                 userId: bundle.recipientId,

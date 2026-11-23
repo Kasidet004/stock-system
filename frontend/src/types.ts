@@ -249,6 +249,8 @@ export interface StockReceiptPayload {
   quantity: number;
   unitCost?: number;
   unitSellPrice?: number;
+  poNumber?: string;
+  lotNumber?: string;
   supplierName?: string;
   notes?: string;
 }

@@ -73,6 +73,8 @@ export const stockReceiptSchema = z.object({
   quantity: z.coerce.number().positive('จำนวนที่รับเข้าต้องมากกว่า 0'),
   unitCost: z.coerce.number().min(0, 'ต้นทุนต้องไม่ติดลบ').optional(),
   unitSellPrice: z.coerce.number().min(0, 'ราคาขายต้องไม่ติดลบ').optional(),
+  poNumber: z.string().trim().max(100).optional(),
+  lotNumber: z.string().trim().max(100).optional(),
   supplierName: z.string().trim().max(200).optional(),
   notes: z.string().trim().max(500).optional(),
 });
