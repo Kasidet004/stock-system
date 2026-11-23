@@ -177,10 +177,10 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                     {selectedProduct.categoryName}
                   </span>
                 )}
-                <span>•</span>
-                <span>
-                  {t.prodTotalOnHand}: <strong className="text-slate-700 font-mono">{selectedProduct.quantityOnHand}</strong> {selectedProduct.unitAbbreviation || t.itemsUnit}
-                </span>
+                {selectedProduct.categoryName && selectedProduct.brandName && <span>•</span>}
+                {selectedProduct.brandName && (
+                  <span>แบรนด์: {selectedProduct.brandName}</span>
+                )}
               </div>
             </div>
           </div>
@@ -247,8 +247,6 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
             searchResults.map((product, idx) => {
               const isSelected = selectedProduct?.id === product.id;
               const isHighlighted = idx === highlightedIndex;
-              const onHandNum = parseFloat(product.quantityOnHand || '0');
-              const isOutOfStock = onHandNum <= 0;
 
               return (
                 <div
@@ -260,30 +258,18 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                   } ${isSelected ? 'bg-sky-50 border-l-2 border-sky-500' : ''}`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-xs text-slate-800 truncate flex items-center gap-1.5">
-                      <span>{product.partName}</span>
+                    <div className="font-semibold text-xs text-slate-800 truncate flex items-center gap-2">
+                      <span className="truncate">{product.partName}</span>
                       {product.partNo && (
-                        <span className="font-mono text-[10px] px-1 py-0.2 rounded bg-slate-100 text-slate-600 shrink-0">
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0 font-medium">
                           {product.partNo}
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5 truncate">
+                    <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-1 truncate">
                       {product.categoryName && <span>หมวด: {product.categoryName}</span>}
+                      {product.categoryName && product.brandName && <span>•</span>}
                       {product.brandName && <span>แบรนด์: {product.brandName}</span>}
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <div
-                      className={`text-xs font-mono font-semibold ${
-                        isOutOfStock ? 'text-rose-500' : 'text-slate-700'
-                      }`}
-                    >
-                      {product.quantityOnHand} {product.unitAbbreviation || t.itemsUnit}
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      {isOutOfStock ? 'หมดสต็อก' : 'คงเหลือ'}
                     </div>
                   </div>
 
