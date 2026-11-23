@@ -10,7 +10,6 @@ import {
   AlertCircle,
   CheckCircle2,
   RefreshCw,
-  Printer,
   Plus,
   Trash2,
   User,
@@ -18,7 +17,6 @@ import {
   Hash,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
-import { PrintSlipModal, type SlipData, type SlipItem } from './PrintSlipModal';
 
 export interface IssueItemRow {
   rowId: string;
@@ -56,8 +54,6 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [slipData, setSlipData] = useState<SlipData | null>(null);
-  const [showPrintModal, setShowPrintModal] = useState(false);
 
   // Load metadata for warehouses
   useEffect(() => {
@@ -78,8 +74,6 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     if (isOpen) {
       setError(null);
       setSuccessMessage(null);
-      setSlipData(null);
-      setShowPrintModal(false);
       setRecipientName('');
       setReason('');
 
@@ -200,36 +194,6 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
 
   const totalPieces = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
 
-  const buildSlipData = (isDraft = false): SlipData => {
-    const slipItems: SlipItem[] = items.map((it) => {
-      const prod = it.product || products.find((p) => p.id === it.productId);
-      const whObj = meta?.warehouses.find((w) => w.id === it.warehouseId);
-      return {
-        id: it.rowId,
-        productName: prod?.partName || 'สินค้า',
-        partNo: prod?.partNo || undefined,
-        categoryName: prod?.categoryName || undefined,
-        brandName: prod?.brandName || undefined,
-        warehouseName: whObj?.name || 'คลังพัสดุ',
-        quantity: Number(it.quantity) || 1,
-        unit: prod?.unitAbbreviation || t.itemsUnit,
-      };
-    });
-
-    const docNo = `${isDraft ? 'ISS-DRAFT' : 'ISS'}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    return {
-      type: 'issue',
-      documentNo: docNo,
-      date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
-      warehouseName: meta?.warehouses.find((w) => w.id === defaultWarehouseId)?.name || 'คลังพัสดุ',
-      recipientName: recipientName.trim(),
-      reason: reason.trim() || undefined,
-      performedByName: 'เจ้าหน้าที่คลังพัสดุ',
-      items: slipItems,
-    };
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -281,10 +245,6 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
 
       const res = await api.issueStockBatch(payload);
 
-      const createdSlip = buildSlipData(false);
-      setSlipData(createdSlip);
-      setShowPrintModal(true);
-
       setSuccessMessage(
         `เบิกพัสดุสำเร็จทั้งหมด ${res.result.totalItems} รายการ! (ตัดยอดรวม ${totalPieces} ชิ้น)`,
       );
@@ -314,7 +274,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               <div>
                 <h3 className="font-bold text-base tracking-tight">เบิกจ่ายพัสดุ (Goods Issue)</h3>
                 <p className="text-xs text-rose-200/80">
-                  รองรับการเบิกสินค้าครั้งละหลายรายการ (Batch Issue) พร้อมออกใบเบิกพัสดุ
+                  รองรับการเบิกสินค้าครั้งละหลายรายการ (Batch Issue)
                 </p>
               </div>
             </div>
@@ -344,14 +304,6 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   <div className="font-semibold text-sm">{successMessage}</div>
                 </div>
                 <div className="flex items-center gap-2 pt-2 border-t border-emerald-200/80">
-                  <button
-                    type="button"
-                    onClick={() => setShowPrintModal(true)}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center gap-1.5 transition-all shadow-sm cursor-pointer text-xs"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>พิมพ์ใบเบิกพัสดุ (Print Slip)</span>
-                  </button>
                   <button
                     type="button"
                     onClick={onClose}
@@ -621,24 +573,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
             </div>
 
             {/* Submit Actions */}
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2.5">
-              <button
-                type="button"
-                disabled={
-                  hasInvalidStock ||
-                  items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
-                }
-                onClick={() => {
-                  const previewSlip = buildSlipData(true);
-                  setSlipData(previewSlip);
-                  setShowPrintModal(true);
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-                title="ดูตัวอย่างใบเบิกพัสดุก่อนพิมพ์จริง"
-              >
-                <Printer className="w-3.5 h-3.5 text-slate-500" />
-                <span>ดูตัวอย่างใบเบิก</span>
-              </button>
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -673,16 +608,6 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
             </div>
           </form>
         </div>
-
-        {showPrintModal && (
-          <PrintSlipModal
-            isOpen={showPrintModal}
-            onClose={() => {
-              setShowPrintModal(false);
-            }}
-            data={slipData}
-          />
-        )}
       </div>,
       document.body,
     )

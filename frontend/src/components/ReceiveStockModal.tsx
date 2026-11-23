@@ -12,14 +12,12 @@ import {
   Truck,
   FileText,
   Building2,
-  Printer,
   Plus,
   Trash2,
   Hash,
   Coins,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
-import { PrintSlipModal, type SlipData, type SlipItem } from './PrintSlipModal';
 
 export interface ReceiveItemRow {
   rowId: string;
@@ -61,8 +59,6 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [slipData, setSlipData] = useState<SlipData | null>(null);
-  const [showPrintModal, setShowPrintModal] = useState(false);
 
   // Load inventory metadata (warehouses)
   useEffect(() => {
@@ -85,8 +81,6 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     if (isOpen) {
       setError(null);
       setSuccessMessage(null);
-      setSlipData(null);
-      setShowPrintModal(false);
       setPoNumber('');
       setSupplierName('');
       setSharedNotes('');
@@ -157,43 +151,6 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     0,
   );
 
-  const buildSlipData = (isDraft = false): SlipData => {
-    const warehouseObj = meta?.warehouses.find((w) => w.id === selectedWarehouseId);
-    const slipItems: SlipItem[] = items.map((it) => {
-      const prod = it.product || products.find((p) => p.id === it.productId);
-      return {
-        id: it.rowId,
-        productName: prod?.partName || 'สินค้า',
-        partNo: prod?.partNo || undefined,
-        categoryName: prod?.categoryName || undefined,
-        brandName: prod?.brandName || undefined,
-        warehouseName: warehouseObj?.name || 'คลังพัสดุ',
-        quantity: Number(it.quantity) || 1,
-        unit: prod?.unitAbbreviation || t.itemsUnit,
-        unitCost: it.unitCost ? Number(it.unitCost) : undefined,
-        unitSellPrice: it.unitSellPrice ? Number(it.unitSellPrice) : undefined,
-        lotNumber: it.lotNumber.trim() || undefined,
-        notes: it.notes.trim() || undefined,
-      };
-    });
-
-    const docNo = poNumber.trim()
-      ? `RCV-${poNumber.trim()}`
-      : `${isDraft ? 'RCV-DRAFT' : 'RCV'}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    return {
-      type: 'receive',
-      documentNo: docNo,
-      date: new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }),
-      warehouseName: warehouseObj?.name || 'คลังพัสดุ',
-      poNumber: poNumber.trim() || undefined,
-      supplierName: supplierName.trim() || undefined,
-      notes: sharedNotes.trim() || undefined,
-      performedByName: 'เจ้าหน้าที่ตรวจรับพัสดุ',
-      items: slipItems,
-    };
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -238,10 +195,6 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
 
       const res = await api.receiveStockBatch(payload);
 
-      const createdSlip = buildSlipData(false);
-      setSlipData(createdSlip);
-      setShowPrintModal(true);
-
       setSuccessMessage(
         `รับพัสดุเข้าคลังสำเร็จทั้งหมด ${res.result.totalItems} รายการ! (รวม ${totalPieces} ชิ้น)`,
       );
@@ -271,7 +224,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
               <div>
                 <h3 className="font-bold text-base tracking-tight">รับพัสดุเข้าคลัง (Goods Receipt)</h3>
                 <p className="text-xs text-emerald-200/80">
-                  รองรับการรับสินค้าครั้งละหลายรายการ (Batch Receipt) พร้อมออกใบตรวจรับพัสดุ
+                  รองรับการรับสินค้าครั้งละหลายรายการ (Batch Receipt)
                 </p>
               </div>
             </div>
@@ -301,14 +254,6 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                   <div className="font-semibold text-sm">{successMessage}</div>
                 </div>
                 <div className="flex items-center gap-2 pt-2 border-t border-emerald-200/80">
-                  <button
-                    type="button"
-                    onClick={() => setShowPrintModal(true)}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center gap-1.5 transition-all shadow-sm cursor-pointer text-xs"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>พิมพ์ใบตรวจรับพัสดุ (Print Slip)</span>
-                  </button>
                   <button
                     type="button"
                     onClick={onClose}
@@ -576,64 +521,38 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
             </div>
 
             {/* Submit Actions */}
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2.5">
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                disabled={items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)}
-                onClick={() => {
-                  const previewSlip = buildSlipData(true);
-                  setSlipData(previewSlip);
-                  setShowPrintModal(true);
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-                title="ดูตัวอย่างใบตรวจรับพัสดุก่อนบันทึกจริง"
+                onClick={onClose}
+                disabled={submitting}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5 text-slate-500" />
-                <span>ดูตัวอย่างใบรับ</span>
+                {t.cancel}
               </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors cursor-pointer"
-                >
-                  {t.cancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    submitting ||
-                    items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
-                  }
-                  className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium transition-all shadow-md shadow-teal-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-                >
-                  {submitting ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>{t.receiveSubmitting}</span>
-                    </>
-                  ) : (
-                    <>
-                      <PackagePlus className="w-4 h-4" />
-                      <span>ยืนยันรับเข้า ({items.length} รายการ)</span>
-                    </>
-                  )}
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
+                }
+                className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium transition-all shadow-md shadow-teal-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>{t.receiveSubmitting}</span>
+                  </>
+                ) : (
+                  <>
+                    <PackagePlus className="w-4 h-4" />
+                    <span>ยืนยันรับเข้า ({items.length} รายการ)</span>
+                  </>
+                )}
+              </button>
             </div>
           </form>
         </div>
-
-        {showPrintModal && (
-          <PrintSlipModal
-            isOpen={showPrintModal}
-            onClose={() => {
-              setShowPrintModal(false);
-            }}
-            data={slipData}
-          />
-        )}
       </div>,
       document.body,
     )
