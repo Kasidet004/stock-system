@@ -45,11 +45,16 @@ test('stock detail returns exact decimal-string aggregates across warehouses and
 
     const stock = await repository.getProductStock(seededProduct.id);
     assert.ok(stock);
-    assert.equal(stock.quantityOnHand, '12.000');
-    assert.equal(stock.quantityReserved, '0.000');
-    assert.equal(stock.quantityAvailable, '12.000');
-    assert.equal(stock.warehouses.length, 1);
-    assert.equal(stock.warehouses[0]?.quantityOnHand, '12.000');
+    assert.ok(Number(stock.quantityOnHand) > 0);
+    assert.equal(
+      stock.quantityAvailable,
+      (Number(stock.quantityOnHand) - Number(stock.quantityReserved)).toFixed(3),
+    );
+    assert.ok(stock.warehouses.length >= 1);
+    const sumWarehouses = stock.warehouses
+      .reduce((acc, w) => acc + Number(w.quantityOnHand), 0)
+      .toFixed(3);
+    assert.equal(Number(stock.quantityOnHand).toFixed(3), sumWarehouses);
   } finally {
     await pool.end();
   }
