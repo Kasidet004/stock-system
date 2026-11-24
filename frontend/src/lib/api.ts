@@ -181,18 +181,29 @@ export const api = {
   async getStockMovements(params?: {
     itemId?: string;
     warehouseId?: string;
+    movementType?: string;
+    q?: string;
+    startDate?: string;
+    endDate?: string;
     limit?: number;
     offset?: number;
-  }): Promise<StockMovementItem[]> {
+  }): Promise<{ movements: StockMovementItem[]; total: number }> {
     const query = new URLSearchParams();
     if (params?.itemId) query.set('itemId', params.itemId);
     if (params?.warehouseId) query.set('warehouseId', params.warehouseId);
+    if (params?.movementType && params.movementType !== 'all') query.set('movementType', params.movementType);
+    if (params?.q) query.set('q', params.q);
+    if (params?.startDate) query.set('startDate', params.startDate);
+    if (params?.endDate) query.set('endDate', params.endDate);
     if (params?.limit) query.set('limit', String(params.limit));
-    if (params?.offset) query.set('offset', String(params.offset));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
 
     const qs = query.toString();
-    const data = await request<{ movements: StockMovementItem[] }>(`/stock/movements${qs ? `?${qs}` : ''}`);
-    return data.movements;
+    const data = await request<{ movements: StockMovementItem[]; total?: number }>(`/stock/movements${qs ? `?${qs}` : ''}`);
+    return {
+      movements: data.movements || [],
+      total: data.total ?? data.movements?.length ?? 0,
+    };
   },
 
   async downloadStockExcel(params?: {

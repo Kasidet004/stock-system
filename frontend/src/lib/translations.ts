@@ -6,6 +6,7 @@ export interface Translations {
   brandSubtitle: string;
   navDashboard: string;
   navProducts: string;
+  navMovements: string;
   navAdjustments: string;
   navAlerts: string;
   navLogout: string;
@@ -341,6 +342,7 @@ export const translations: Record<Language, Translations> = {
     brandSubtitle: 'ระบบจัดการสต็อกและคลังสินค้า',
     navDashboard: 'ภาพรวม (Dashboard)',
     navProducts: 'สินค้าและสต็อก',
+    navMovements: 'ความเคลื่อนไหวสต็อก',
     navAdjustments: 'ปรับปรุงสต็อก',
     navAlerts: 'แจ้งเตือนสต็อกต่ำ',
     navLogout: 'ออกจากระบบ',
@@ -675,6 +677,7 @@ export const translations: Record<Language, Translations> = {
     brandSubtitle: 'Inventory & Warehouse Management',
     navDashboard: 'Dashboard',
     navProducts: 'Products & Stock',
+    navMovements: 'Stock Movements',
     navAdjustments: 'Stock Adjustments',
     navAlerts: 'Low Stock Alerts',
     navLogout: 'Sign Out',

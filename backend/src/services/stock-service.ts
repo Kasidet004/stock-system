@@ -49,7 +49,11 @@ export type ProductSearchInput = z.infer<typeof productSearchSchema>;
 export const stockMovementQuerySchema = z.object({
   itemId: z.uuid().optional(),
   warehouseId: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+  movementType: z.string().optional(),
+  q: z.string().trim().optional(),
+  startDate: z.string().trim().optional(),
+  endDate: z.string().trim().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(50),
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
 }).strict();
 
@@ -143,6 +147,15 @@ export class StockService {
       offset: filters.offset,
     };
     return this.repository.getStockMovements(repositoryFilters);
+  }
+
+  countStockMovements(filters: StockMovementQueryInput) {
+    const repositoryFilters: StockMovementFilters = {
+      ...filters,
+      limit: filters.limit,
+      offset: filters.offset,
+    };
+    return this.repository.countStockMovements(repositoryFilters);
   }
 
   getDashboardStats() {

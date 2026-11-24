@@ -43,6 +43,7 @@ export interface StockReadService {
   searchProducts(filters: ProductSearchInput): Promise<ProductSummary[]>;
   getProductStock(itemId: string): Promise<ProductStockDetail | null>;
   getStockMovements(filters: StockMovementQueryInput): Promise<StockMovementItem[]>;
+  countStockMovements?(filters: StockMovementQueryInput): Promise<number>;
   getDashboardStats(): Promise<DashboardStats>;
   exportStockCatalog(filters: ProductSearchInput, exportedBy: string): Promise<{ buffer: Buffer; filename: string }>;
   getInventoryMetadata(): Promise<InventoryMetadata>;
@@ -120,8 +121,11 @@ export async function registerStockRoutes(app: FastifyInstance, options: StockRo
   app.get('/api/stock/movements', { preHandler: readPermission }, async (request, reply) => {
     const parsed = stockMovementQuerySchema.safeParse(request.query);
     if (!parsed.success) return reply.code(400).send({ message: 'เงื่อนไขค้นหาประวัติไม่ถูกต้อง' });
-    const movements = await options.stockService.getStockMovements(parsed.data);
-    return reply.send({ movements });
+    const [movements, total] = await Promise.all([
+      options.stockService.getStockMovements(parsed.data),
+      options.stockService.countStockMovements ? options.stockService.countStockMovements(parsed.data) : Promise.resolve(0),
+    ]);
+    return reply.send({ movements, total });
   });
 
   app.get('/api/stock/export', { preHandler: readPermission }, async (request, reply) => {

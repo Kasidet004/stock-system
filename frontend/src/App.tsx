@@ -5,6 +5,7 @@ import { Navbar, type ActiveTab } from './components/Navbar';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProductsPage } from './pages/ProductsPage';
+import { MovementsPage } from './pages/MovementsPage';
 import { AdjustmentsPage } from './pages/AdjustmentsPage';
 // import { ChatPage } from './pages/ChatPage'; // ปิดระบบแชตบอทชั่วคราว
 import { AlertsPage } from './pages/AlertsPage';
@@ -65,6 +66,7 @@ const MainLayout: React.FC = () => {
             initialStockStatus={productStockStatus}
           />
         )}
+        {activeTab === 'movements' && <MovementsPage />}
         {activeTab === 'adjustments' && <AdjustmentsPage />}
         {/* ปิดระบบแชตบอทชั่วคราว (เก็บโค้ดไว้ ไม่ได้ลบ) */}
         {/* {activeTab === 'chat' && <ChatPage />} */}

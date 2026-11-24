@@ -134,7 +134,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         api.getStockMovements({ itemId: product.id, limit: 30 }),
       ]);
       setStockDetail(detail);
-      setMovements(movs);
+      setMovements(movs.movements);
     } catch (err) {
       console.error('Failed to load stock detail or movements', err);
     } finally {

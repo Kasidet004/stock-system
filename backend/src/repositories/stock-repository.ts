@@ -226,10 +226,14 @@ export interface StockMovementItem {
   itemId: string;
   partName: string;
   partNo: string | null;
+  categoryName?: string | null;
+  unitAbbreviation?: string | null;
   warehouseId: string;
   warehouseName: string;
   movementType: string;
   quantity: string;
+  runningBalance?: string | null;
+  itemTotalRunningBalance?: string | null;
   referenceType: string;
   referenceId: string | null;
   performedBy: string | null;
@@ -241,6 +245,10 @@ export interface StockMovementItem {
 export interface StockMovementFilters {
   itemId?: string | undefined;
   warehouseId?: string | undefined;
+  movementType?: string | undefined;
+  q?: string | undefined;
+  startDate?: string | undefined;
+  endDate?: string | undefined;
   limit: number;
   offset: number;
 }
@@ -409,32 +417,104 @@ export class PostgresStockRepository {
   }
 
   async getStockMovements(filters: StockMovementFilters): Promise<StockMovementItem[]> {
+    const searchPattern = filters.q ? escapeSearchTerm(filters.q) : null;
+    const movementType = filters.movementType && filters.movementType !== 'all' ? filters.movementType : null;
+    const startDate = filters.startDate ? new Date(filters.startDate).toISOString() : null;
+    const endDate = filters.endDate ? new Date(filters.endDate).toISOString() : null;
+
     const result = await this.pool.query<StockMovementItem>(
-      `SELECT ledger.id,
-              ledger.item_id AS "itemId",
-              item.part_name AS "partName",
-              item.part_no AS "partNo",
-              ledger.warehouse_id AS "warehouseId",
-              warehouse.name AS "warehouseName",
-              ledger.movement_type AS "movementType",
-              ledger.quantity::text AS "quantity",
-              ledger.reference_type AS "referenceType",
-              ledger.reference_id AS "referenceId",
-              ledger.performed_by AS "performedBy",
-              u.name AS "performerName",
-              ledger.notes,
-              ledger.created_at AS "createdAt"
+      `WITH movement_history AS (
+         SELECT ledger.id,
+                ledger.item_id AS "itemId",
+                item.part_name AS "partName",
+                item.part_no AS "partNo",
+                category.name AS "categoryName",
+                unit.abbreviation AS "unitAbbreviation",
+                ledger.warehouse_id AS "warehouseId",
+                warehouse.name AS "warehouseName",
+                ledger.movement_type AS "movementType",
+                ledger.quantity::text AS "quantity",
+                SUM(ledger.quantity) OVER (
+                  PARTITION BY ledger.item_id, ledger.warehouse_id
+                  ORDER BY ledger.created_at ASC, ledger.id ASC
+                )::text AS "runningBalance",
+                SUM(ledger.quantity) OVER (
+                  PARTITION BY ledger.item_id
+                  ORDER BY ledger.created_at ASC, ledger.id ASC
+                )::text AS "itemTotalRunningBalance",
+                ledger.reference_type AS "referenceType",
+                ledger.reference_id AS "referenceId",
+                ledger.performed_by AS "performedBy",
+                u.name AS "performerName",
+                ledger.notes,
+                ledger.created_at AS "createdAt"
+         FROM inventory.stock_ledger AS ledger
+         JOIN inventory.items AS item ON item.id = ledger.item_id
+         LEFT JOIN inventory.item_categories AS category ON category.id = item.category_id
+         LEFT JOIN inventory.units AS unit ON unit.id = item.unit_id
+         JOIN inventory.warehouses AS warehouse ON warehouse.id = ledger.warehouse_id
+         LEFT JOIN core.users AS u ON u.id = ledger.performed_by
+       )
+       SELECT *
+       FROM movement_history
+       WHERE ($1::uuid IS NULL OR "itemId" = $1)
+         AND ($2::uuid IS NULL OR "warehouseId" = $2)
+         AND ($3::text IS NULL OR "movementType" = $3)
+         AND ($4::text IS NULL
+           OR "partName" ILIKE $4 ESCAPE '!'
+           OR COALESCE("partNo", '') ILIKE $4 ESCAPE '!'
+           OR COALESCE(notes, '') ILIKE $4 ESCAPE '!'
+           OR COALESCE("performerName", '') ILIKE $4 ESCAPE '!')
+         AND ($5::timestamptz IS NULL OR "createdAt" >= $5)
+         AND ($6::timestamptz IS NULL OR "createdAt" <= $6)
+       ORDER BY "createdAt" DESC, id DESC
+       LIMIT $7 OFFSET $8`,
+      [
+        filters.itemId ?? null,
+        filters.warehouseId ?? null,
+        movementType,
+        searchPattern,
+        startDate,
+        endDate,
+        filters.limit,
+        filters.offset,
+      ],
+    );
+    return result.rows;
+  }
+
+  async countStockMovements(filters: StockMovementFilters): Promise<number> {
+    const searchPattern = filters.q ? escapeSearchTerm(filters.q) : null;
+    const movementType = filters.movementType && filters.movementType !== 'all' ? filters.movementType : null;
+    const startDate = filters.startDate ? new Date(filters.startDate).toISOString() : null;
+    const endDate = filters.endDate ? new Date(filters.endDate).toISOString() : null;
+
+    const result = await this.pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
        FROM inventory.stock_ledger AS ledger
        JOIN inventory.items AS item ON item.id = ledger.item_id
        JOIN inventory.warehouses AS warehouse ON warehouse.id = ledger.warehouse_id
        LEFT JOIN core.users AS u ON u.id = ledger.performed_by
        WHERE ($1::uuid IS NULL OR ledger.item_id = $1)
          AND ($2::uuid IS NULL OR ledger.warehouse_id = $2)
-       ORDER BY ledger.created_at DESC
-       LIMIT $3 OFFSET $4`,
-      [filters.itemId ?? null, filters.warehouseId ?? null, filters.limit, filters.offset],
+         AND ($3::text IS NULL OR ledger.movement_type = $3)
+         AND ($4::text IS NULL
+           OR item.part_name ILIKE $4 ESCAPE '!'
+           OR COALESCE(item.part_no, '') ILIKE $4 ESCAPE '!'
+           OR COALESCE(ledger.notes, '') ILIKE $4 ESCAPE '!'
+           OR COALESCE(u.name, '') ILIKE $4 ESCAPE '!')
+         AND ($5::timestamptz IS NULL OR ledger.created_at >= $5)
+         AND ($6::timestamptz IS NULL OR ledger.created_at <= $6)`,
+      [
+        filters.itemId ?? null,
+        filters.warehouseId ?? null,
+        movementType,
+        searchPattern,
+        startDate,
+        endDate,
+      ],
     );
-    return result.rows;
+    return Number(result.rows[0]?.count ?? 0);
   }
 
   async getDashboardStats(): Promise<DashboardStats> {

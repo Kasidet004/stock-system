@@ -113,16 +113,25 @@ export interface StockMovementItem {
   itemId: string;
   partName: string;
   partNo: string | null;
+  categoryName?: string | null;
+  unitAbbreviation?: string | null;
   warehouseId: string;
   warehouseName: string;
   movementType: string;
   quantity: string;
+  runningBalance?: string | null;
+  itemTotalRunningBalance?: string | null;
   referenceType: string;
   referenceId: string | null;
   performedBy: string | null;
   performerName: string | null;
   notes: string | null;
   createdAt: string;
+}
+
+export interface StockMovementsResponse {
+  movements: StockMovementItem[];
+  total: number;
 }
 
 export interface DailyMovementStat {

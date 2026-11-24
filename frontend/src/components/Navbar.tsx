@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import {
   LayoutDashboard,
   Boxes,
+  ArrowLeftRight,
   ClipboardList,
   // MessageSquareCode,
   BellRing,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 
-export type ActiveTab = 'dashboard' | 'products' | 'adjustments' | 'chat' | 'alerts';
+export type ActiveTab = 'dashboard' | 'products' | 'movements' | 'adjustments' | 'chat' | 'alerts';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -28,6 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
   const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
     { id: 'dashboard', label: t.navDashboard, icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'products', label: t.navProducts, icon: <Boxes className="w-4 h-4" /> },
+    { id: 'movements', label: t.navMovements, icon: <ArrowLeftRight className="w-4 h-4" /> },
     { id: 'adjustments', label: t.navAdjustments, icon: <ClipboardList className="w-4 h-4" /> },
     // ปิดระบบแชตบอทชั่วคราว (เก็บโค้ดไว้ ไม่ได้ลบ)
     // { id: 'chat', label: 'AI ผู้ช่วยสต็อก', icon: <MessageSquareCode className="w-4 h-4" /> },
