@@ -333,6 +333,47 @@ export interface Translations {
   notifTypeSuccess: string;
   notifTypeInfo: string;
   notifTypeReminder: string;
+
+  // Stock Movements Page
+  movTitle: string;
+  movSubtitle: string;
+  movInflow: string;
+  movOutflow: string;
+  movNetChange: string;
+  movTotalRecords: string;
+  movUnitText: string;
+  movLedgerEntries: string;
+  movFilterTitle: string;
+  movClearFilters: string;
+  movSearchPlaceholder: string;
+  movAllWarehouses: string;
+  movAllTypes: string;
+  movTypeReceipt: string;
+  movTypeIssue: string;
+  movTypeAdjustment: string;
+  movStartDate: string;
+  movEndDate: string;
+  movColDateTime: string;
+  movColItem: string;
+  movColWarehouse: string;
+  movColType: string;
+  movColQty: string;
+  movColBalance: string;
+  movColPerformer: string;
+  movColRefNotes: string;
+  movLoading: string;
+  movEmptyTitle: string;
+  movEmptyDescFiltered: string;
+  movEmptyDescNone: string;
+  movBadgeReceipt: string;
+  movBadgeIssue: string;
+  movBadgeAdjustment: string;
+  movInThisWarehouse: string;
+  movDefaultStaff: string;
+  movRef: string;
+  movShowing: string;
+  movPerPage: string;
+  movFromTotal: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -669,6 +710,47 @@ export const translations: Record<Language, Translations> = {
     notifTypeSuccess: 'สำเร็จ',
     notifTypeInfo: 'ข้อมูลพัสดุ',
     notifTypeReminder: 'รอการตรวจสอบ',
+
+    // Stock Movements Page
+    movTitle: 'สมุดบัญชีคุมสต็อกและความเคลื่อนไหว (Stock Movement)',
+    movSubtitle: 'ตรวจสอบบันทึกสินค้าเข้า-ออก (+/-) และยอดคงเหลือสะสมสุทธิจากสมุดบัญชีสต็อก (Stock Ledger)',
+    movInflow: 'ยอดรับเข้าหน้านี้ (Inflow)',
+    movOutflow: 'ยอดเบิกจ่ายหน้านี้ (Outflow)',
+    movNetChange: 'ผลต่างสุทธิหน้านี้ (Net Change)',
+    movTotalRecords: 'ประวัติการเคลื่อนไหวทั้งหมด',
+    movUnitText: 'หน่วยพัสดุ',
+    movLedgerEntries: 'รายการในสมุดบัญชี',
+    movFilterTitle: 'ตัวกรองและค้นหาประวัติสต็อก (Search & Filters)',
+    movClearFilters: 'ล้างตัวกรองทั้งหมด',
+    movSearchPlaceholder: 'ค้นหาชื่อสินค้า, รหัส Part No., ผู้ทำรายการ หรือหมายเหตุ...',
+    movAllWarehouses: 'คลังสินค้าทั้งหมด (All Warehouses)',
+    movAllTypes: 'ประเภททั้งหมด (All Types)',
+    movTypeReceipt: 'รับเข้าพัสดุ (+ Receipt)',
+    movTypeIssue: 'เบิกจ่ายพัสดุ (- Issue)',
+    movTypeAdjustment: 'ปรับยอดสต็อก (Adjustment)',
+    movStartDate: 'ตั้งแต่วันที่',
+    movEndDate: 'ถึงวันที่',
+    movColDateTime: 'วัน-เวลา (Date/Time)',
+    movColItem: 'สินค้า (Item / Part)',
+    movColWarehouse: 'คลังพัสดุ (Warehouse)',
+    movColType: 'ประเภท (Type)',
+    movColQty: 'จำนวน (+/- Movement)',
+    movColBalance: 'ยอดคงเหลือสะสม (Balance)',
+    movColPerformer: 'ผู้ทำรายการ (By)',
+    movColRefNotes: 'เอกสาร / หมายเหตุ (Reference / Notes)',
+    movLoading: 'กำลังโหลดสมุดบัญชีคุมสต็อก...',
+    movEmptyTitle: 'ไม่พบประวัติความเคลื่อนไหวสต็อก',
+    movEmptyDescFiltered: 'ลองปรับเปลี่ยนเงื่อนไขการค้นหาหรือตัวกรอง',
+    movEmptyDescNone: 'ยังไม่มีการทำรายการเบิกหรือรับสินค้าในระบบ',
+    movBadgeReceipt: 'รับเข้าพัสดุ',
+    movBadgeIssue: 'เบิกจ่ายพัสดุ',
+    movBadgeAdjustment: 'ปรับยอดสต็อก',
+    movInThisWarehouse: 'ในคลังนี้',
+    movDefaultStaff: 'เจ้าหน้าที่คลัง',
+    movRef: 'อ้างอิง',
+    movShowing: 'แสดง',
+    movPerPage: 'รายการ',
+    movFromTotal: 'จากทั้งหมด',
   },
 
   en: {
@@ -1004,5 +1086,46 @@ export const translations: Record<Language, Translations> = {
     notifTypeSuccess: 'Success',
     notifTypeInfo: 'Inventory Info',
     notifTypeReminder: 'Pending Action',
+
+    // Stock Movements Page
+    movTitle: 'Stock Movement & Ledger',
+    movSubtitle: 'Monitor stock inflow, outflow, and running balance from the stock ledger',
+    movInflow: 'Inflow This Page',
+    movOutflow: 'Outflow This Page',
+    movNetChange: 'Net Change This Page',
+    movTotalRecords: 'Total Movement Records',
+    movUnitText: 'units',
+    movLedgerEntries: 'ledger entries',
+    movFilterTitle: 'Search & Movement Filters',
+    movClearFilters: 'Clear All Filters',
+    movSearchPlaceholder: 'Search item name, part no, performer, or notes...',
+    movAllWarehouses: 'All Warehouses',
+    movAllTypes: 'All Movement Types',
+    movTypeReceipt: 'Goods Receipt (+)',
+    movTypeIssue: 'Goods Issue (-)',
+    movTypeAdjustment: 'Stock Adjustment',
+    movStartDate: 'From Date',
+    movEndDate: 'To Date',
+    movColDateTime: 'Date & Time',
+    movColItem: 'Item / Part',
+    movColWarehouse: 'Warehouse',
+    movColType: 'Movement Type',
+    movColQty: 'Quantity (+/-)',
+    movColBalance: 'Running Balance',
+    movColPerformer: 'Performed By',
+    movColRefNotes: 'Reference / Notes',
+    movLoading: 'Loading stock movements...',
+    movEmptyTitle: 'No stock movements found',
+    movEmptyDescFiltered: 'Try adjusting your search query or filters',
+    movEmptyDescNone: 'No stock issue or receipt transactions recorded yet',
+    movBadgeReceipt: 'Goods Receipt',
+    movBadgeIssue: 'Goods Issue',
+    movBadgeAdjustment: 'Adjustment',
+    movInThisWarehouse: 'in this warehouse',
+    movDefaultStaff: 'Warehouse Staff',
+    movRef: 'Ref',
+    movShowing: 'Showing',
+    movPerPage: 'items',
+    movFromTotal: 'of',
   },
 };
