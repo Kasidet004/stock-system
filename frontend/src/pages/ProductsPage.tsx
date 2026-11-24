@@ -83,10 +83,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const [receiveTargetProduct, setReceiveTargetProduct] = useState<Product | null>(null);
 
   useEffect(() => {
-    if (initialSearch) {
-      setSearchTerm(initialSearch);
-      setPage(0);
-    }
+    setSearchTerm(initialSearch);
+    setPage(0);
   }, [initialSearch]);
 
   const loadProducts = useCallback(async (query: string, pageNum: number, status: string = 'all') => {
@@ -107,10 +105,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, [limit]);
 
   useEffect(() => {
-    if (initialStockStatus) {
-      setStockStatus(initialStockStatus);
-      setPage(0);
-    }
+    setStockStatus(initialStockStatus);
+    setPage(0);
   }, [initialStockStatus]);
 
   useEffect(() => {

@@ -24,12 +24,8 @@ const MainLayout: React.FC = () => {
     query?: string,
     statusFilter?: 'all' | 'normal' | 'low_stock' | 'out_of_stock',
   ) => {
-    if (query !== undefined) {
-      setProductSearchQuery(query);
-    }
-    if (statusFilter !== undefined) {
-      setProductStockStatus(statusFilter);
-    }
+    setProductSearchQuery(query ?? '');
+    setProductStockStatus(statusFilter ?? 'all');
     setActiveTab(tab);
   };
 
