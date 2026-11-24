@@ -432,7 +432,7 @@ export class PostgresStockRepository {
                 unit.abbreviation AS "unitAbbreviation",
                 ledger.warehouse_id AS "warehouseId",
                 warehouse.name AS "warehouseName",
-                ledger.movement_type AS "movementType",
+                ledger.movement_type::text AS "movementType",
                 ledger.quantity::text AS "quantity",
                 SUM(ledger.quantity) OVER (
                   PARTITION BY ledger.item_id, ledger.warehouse_id
@@ -442,7 +442,7 @@ export class PostgresStockRepository {
                   PARTITION BY ledger.item_id
                   ORDER BY ledger.created_at ASC, ledger.id ASC
                 )::text AS "itemTotalRunningBalance",
-                ledger.reference_type AS "referenceType",
+                ledger.reference_type::text AS "referenceType",
                 ledger.reference_id AS "referenceId",
                 ledger.performed_by AS "performedBy",
                 u.name AS "performerName",
@@ -497,7 +497,7 @@ export class PostgresStockRepository {
        LEFT JOIN core.users AS u ON u.id = ledger.performed_by
        WHERE ($1::uuid IS NULL OR ledger.item_id = $1)
          AND ($2::uuid IS NULL OR ledger.warehouse_id = $2)
-         AND ($3::text IS NULL OR ledger.movement_type = $3)
+         AND ($3::text IS NULL OR ledger.movement_type::text = $3)
          AND ($4::text IS NULL
            OR item.part_name ILIKE $4 ESCAPE '!'
            OR COALESCE(item.part_no, '') ILIKE $4 ESCAPE '!'
