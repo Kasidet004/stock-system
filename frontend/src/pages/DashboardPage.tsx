@@ -688,10 +688,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
             </p>
           </div>
           <button
-            onClick={() => onSelectTab('products')}
+            onClick={() => onSelectTab('movements')}
             className="text-xs font-semibold text-sky-600 hover:text-sky-700 flex items-center gap-1"
           >
-            <span>{t.dashViewItemBalances}</span>
+            <span>{t.dashViewAllMovements}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

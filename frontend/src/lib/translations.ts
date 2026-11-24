@@ -105,6 +105,7 @@ export interface Translations {
   dashRecentMovements: string;
   dashRecentMovementsDesc: string;
   dashViewItemBalances: string;
+  dashViewAllMovements: string;
   dashLoadingMovements: string;
   dashNoMovementsTable: string;
   dashColDateTime: string;
@@ -482,6 +483,7 @@ export const translations: Record<Language, Translations> = {
     dashRecentMovements: 'ประวัติความเคลื่อนไหวสต็อกล่าสุด (Recent Stock Movements)',
     dashRecentMovementsDesc: 'สมุดบัญชีสต็อก (Stock Ledger) บันทึกทุกการรับเข้า เบิกจ่าย และปรับยอด',
     dashViewItemBalances: 'ดูยอดคงเหลือรายสินค้า',
+    dashViewAllMovements: 'ดูประวัติทั้งหมด',
     dashLoadingMovements: 'กำลังโหลดประวัติการเคลื่อนไหว...',
     dashNoMovementsTable: 'ยังไม่มีประวัติการเคลื่อนไหวสต็อกในระบบ',
     dashColDateTime: 'วัน-เวลา',
@@ -858,6 +860,7 @@ export const translations: Record<Language, Translations> = {
     dashRecentMovements: 'Recent Stock Movements',
     dashRecentMovementsDesc: 'Stock Ledger records every receipt, issue, and adjustment',
     dashViewItemBalances: 'View Item Balances',
+    dashViewAllMovements: 'View All Movements',
     dashLoadingMovements: 'Loading movements...',
     dashNoMovementsTable: 'No stock movements in the system yet',
     dashColDateTime: 'Date-Time',
