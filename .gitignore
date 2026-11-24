@@ -16,6 +16,8 @@ scratch/
 *.log
 *.tsbuildinfo
 *.dump
+*.backup
+backups/
 .DS_Store
 Thumbs.db
 
