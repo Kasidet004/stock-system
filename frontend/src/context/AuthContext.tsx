@@ -48,13 +48,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const isAdmin = Boolean(
+    user?.roles.some((r) => ['admin', 'owner', 'seed admin (fake)'].includes(r.toLowerCase())) ||
+    user?.permissions.includes('inventory.approve')
+  );
+  const isStaff = Boolean(
+    isAdmin ||
+    user?.roles.some((r) => ['staff', 'seed staff (fake)', 'manager', 'technician'].includes(r.toLowerCase()))
+  );
+
   const hasPermission = (permission: string) => {
     if (!user) return false;
+    if (isAdmin) return true;
     return user.permissions.includes(permission);
   };
-
-  const isAdmin = Boolean(user?.roles.includes('admin'));
-  const isStaff = Boolean(user?.roles.includes('staff'));
 
   return (
     <AuthContext.Provider
