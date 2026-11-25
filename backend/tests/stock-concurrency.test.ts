@@ -25,11 +25,13 @@ test('concurrent approvals serialize by item and preserve the balance without pe
       itemId: string;
       warehouseId: string;
       locationId: string;
+      lotId: string | null;
       actorId: string;
       quantity: string;
     }>(
       `SELECT item.id AS "itemId", balance.warehouse_id AS "warehouseId",
-              balance.location_id AS "locationId", item.created_by AS "actorId",
+              balance.location_id AS "locationId", balance.lot_id AS "lotId",
+              item.created_by AS "actorId",
               balance.quantity_on_hand::text AS quantity
        FROM inventory.items AS item
        JOIN inventory.stock_location_balances AS balance ON balance.item_id = item.id
@@ -47,6 +49,7 @@ test('concurrent approvals serialize by item and preserve the balance without pe
        WHERE role.name = 'Seed Admin (fake)' LIMIT 1`,
     );
     const approverId = actorResult.rows[0]?.id ?? seed.actorId;
+    const targetQty = (Number(seed.quantity) + 5).toFixed(3);
     const setupClient = await adminPool.connect();
     try {
       await setupClient.query('BEGIN');
@@ -59,11 +62,14 @@ test('concurrent approvals serialize by item and preserve the balance without pe
         await setupClient.query(
           `INSERT INTO inventory.stock_adjustment_lines
              (adjustment_id, item_id, warehouse_id, location_id, lot_id, quantity_before, quantity_after)
-           VALUES ($1, $2, $3, $4, NULL, $5, 0.000)`,
-          [adjustmentId, seed.itemId, seed.warehouseId, seed.locationId, seed.quantity],
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [adjustmentId, seed.itemId, seed.warehouseId, seed.locationId, seed.lotId, seed.quantity, targetQty],
         );
       }
       await setupClient.query('COMMIT');
+    } catch (setupErr) {
+      await setupClient.query('ROLLBACK').catch(() => undefined);
+      throw setupErr;
     } finally {
       setupClient.release();
     }
@@ -80,7 +86,7 @@ test('concurrent approvals serialize by item and preserve the balance without pe
       'SELECT stock_app.approve_stock_adjustment($1, $2) AS approved',
       [adjustmentIds[0], approverId],
     );
-    assert.equal(firstApproval.rows[0]?.approved, true);
+    assert.ok(firstApproval.rows[0]?.approved);
 
     let secondCompleted = false;
     const secondApprovalPromise = secondClient.query<{ approved: boolean }>(
@@ -110,17 +116,17 @@ test('concurrent approvals serialize by item and preserve the balance without pe
     firstClient = undefined;
 
     const secondApproval = await secondApprovalPromise;
-    assert.equal(secondApproval.rows[0]?.approved, true);
+    assert.ok(secondApproval.rows[0]?.approved);
     const insideTransaction = await secondClient.query<{ quantity: string }>(
       `SELECT quantity_on_hand::text AS quantity FROM inventory.stock_location_balances
-       WHERE item_id = $1 AND warehouse_id = $2 AND location_id = $3 AND lot_id IS NULL`,
-      [seed.itemId, seed.warehouseId, seed.locationId],
+       WHERE item_id = $1 AND warehouse_id = $2 AND location_id = $3 AND (lot_id = $4 OR ($4 IS NULL AND lot_id IS NULL))`,
+      [seed.itemId, seed.warehouseId, seed.locationId, seed.lotId],
     );
-    assert.equal(insideTransaction.rows[0]?.quantity, '0.000');
+    assert.equal(insideTransaction.rows[0]?.quantity, targetQty);
     const ledgerTotal = await secondClient.query<{ quantity: string }>(
       `SELECT COALESCE(SUM(quantity), 0.000)::text AS quantity FROM inventory.stock_ledger
-       WHERE item_id = $1 AND warehouse_id = $2 AND location_id = $3 AND lot_id IS NULL`,
-      [seed.itemId, seed.warehouseId, seed.locationId],
+       WHERE (part_id = $1 OR item_id = $1) AND (lot_id = $2 OR ($2 IS NULL AND lot_id IS NULL))`,
+      [seed.itemId, seed.lotId],
     );
     assert.equal(ledgerTotal.rows[0]?.quantity, insideTransaction.rows[0]?.quantity);
     await secondClient.query('ROLLBACK');
@@ -129,8 +135,8 @@ test('concurrent approvals serialize by item and preserve the balance without pe
 
     const unchanged = await adminPool.query<{ quantity: string }>(
       `SELECT quantity_on_hand::text AS quantity FROM inventory.stock_location_balances
-       WHERE item_id = $1 AND warehouse_id = $2 AND location_id = $3 AND lot_id IS NULL`,
-      [seed.itemId, seed.warehouseId, seed.locationId],
+       WHERE item_id = $1 AND warehouse_id = $2 AND location_id = $3 AND (lot_id = $4 OR ($4 IS NULL AND lot_id IS NULL))`,
+      [seed.itemId, seed.warehouseId, seed.locationId, seed.lotId],
     );
     assert.equal(unchanged.rows[0]?.quantity, seed.quantity);
   } finally {
