@@ -274,9 +274,9 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 <PackageMinus className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-base tracking-tight">เบิกจ่ายพัสดุ (Goods Issue)</h3>
+                <h3 className="font-bold text-base tracking-tight">{t.issueBatchTitle}</h3>
                 <p className="text-xs text-rose-200/80">
-                  รองรับการเบิกสินค้าครั้งละหลายรายการ (Batch Issue)
+                  {t.issueBatchSubtitle}
                 </p>
               </div>
             </div>
@@ -321,7 +321,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
             <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-2xl space-y-3.5">
               <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/80 pb-2">
                 <User className="w-4 h-4 text-rose-600" />
-                <span>ข้อมูลผู้ขอเบิกและวัตถุประสงค์ (Issue Header)</span>
+                <span>{t.issueHeaderInfo}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -329,12 +329,12 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 <div className="md:col-span-2">
                   <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
                     <User className="w-3.5 h-3.5 text-slate-400" />
-                    <span>ชื่อผู้ขอเบิก / แผนก / ช่างผู้รับผิดชอบ</span>
+                    <span>{t.issueBorrowerName}</span>
                     <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="เช่น ช่างสมชาย (แผนกเครื่องกลเรือ)"
+                    placeholder={t.issueBorrowerPlaceholder}
                     value={recipientName}
                     onChange={(e) => setRecipientName(e.target.value)}
                     disabled={submitting}
@@ -377,11 +377,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
                   <FileText className="w-3.5 h-3.5 text-slate-400" />
-                  <span>เหตุผลการเบิก / เลขที่ใบสั่งงาน (Reason / Work Order)</span>
+                  <span>{t.issueWorkOrder}</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="เช่น ซ่อมบำรุงเรือตรวจการณ์ประจำเดือน หรือ Work Order #WO-092"
+                  placeholder={t.issueWorkOrderPlaceholder}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   disabled={submitting}
@@ -393,7 +393,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <span>กำหนดวันที่นัดส่งคืน (Expected Return Date)</span>
+                    <span>{t.returnExpectedDate}</span>
                   </label>
                   <input
                     type="date"
@@ -402,15 +402,15 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                     disabled={submitting}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white"
                   />
-                  <p className="text-[10px] text-slate-400 mt-0.5">ระบุหากเป็นการยืมใช้งานชั่วคราว เพื่อติดตามในระบบรับคืน</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{t.returnConsumedHint}</p>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <span>ลิงก์รูปถ่ายหลักฐานการเบิก (ถ้ามี)</span>
+                    <span>{t.issuePhotoUrl}</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="https://... หรือแนบลิงก์รูปถ่ายตอนเบิก"
+                    placeholder={t.issuePhotoUrlPlaceholder}
                     value={evidencePhotoUrl}
                     onChange={(e) => setEvidencePhotoUrl(e.target.value)}
                     disabled={submitting}
@@ -425,10 +425,10 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-800">
-                    รายการพัสดุที่ต้องการเบิก ({items.length} รายการ)
+                    {t.issueItemsCount} ({items.length} {t.itemsUnit})
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold">
-                    รวม {totalPieces} หน่วย
+                    {t.total} {totalPieces} {t.itemsUnit}
                   </span>
                 </div>
                 <button
@@ -438,7 +438,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ เพิ่มรายการพัสดุ</span>
+                  <span>{t.issueBtnAddProduct}</span>
                 </button>
               </div>
 
@@ -632,7 +632,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   ) : (
                     <>
                       <PackageMinus className="w-4 h-4" />
-                      <span>ยืนยันการเบิกพัสดุ ({items.length} รายการ)</span>
+                      <span>{t.issueConfirmBatch} ({items.length} {t.itemsUnit})</span>
                     </>
                   )}
                 </button>

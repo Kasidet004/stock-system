@@ -271,7 +271,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 className="flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>รับคืนพัสดุ</span>
+                <span>{t.prodBtnReturn}</span>
               </button>
               <button
                 onClick={() => {
@@ -281,7 +281,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 className="flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>ขายสินค้า</span>
+                <span>{t.prodBtnSale}</span>
               </button>
               <button
                 onClick={() => {
@@ -602,7 +602,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                     <span>| หมวดหมู่: {selectedProduct.categoryName || '-'}</span>
                     {selectedProduct.unitSellPrice && (
                       <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-semibold font-sans">
-                        ราคาขาย: ฿{Number(selectedProduct.unitSellPrice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        {t.prodSellingPrice}: ฿{Number(selectedProduct.unitSellPrice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </span>
                     )}
                   </p>

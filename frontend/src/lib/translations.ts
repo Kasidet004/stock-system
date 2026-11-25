@@ -375,6 +375,115 @@ export interface Translations {
   movShowing: string;
   movPerPage: string;
   movFromTotal: string;
+
+  // Combobox
+  comboboxPlaceholder: string;
+  comboboxBrand: string;
+  comboboxCategory: string;
+  comboboxNoResults: string;
+
+  // New Movement Badges & Types
+  movBadgeReturn: string;
+  movBadgeSale: string;
+  movTypeReturn: string;
+  movTypeSale: string;
+
+  // Requisitions & Return Modal
+  prodBtnReturn: string;
+  prodBtnSale: string;
+  prodSellingPrice: string;
+  returnModalTitle: string;
+  returnModalSubtitle: string;
+  returnSelectRequisition: string;
+  returnLoadingReqs: string;
+  returnNoPendingReqs: string;
+  returnBorrower: string;
+  returnBorrowDate: string;
+  returnExpectedDate: string;
+  returnOverdueDays: string;
+  returnReturnerName: string;
+  returnReturnerPlaceholder: string;
+  returnActualDate: string;
+  returnEvidencePhoto: string;
+  returnEvidencePlaceholder: string;
+  returnNotes: string;
+  returnNotesPlaceholder: string;
+  returnItemsTitle: string;
+  returnQtyLabel: string;
+  returnConsumedLabel: string;
+  returnConsumedHint: string;
+  returnConditionLabel: string;
+  returnConditionGood: string;
+  returnConditionDamaged: string;
+  returnConditionLost: string;
+  returnSuccessTitle: string;
+  returnDocNo: string;
+  returnStatusAllCompleted: string;
+  returnStatusPartial: string;
+  returnBtnSubmit: string;
+  returnSubmitting: string;
+  returnCloseWindow: string;
+
+  // Sale Modal
+  saleModalTitle: string;
+  saleModalSubtitle: string;
+  saleCustomerSection: string;
+  saleCustomerName: string;
+  saleCustomerNamePlaceholder: string;
+  saleCustomerPhone: string;
+  saleCustomerPhonePlaceholder: string;
+  salePaymentMethod: string;
+  salePaymentCash: string;
+  salePaymentTransfer: string;
+  salePaymentCredit: string;
+  salePaymentStatus: string;
+  saleStatusPaid: string;
+  saleStatusPending: string;
+  saleWarehouse: string;
+  saleItemsTitle: string;
+  saleBtnAddLine: string;
+  saleItemNumber: string;
+  saleSelectProduct: string;
+  saleQtyLabel: string;
+  saleUnitPriceLabel: string;
+  saleLineTotal: string;
+  saleSubtotal: string;
+  saleDiscount: string;
+  saleGrandTotal: string;
+  saleNotes: string;
+  saleNotesPlaceholder: string;
+  saleBtnSubmit: string;
+  saleSubmitting: string;
+  saleSuccessTitle: string;
+  saleInvoiceNo: string;
+  saleTotalAmount: string;
+  saleCustomerLabel: string;
+  saleCloseWindow: string;
+
+  // Batch Issue & Receive additions
+  issueBatchTitle: string;
+  issueBatchSubtitle: string;
+  issueHeaderInfo: string;
+  issueBorrowerName: string;
+  issueBorrowerPlaceholder: string;
+  issueWorkOrder: string;
+  issueWorkOrderPlaceholder: string;
+  issuePhotoUrl: string;
+  issuePhotoUrlPlaceholder: string;
+  issueItemsCount: string;
+  issueBtnAddProduct: string;
+  issueItemNo: string;
+  issueWhSelect: string;
+  issueQtyHeader: string;
+  issueOverStockWarning: string;
+  issueConfirmBatch: string;
+
+  receiveBatchTitle: string;
+  receiveBatchSubtitle: string;
+  receiveDocHeader: string;
+  receiveItemsCount: string;
+  receiveBtnAddProduct: string;
+  receiveConfirmBatch: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -753,6 +862,115 @@ export const translations: Record<Language, Translations> = {
     movShowing: 'แสดง',
     movPerPage: 'รายการ',
     movFromTotal: 'จากทั้งหมด',
+
+    // Combobox
+    comboboxPlaceholder: 'พิมพ์เพื่อค้นหาชื่อ, รหัส, หรือบาร์โค้ด...',
+    comboboxBrand: 'แบรนด์',
+    comboboxCategory: 'หมวด',
+    comboboxNoResults: 'ไม่พบสินค้าที่ตรงกับคำค้นหา',
+
+    // New Movement Badges & Types
+    movBadgeReturn: 'รับคืนพัสดุ',
+    movBadgeSale: 'ขายสินค้า',
+    movTypeReturn: 'รับคืนพัสดุ (Return)',
+    movTypeSale: 'ขายสินค้า (Sale)',
+
+    // Requisitions & Return Modal
+    prodBtnReturn: 'รับคืนพัสดุ',
+    prodBtnSale: 'ขายสินค้า',
+    prodSellingPrice: 'ราคาขาย',
+    returnModalTitle: 'รับคืนพัสดุตามใบเบิก (Return Goods)',
+    returnModalSubtitle: 'บันทึกการส่งคืนอุปกรณ์หรือพัสดุที่เบิกใช้งานพร้อมตรวจสอบสภาพ',
+    returnSelectRequisition: 'เลือกใบเบิกที่ต้องการคืนพัสดุ',
+    returnLoadingReqs: 'กำลังโหลดรายการใบเบิกที่ค้างคืน...',
+    returnNoPendingReqs: 'ไม่มีใบเบิกพัสดุที่ค้างคืนอยู่ในขณะนี้ (คืนครบหมดแล้ว)',
+    returnBorrower: 'ผู้เบิกพัสดุ',
+    returnBorrowDate: 'วันที่เบิก',
+    returnExpectedDate: 'กำหนดคืน (Expected)',
+    returnOverdueDays: 'เกินกำหนด',
+    returnReturnerName: 'ชื่อผู้ส่งคืนพัสดุ',
+    returnReturnerPlaceholder: 'ระบุชื่อผู้ส่งคืน หรือผู้รับมอบหมาย',
+    returnActualDate: 'วันที่คืนจริง',
+    returnEvidencePhoto: 'แนบลิงก์รูปถ่ายพัสดุที่คืน (ถ้ามี)',
+    returnEvidencePlaceholder: 'https://... ลิงก์รูปถ่ายสภาพพัสดุ',
+    returnNotes: 'หมายเหตุการคืน',
+    returnNotesPlaceholder: 'ระบุรายละเอียดเพิ่มเติม หรือสภาพการใช้งาน',
+    returnItemsTitle: 'รายการพัสดุในใบเบิกและจำนวนที่ส่งคืน',
+    returnQtyLabel: 'จำนวนที่คืนปกติ (เข้าสต็อก)',
+    returnConsumedLabel: 'ใช้ไปในงาน/หมดสภาพ (Consumed)',
+    returnConsumedHint: 'พัสดุที่ใช้หมดไป ไม่นำกลับเข้าสต็อก',
+    returnConditionLabel: 'สภาพพัสดุที่คืน',
+    returnConditionGood: 'สภาพดี สมบูรณ์',
+    returnConditionDamaged: 'ชำรุด เสียหาย',
+    returnConditionLost: 'สูญหาย / ใช้หมด',
+    returnSuccessTitle: 'บันทึกการรับคืนพัสดุสำเร็จ',
+    returnDocNo: 'เลขที่เอกสารรับคืน',
+    returnStatusAllCompleted: 'คืนครบถ้วนแล้ว ✅',
+    returnStatusPartial: 'คืนบางส่วน (ยังค้างอยู่) ⏳',
+    returnBtnSubmit: 'บันทึกการรับคืนพัสดุ',
+    returnSubmitting: 'กำลังบันทึกการรับคืน...',
+    returnCloseWindow: 'ปิดหน้าต่าง',
+
+    // Sale Modal
+    saleModalTitle: 'บันทึกการขายสินค้า (Record Sale)',
+    saleModalSubtitle: 'ตัดยอดสต็อกสินค้าพร้อมบันทึกราคาขายและข้อมูลลูกค้า',
+    saleCustomerSection: 'ข้อมูลลูกค้าและการชำระเงิน',
+    saleCustomerName: 'ชื่อลูกค้า / บริษัท',
+    saleCustomerNamePlaceholder: 'เช่น บจก. มารีน ทรานสปอร์ต',
+    saleCustomerPhone: 'เบอร์โทรศัพท์',
+    saleCustomerPhonePlaceholder: 'เช่น 081-234-5678',
+    salePaymentMethod: 'ช่องทางชำระเงิน',
+    salePaymentCash: 'เงินสด (Cash)',
+    salePaymentTransfer: 'โอนเงิน (Transfer)',
+    salePaymentCredit: 'เครดิตเทอม (Credit Term)',
+    salePaymentStatus: 'สถานะการชำระเงิน',
+    saleStatusPaid: 'ชำระเงินแล้ว (Paid)',
+    saleStatusPending: 'รอชำระเงิน (Pending)',
+    saleWarehouse: 'คลังสินค้าที่ตัดจ่าย',
+    saleItemsTitle: 'รายการสินค้าที่ขาย',
+    saleBtnAddLine: 'เพิ่มรายการสินค้า',
+    saleItemNumber: 'รายการที่',
+    saleSelectProduct: 'เลือกสินค้าที่ต้องการขาย',
+    saleQtyLabel: 'จำนวนที่ขาย',
+    saleUnitPriceLabel: 'ราคาขายต่อหน่วย (฿)',
+    saleLineTotal: 'รวมเงิน',
+    saleSubtotal: 'ยอดรวมก่อนส่วนลด',
+    saleDiscount: 'ส่วนลดทั้งหมด (฿)',
+    saleGrandTotal: 'ยอดรวมสุทธิทั้งสิ้น',
+    saleNotes: 'หมายเหตุการขาย / เลขที่อ้างอิงบิล',
+    saleNotesPlaceholder: 'เช่น ส่งมอบให้คุณสมชาย พร้อมใบส่งของชั่วคราว',
+    saleBtnSubmit: 'ยืนยันบันทึกการขายและตัดสต็อก',
+    saleSubmitting: 'กำลังบันทึกการขาย...',
+    saleSuccessTitle: 'บันทึกรายการขายสำเร็จ',
+    saleInvoiceNo: 'เลขที่บิลขาย',
+    saleTotalAmount: 'ยอดรวม',
+    saleCustomerLabel: 'ลูกค้า',
+    saleCloseWindow: 'ปิดหน้าต่าง',
+
+    // Batch Issue & Receive additions
+    issueBatchTitle: 'เบิกจ่ายพัสดุ (Goods Issue)',
+    issueBatchSubtitle: 'รองรับการเบิกสินค้าครั้งละหลายรายการ (Batch Issue)',
+    issueHeaderInfo: 'ข้อมูลผู้ขอเบิกและวัตถุประสงค์ (Issue Header)',
+    issueBorrowerName: 'ชื่อผู้ขอเบิก / แผนก / ช่างผู้รับผิดชอบ',
+    issueBorrowerPlaceholder: 'เช่น ช่างเอกชัย / ฝ่ายซ่อมบำรุง',
+    issueWorkOrder: 'เหตุผลการเบิก / เลขที่ใบสั่งงาน (Reason / Work Order)',
+    issueWorkOrderPlaceholder: 'เช่น ซ่อมเครื่องยนต์เรือสปีดโบ๊ท ทะเบียน 64-1234',
+    issuePhotoUrl: 'ลิงก์รูปถ่ายหลักฐานการเบิก (ถ้ามี)',
+    issuePhotoUrlPlaceholder: 'https://... หรือแนบลิงก์รูปถ่ายตอนเบิก',
+    issueItemsCount: 'รายการพัสดุที่ต้องการเบิก',
+    issueBtnAddProduct: 'เพิ่มสินค้าอีกรายการ',
+    issueItemNo: 'รายการที่',
+    issueWhSelect: 'คลังสินค้าที่เบิกออก',
+    issueQtyHeader: 'จำนวนที่เบิก',
+    issueOverStockWarning: 'จำนวนที่เบิกเกินสต็อกที่มีอยู่ในคลังนี้',
+    issueConfirmBatch: 'ยืนยันการเบิกพัสดุ',
+
+    receiveBatchTitle: 'รับเข้าสินค้าพัสดุ (Goods Receipt)',
+    receiveBatchSubtitle: 'บันทึกการรับสินค้าใหม่เข้าคลัง รองรับการรับสินค้าครั้งละหลายรายการ (Batch Restock)',
+    receiveDocHeader: 'ข้อมูลเอกสารการรับเข้า (Document Header)',
+    receiveItemsCount: 'รายการสินค้าที่รับเข้า',
+    receiveBtnAddProduct: 'เพิ่มสินค้าอีกรายการ',
+    receiveConfirmBatch: 'ยืนยันรับเข้า',
   },
 
   en: {
@@ -1130,5 +1348,114 @@ export const translations: Record<Language, Translations> = {
     movShowing: 'Showing',
     movPerPage: 'items',
     movFromTotal: 'of',
+
+    // Combobox
+    comboboxPlaceholder: 'Type to search name, part code, or barcode...',
+    comboboxBrand: 'Brand',
+    comboboxCategory: 'Category',
+    comboboxNoResults: 'No items match your search',
+
+    // New Movement Badges & Types
+    movBadgeReturn: 'Goods Return',
+    movBadgeSale: 'Sale',
+    movTypeReturn: 'Goods Return',
+    movTypeSale: 'Sale',
+
+    // Requisitions & Return Modal
+    prodBtnReturn: 'Return Goods',
+    prodBtnSale: 'Record Sale',
+    prodSellingPrice: 'Selling Price',
+    returnModalTitle: 'Return Requisition Items',
+    returnModalSubtitle: 'Record returns of borrowed equipment or supplies with condition inspection',
+    returnSelectRequisition: 'Select requisition document to return',
+    returnLoadingReqs: 'Loading pending requisitions...',
+    returnNoPendingReqs: 'No requisitions currently pending return (all returned)',
+    returnBorrower: 'Borrower',
+    returnBorrowDate: 'Borrow Date',
+    returnExpectedDate: 'Expected Return Date',
+    returnOverdueDays: 'Overdue by',
+    returnReturnerName: 'Returner Full Name',
+    returnReturnerPlaceholder: 'Specify person returning or assigned agent',
+    returnActualDate: 'Actual Return Date',
+    returnEvidencePhoto: 'Photo evidence link (optional)',
+    returnEvidencePlaceholder: 'https://... link to returned items condition photo',
+    returnNotes: 'Return Notes',
+    returnNotesPlaceholder: 'Additional inspection details or wear-and-tear condition',
+    returnItemsTitle: 'Requisition Items & Quantities to Return',
+    returnQtyLabel: 'Quantity returned to stock',
+    returnConsumedLabel: 'Consumed on job (depleted)',
+    returnConsumedHint: 'Items consumed on job will not return to inventory',
+    returnConditionLabel: 'Item Condition',
+    returnConditionGood: 'Good / Intact',
+    returnConditionDamaged: 'Damaged / Needs Repair',
+    returnConditionLost: 'Lost / Depleted',
+    returnSuccessTitle: 'Goods Return Recorded Successfully',
+    returnDocNo: 'Return Document No.',
+    returnStatusAllCompleted: 'Fully Returned ✅',
+    returnStatusPartial: 'Partially Returned (Pending) ⏳',
+    returnBtnSubmit: 'Confirm Goods Return',
+    returnSubmitting: 'Recording return...',
+    returnCloseWindow: 'Close Window',
+
+    // Sale Modal
+    saleModalTitle: 'Record Goods Sale',
+    saleModalSubtitle: 'Deduct stock and record selling price with customer details',
+    saleCustomerSection: 'Customer & Payment Details',
+    saleCustomerName: 'Customer / Company Name',
+    saleCustomerNamePlaceholder: 'e.g. Marine Transport Co., Ltd.',
+    saleCustomerPhone: 'Phone Number',
+    saleCustomerPhonePlaceholder: 'e.g. 081-234-5678',
+    salePaymentMethod: 'Payment Method',
+    salePaymentCash: 'Cash',
+    salePaymentTransfer: 'Bank Transfer',
+    salePaymentCredit: 'Credit Term',
+    salePaymentStatus: 'Payment Status',
+    saleStatusPaid: 'Paid',
+    saleStatusPending: 'Pending Payment',
+    saleWarehouse: 'Deducting Warehouse',
+    saleItemsTitle: 'Items Sold',
+    saleBtnAddLine: 'Add Item',
+    saleItemNumber: 'Item #',
+    saleSelectProduct: 'Select item to sell',
+    saleQtyLabel: 'Quantity Sold',
+    saleUnitPriceLabel: 'Unit Selling Price (฿)',
+    saleLineTotal: 'Line Total',
+    saleSubtotal: 'Subtotal before discount',
+    saleDiscount: 'Total Discount (฿)',
+    saleGrandTotal: 'Grand Net Total',
+    saleNotes: 'Sale Notes / Invoice Ref',
+    saleNotesPlaceholder: 'e.g. Delivered with temporary delivery order',
+    saleBtnSubmit: 'Confirm Sale & Deduct Stock',
+    saleSubmitting: 'Recording sale...',
+    saleSuccessTitle: 'Sale Recorded Successfully',
+    saleInvoiceNo: 'Sale Invoice No.',
+    saleTotalAmount: 'Total Amount',
+    saleCustomerLabel: 'Customer',
+    saleCloseWindow: 'Close Window',
+
+    // Batch Issue & Receive additions
+    issueBatchTitle: 'Goods Issue',
+    issueBatchSubtitle: 'Multi-item batch stock issue support',
+    issueHeaderInfo: 'Requisition Header & Purpose',
+    issueBorrowerName: 'Borrower Name / Department / Technician',
+    issueBorrowerPlaceholder: 'e.g. Technician Ekkachai / Maintenance Dept.',
+    issueWorkOrder: 'Reason / Work Order No.',
+    issueWorkOrderPlaceholder: 'e.g. Speedboat engine repair Reg. 64-1234',
+    issuePhotoUrl: 'Photo Evidence URL (optional)',
+    issuePhotoUrlPlaceholder: 'https://... or photo link at time of issue',
+    issueItemsCount: 'Items to Issue',
+    issueBtnAddProduct: 'Add Another Item',
+    issueItemNo: 'Item #',
+    issueWhSelect: 'Issue Warehouse',
+    issueQtyHeader: 'Issue Quantity',
+    issueOverStockWarning: 'Issue quantity exceeds available stock in this warehouse',
+    issueConfirmBatch: 'Confirm Goods Issue',
+
+    receiveBatchTitle: 'Goods Receipt',
+    receiveBatchSubtitle: 'Restock inventory with multi-item batch receipt support',
+    receiveDocHeader: 'Receipt Document Header',
+    receiveItemsCount: 'Items Received',
+    receiveBtnAddProduct: 'Add Another Item',
+    receiveConfirmBatch: 'Confirm Goods Receipt',
   },
 };

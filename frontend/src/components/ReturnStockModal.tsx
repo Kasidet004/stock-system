@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import type { PendingRequisitionSummary } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 import {
   X,
   RotateCcw,
@@ -26,6 +27,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { t, locale } = useLanguage();
   const [pendingReqs, setPendingReqs] = useState<PendingRequisitionSummary[]>([]);
   const [loadingReqs, setLoadingReqs] = useState(false);
   const [selectedReqId, setSelectedReqId] = useState<string>('');
@@ -243,10 +245,10 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                รับคืนพัสดุ / อุปกรณ์ตามใบเบิก (Goods Return)
+                {t.returnModalTitle}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                ตรวจสอบรายการของที่ช่างเบิกไป และนำยอดกลับเข้าสู่คลังสินค้า
+                {t.returnModalSubtitle}
               </p>
             </div>
           </div>
@@ -274,10 +276,10 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               </div>
               <div>
                 <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-200">
-                  บันทึกการรับคืนพัสดุสำเร็จ
+                  {t.returnSuccessTitle}
                 </h3>
                 <p className="text-sm text-emerald-700 dark:text-emerald-400 mt-1">
-                  เลขที่เอกสารรับคืน: <strong className="font-mono">{successResult.returnNo}</strong>
+                  {t.returnDocNo}: <strong className="font-mono">{successResult.returnNo}</strong>
                 </p>
                 <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 shadow-sm border border-emerald-200 dark:border-emerald-800">
                   <Clock className="w-3.5 h-3.5" />
@@ -285,7 +287,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                     {successResult.daysText}
                   </span>
                   <span className="text-slate-400">|</span>
-                  <span>สถานะใบเบิก: {successResult.requisitionStatus === 'completed' ? 'คืนครบถ้วนแล้ว ✅' : 'คืนบางส่วน (ยังค้างอยู่) ⏳'}</span>
+                  <span>{successResult.requisitionStatus === 'completed' ? t.returnStatusAllCompleted : t.returnStatusPartial}</span>
                 </div>
               </div>
               <div className="pt-2">
@@ -294,7 +296,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                   onClick={onClose}
                   className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm rounded-xl shadow-sm transition-colors"
                 >
-                  ปิดหน้าต่าง
+                  {t.returnCloseWindow}
                 </button>
               </div>
             </div>
@@ -304,13 +306,13 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                   <FileCheck2 className="w-3.5 h-3.5" />
-                  เลือกใบเบิกที่ต้องการคืนพัสดุ <span className="text-rose-500">*</span>
+                  {t.returnSelectRequisition} <span className="text-rose-500">*</span>
                 </label>
                 {loadingReqs ? (
-                  <div className="p-3 text-center text-sm text-slate-500">กำลังโหลดรายการใบเบิกที่ค้างคืน...</div>
+                  <div className="p-3 text-center text-sm text-slate-500">{t.returnLoadingReqs}</div>
                 ) : pendingReqs.length === 0 ? (
                   <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl text-amber-700 dark:text-amber-400 text-sm">
-                    ไม่มีใบเบิกพัสดุที่ค้างคืนอยู่ในขณะนี้ (คืนครบหมดแล้ว)
+                    {t.returnNoPendingReqs}
                   </div>
                 ) : (
                   <select
@@ -333,34 +335,34 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                 <div className="p-4 bg-purple-50/50 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/40 rounded-xl space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-500 dark:text-slate-400">ผู้เบิกพัสดุ:</span>
+                      <span className="text-slate-500 dark:text-slate-400">{t.returnBorrower}:</span>
                       <p className="font-semibold text-slate-800 dark:text-slate-200">{selectedReq.borrowerName}</p>
                     </div>
                     <div>
-                      <span className="text-slate-500 dark:text-slate-400">วันที่เบิก:</span>
-                      <p className="font-semibold text-slate-800 dark:text-slate-200">{new Date(selectedReq.createdAt).toLocaleDateString('th-TH')}</p>
+                      <span className="text-slate-500 dark:text-slate-400">{t.returnBorrowDate}:</span>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">{new Date(selectedReq.createdAt).toLocaleDateString(locale)}</p>
                     </div>
                     <div>
-                      <span className="text-slate-500 dark:text-slate-400">กำหนดคืน (Expected):</span>
+                      <span className="text-slate-500 dark:text-slate-400">{t.returnExpectedDate}:</span>
                       <p className="font-semibold flex items-center gap-1">
                         {selectedReq.expectedReturnDate ? (
                           <>
-                            <span>{new Date(selectedReq.expectedReturnDate).toLocaleDateString('th-TH')}</span>
+                            <span>{new Date(selectedReq.expectedReturnDate).toLocaleDateString(locale)}</span>
                             {selectedReq.isOverdue ? (
-                              <span className="text-rose-600 dark:text-rose-400 font-bold">(เกินกำหนด {selectedReq.daysDiff} วัน)</span>
+                              <span className="text-rose-600 dark:text-rose-400 font-bold">({t.returnOverdueDays} {selectedReq.daysDiff} {t.date})</span>
                             ) : (
-                              <span className="text-emerald-600 dark:text-emerald-400">(เหลือ {Math.abs(selectedReq.daysDiff)} วัน)</span>
+                              <span className="text-emerald-600 dark:text-emerald-400">({Math.abs(selectedReq.daysDiff)} {t.date})</span>
                             )}
                           </>
                         ) : (
-                          <span className="text-slate-400">ไม่ได้ระบุ</span>
+                          <span className="text-slate-400">-</span>
                         )}
                       </p>
                     </div>
                   </div>
                   {selectedReq.reason && (
                     <div className="text-xs border-t border-purple-100 dark:border-purple-900/30 pt-2">
-                      <span className="text-slate-500 dark:text-slate-400">วัตถุประสงค์การเบิก: </span>
+                      <span className="text-slate-500 dark:text-slate-400">{t.adjReasonHeader} </span>
                       <span className="text-slate-700 dark:text-slate-300">{selectedReq.reason}</span>
                     </div>
                   )}
@@ -373,25 +375,25 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                       <Layers className="w-3.5 h-3.5" />
-                      รายการพัสดุและระบุยอดคืน / ใช้ไปในงาน
+                      {t.returnItemsTitle}
                     </label>
                     <span className="text-[11px] text-slate-400">
-                      * สามารถเลือก [ใช้หมด] หากใช้จนหมด หรือ [คืนทั้งหมด] ได้
+                      * {t.returnConsumedHint}
                     </span>
                   </div>
                   <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
                     <table className="w-full text-left text-xs min-w-[700px]">
                       <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800">
                         <tr>
-                          <th className="p-3">สินค้า</th>
-                          <th className="p-3 text-center">เบิกไป</th>
-                          <th className="p-3 text-center text-emerald-600 dark:text-emerald-400">คืนแล้ว</th>
-                          <th className="p-3 text-center text-blue-600 dark:text-blue-400">ใช้ในงานแล้ว</th>
-                          <th className="p-3 text-center font-bold text-amber-600 dark:text-amber-400">ยอดค้าง</th>
-                          <th className="p-3 text-center w-28">คืนคลังรอบนี้</th>
-                          <th className="p-3 text-center w-28">ใช้ในงานรอบนี้</th>
-                          <th className="p-3 text-center w-28">สภาพสินค้า</th>
-                          <th className="p-3 text-center w-24">ปุ่มลัด</th>
+                          <th className="p-3">{t.movColItem}</th>
+                          <th className="p-3 text-center">{t.movBadgeIssue}</th>
+                          <th className="p-3 text-center text-emerald-600 dark:text-emerald-400">{t.movBadgeReturn}</th>
+                          <th className="p-3 text-center text-blue-600 dark:text-blue-400">{t.returnConsumedLabel}</th>
+                          <th className="p-3 text-center font-bold text-amber-600 dark:text-amber-400">{t.movColBalance}</th>
+                          <th className="p-3 text-center w-28">{t.returnQtyLabel}</th>
+                          <th className="p-3 text-center w-28">{t.returnConsumedLabel}</th>
+                          <th className="p-3 text-center w-28">{t.returnConditionLabel}</th>
+                          <th className="p-3 text-center w-24">{t.actions}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -442,9 +444,9 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                   onChange={(e) => handleConditionChange(item.id, e.target.value as 'good' | 'damaged' | 'lost')}
                                   className="w-full px-1.5 py-1 text-[11px] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
                                 >
-                                  <option value="good">ปกติ (Good)</option>
-                                  <option value="damaged">ชำรุด (Damaged)</option>
-                                  <option value="lost">สูญหาย (Lost)</option>
+                                  <option value="good">{t.returnConditionGood}</option>
+                                  <option value="damaged">{t.returnConditionDamaged}</option>
+                                  <option value="lost">{t.returnConditionLost}</option>
                                 </select>
                               </td>
                               <td className="p-3 text-center">
@@ -453,17 +455,17 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                     type="button"
                                     onClick={() => handleQuickAllConsumed(item.id, maxRemaining)}
                                     className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 rounded border border-blue-200 dark:border-blue-800 transition-colors"
-                                    title="พัสดุชิ้นนี้ใช้จนหมดในการทำงาน"
+                                    title={t.returnConsumedHint}
                                   >
-                                    ใช้หมด
+                                    {t.returnConditionLost}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleQuickAllReturned(item.id, maxRemaining)}
                                     className="px-1.5 py-0.5 text-[10px] font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-300 hover:bg-purple-100 rounded border border-purple-200 dark:border-purple-800 transition-colors"
-                                    title="คืนพัสดุครบตามยอดค้างทั้งหมด"
+                                    title={t.returnBtnSubmit}
                                   >
-                                    คืนหมด
+                                    {t.returnConditionGood}
                                   </button>
                                 </div>
                               </td>
@@ -481,21 +483,21 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5" />
-                    ชื่อผู้นำส่งคืน <span className="text-rose-500">*</span>
+                    {t.returnReturnerName} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={returnerName}
                     onChange={(e) => setReturnerName(e.target.value)}
-                    placeholder="เช่น ช่างสมชาย"
+                    placeholder={t.returnReturnerPlaceholder}
                     className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5" />
-                    วันที่คืนจริง
+                    {t.returnActualDate}
                   </label>
                   <input
                     type="date"
@@ -510,25 +512,25 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <Camera className="w-3.5 h-3.5" />
-                    ลิงก์รูปถ่ายหลักฐานสภาพของ
+                    {t.returnEvidencePhoto}
                   </label>
                   <input
                     type="text"
                     value={evidencePhotoUrl}
                     onChange={(e) => setEvidencePhotoUrl(e.target.value)}
-                    placeholder="https://... หรือแนบลิงก์รูปถ่าย"
+                    placeholder={t.returnEvidencePlaceholder}
                     className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    หมายเหตุเพิ่มเติม
+                    {t.returnNotes}
                   </label>
                   <input
                     type="text"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="เช่น ช่างนำมาส่งคืนหลังเสร็จงานซ่อม"
+                    placeholder={t.returnNotesPlaceholder}
                     className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none"
                   />
                 </div>
@@ -546,7 +548,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               disabled={submitting}
               className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
-              ยกเลิก
+              {t.cancel}
             </button>
             <button
               type="submit"
@@ -554,7 +556,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               disabled={submitting || !selectedReq || pendingReqs.length === 0}
               className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white font-medium text-sm rounded-xl shadow-sm hover:shadow transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
-              {submitting ? 'กำลังบันทึก...' : 'ยืนยันรับคืนพัสดุ'}
+              {submitting ? t.returnSubmitting : t.returnBtnSubmit}
             </button>
           </div>
         )}

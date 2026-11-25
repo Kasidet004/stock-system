@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Search, Check, ChevronDown, RefreshCw, X, Box, Tag } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Product } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 
 export interface ProductComboboxProps {
   value: string; // selected product ID
@@ -22,6 +23,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
   required = false,
   label,
 }) => {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Product[]>([]);
@@ -198,7 +200,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                 )}
                 {selectedProduct.categoryName && selectedProduct.brandName && <span>•</span>}
                 {selectedProduct.brandName && (
-                  <span>แบรนด์: {selectedProduct.brandName}</span>
+                  <span>{t.comboboxBrand}: {selectedProduct.brandName}</span>
                 )}
               </div>
             </div>
@@ -209,10 +211,10 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
               <button
                 type="button"
                 onClick={handleClear}
-                title="เปลี่ยนสินค้า"
+                title={t.refresh}
                 className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 rounded-md transition-colors"
               >
-                เปลี่ยน
+                {t.refresh}
               </button>
               <ChevronDown className="w-4 h-4 text-slate-400" />
             </div>
@@ -235,7 +237,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder="พิมพ์ชื่อสินค้า, รหัสพัสดุ (Part No.), ยี่ห้อ หรือ บาร์โค้ด..."
+            placeholder={t.comboboxPlaceholder}
             className="w-full pl-10 pr-9 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white placeholder-slate-400 text-slate-800"
           />
           {query && (
@@ -256,11 +258,11 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
           {loading && searchResults.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
               <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500" />
-              <span>กำลังค้นหาสินค้าจากฐานข้อมูล...</span>
+              <span>{t.loading}</span>
             </div>
           ) : searchResults.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400">
-              ไม่พบสินค้าที่ตรงกับ &quot;{query}&quot;
+              {t.comboboxNoResults}
             </div>
           ) : (
             searchResults.map((product, idx) => {
@@ -286,9 +288,9 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                       )}
                     </div>
                     <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-1 truncate">
-                      {product.categoryName && <span>หมวด: {product.categoryName}</span>}
+                      {product.categoryName && <span>{t.comboboxCategory}: {product.categoryName}</span>}
                       {product.categoryName && product.brandName && <span>•</span>}
-                      {product.brandName && <span>แบรนด์: {product.brandName}</span>}
+                      {product.brandName && <span>{t.comboboxBrand}: {product.brandName}</span>}
                     </div>
                   </div>
 

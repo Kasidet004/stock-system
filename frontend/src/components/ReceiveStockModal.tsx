@@ -269,7 +269,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
             <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-2xl space-y-3.5">
               <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/80 pb-2">
                 <FileText className="w-4 h-4 text-teal-600" />
-                <span>ข้อมูลเอกสารการรับเข้า (Document Header)</span>
+                <span>{t.receiveDocHeader}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -277,11 +277,11 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
                     <FileText className="w-3.5 h-3.5 text-slate-400" />
-                    <span>เลขที่ใบสั่งซื้อ (PO No.)</span>
+                    <span>{t.receivePoLabel}</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="เช่น PO-2026-0089"
+                    placeholder={t.receivePoPlaceholder}
                     value={poNumber}
                     onChange={(e) => setPoNumber(e.target.value)}
                     disabled={submitting}
@@ -293,11 +293,11 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
                     <Truck className="w-3.5 h-3.5 text-slate-400" />
-                    <span>ซัพพลายเออร์ / ร้านค้า</span>
+                    <span>{t.receiveSupplierLabel}</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="เช่น สยามมารีน ซัพพลาย"
+                    placeholder={t.receiveSupplierPlaceholder}
                     value={supplierName}
                     onChange={(e) => setSupplierName(e.target.value)}
                     disabled={submitting}
@@ -310,7 +310,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                   <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center justify-between">
                     <span className="flex items-center gap-1">
                       <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>คลังสินค้าปลายทาง</span>
+                      <span>{t.receiveWarehouseLabel}</span>
                       <span className="text-rose-500">*</span>
                     </span>
                     {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-teal-600" />}
@@ -338,7 +338,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
               <div>
                 <input
                   type="text"
-                  placeholder="หมายเหตุเพิ่มเติมเกี่ยวกับการจัดส่งครั้งนี้ (ถ้ามี)..."
+                  placeholder={t.receiveNotesPlaceholder}
                   value={sharedNotes}
                   onChange={(e) => setSharedNotes(e.target.value)}
                   disabled={submitting}
@@ -352,10 +352,10 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-800">
-                    รายการสินค้าที่รับเข้า ({items.length} รายการ)
+                    {t.receiveItemsCount} ({items.length} {t.itemsUnit})
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-semibold">
-                    รวม {totalPieces} หน่วย
+                    {t.total} {totalPieces} {t.itemsUnit}
                   </span>
                 </div>
                 <button
@@ -365,7 +365,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                   className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ เพิ่มรายการสินค้า</span>
+                  <span>{t.receiveBtnAddProduct}</span>
                 </button>
               </div>
 
@@ -546,7 +546,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                 ) : (
                   <>
                     <PackagePlus className="w-4 h-4" />
-                    <span>ยืนยันรับเข้า ({items.length} รายการ)</span>
+                    <span>{t.receiveConfirmBatch} ({items.length} {t.itemsUnit})</span>
                   </>
                 )}
               </button>

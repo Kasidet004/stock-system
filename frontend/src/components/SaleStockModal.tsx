@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import type { Product, InventoryMetadata } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 import {
   X,
   ShoppingBag,
@@ -41,6 +42,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   preselectedProduct,
   products = [],
 }) => {
+  const { t } = useLanguage();
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerTaxId, setCustomerTaxId] = useState<string>('');
@@ -255,10 +257,10 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                บันทึกการขายสินค้า (Record Sale)
+                {t.saleModalTitle}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                ตัดยอดสต็อกสินค้าพร้อมบันทึกราคาขายและข้อมูลลูกค้า
+                {t.saleModalSubtitle}
               </p>
             </div>
           </div>
@@ -286,16 +288,16 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               </div>
               <div>
                 <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-200">
-                  บันทึกรายการขายสำเร็จ
+                  {t.saleSuccessTitle}
                 </h3>
                 <p className="text-sm text-emerald-700 dark:text-emerald-400 mt-1">
-                  เลขที่บิลขาย: <strong className="font-mono">{successResult.saleNo}</strong>
+                  {t.saleInvoiceNo}: <strong className="font-mono">{successResult.saleNo}</strong>
                 </p>
                 <div className="mt-3 inline-flex items-center gap-3 px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 shadow-sm border border-emerald-200 dark:border-emerald-800">
-                  <span>ลูกค้า: {successResult.customerName}</span>
+                  <span>{t.saleCustomerLabel}: {successResult.customerName}</span>
                   <span className="text-slate-300">|</span>
                   <span className="text-blue-600 dark:text-blue-400">
-                    ยอดรวม: ฿{Number(successResult.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    {t.saleTotalAmount}: ฿{Number(successResult.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -305,7 +307,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                   onClick={onClose}
                   className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm rounded-xl shadow-sm transition-colors"
                 >
-                  ปิดหน้าต่าง
+                  {t.saleCloseWindow}
                 </button>
               </div>
             </div>
@@ -315,48 +317,48 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5" />
-                  ข้อมูลลูกค้าและการชำระเงิน
+                  {t.saleCustomerSection}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      ชื่อลูกค้า / บริษัท <span className="text-rose-500">*</span>
+                      {t.saleCustomerName} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       required
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="เช่น บจก. มารีน ทรานสปอร์ต"
+                      placeholder={t.saleCustomerNamePlaceholder}
                       className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                       <Phone className="w-3 h-3" />
-                      เบอร์โทรศัพท์
+                      {t.saleCustomerPhone}
                     </label>
                     <input
                       type="text"
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="เช่น 081-234-5678"
+                      placeholder={t.saleCustomerPhonePlaceholder}
                       className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                       <CreditCard className="w-3 h-3" />
-                      ช่องทางชำระเงิน
+                      {t.salePaymentMethod}
                     </label>
                     <select
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value as 'cash' | 'transfer' | 'credit')}
                       className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                     >
-                      <option value="cash">เงินสด (Cash)</option>
-                      <option value="transfer">โอนเงิน (Transfer)</option>
-                      <option value="credit">เครดิต / วางบิล (Credit)</option>
+                      <option value="cash">{t.salePaymentCash}</option>
+                      <option value="transfer">{t.salePaymentTransfer}</option>
+                      <option value="credit">{t.salePaymentCredit}</option>
                     </select>
                   </div>
                 </div>
@@ -394,7 +396,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    รายการสินค้าที่ขาย ({items.length} รายการ)
+                    {t.saleItemsTitle} ({items.length} {t.itemsUnit})
                   </label>
                   <button
                     type="button"
@@ -402,7 +404,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-lg transition-colors border border-blue-200 dark:border-blue-900"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    เพิ่มสินค้า
+                    {t.saleBtnAddLine}
                   </button>
                 </div>
 
@@ -429,7 +431,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
 
                       {/* Quantity */}
                       <div className="w-24 shrink-0">
-                        <label className="text-[10px] text-slate-400 block mb-0.5">จำนวน</label>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">{t.saleQtyLabel}</label>
                         <input
                           type="number"
                           min="0.001"
@@ -443,7 +445,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
 
                       {/* Unit Price */}
                       <div className="w-32 shrink-0">
-                        <label className="text-[10px] text-slate-400 block mb-0.5">ราคาต่อหน่วย (฿)</label>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">{t.saleUnitPriceLabel}</label>
                         <input
                           type="number"
                           min="0"
@@ -457,7 +459,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
 
                       {/* Subtotal */}
                       <div className="w-32 shrink-0 text-right">
-                        <span className="text-[10px] text-slate-400 block mb-0.5">ราคารวม (฿)</span>
+                        <span className="text-[10px] text-slate-400 block mb-0.5">{t.saleLineTotal} (฿)</span>
                         <span className="text-sm font-bold text-slate-900 dark:text-white">
                           ฿{item.subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </span>
@@ -481,7 +483,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                 <div className="p-4 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 rounded-xl flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm text-blue-900 dark:text-blue-300 font-semibold">
                     <Coins className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span>ยอดรวมสุทธิทั้งบิล:</span>
+                    <span>{t.saleGrandTotal}:</span>
                   </div>
                   <div className="text-xl font-bold text-blue-700 dark:text-blue-400">
                     ฿{grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -501,7 +503,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               disabled={submitting}
               className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
-              ยกเลิก
+              {t.cancel}
             </button>
             <button
               type="submit"
@@ -509,7 +511,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               disabled={submitting}
               className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-xl shadow-sm hover:shadow transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
-              {submitting ? 'กำลังบันทึก...' : 'ยืนยันตัดสต็อกและบันทึกการขาย'}
+              {submitting ? t.saleSubmitting : t.saleBtnSubmit}
             </button>
           </div>
         )}
