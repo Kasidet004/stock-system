@@ -97,3 +97,5 @@
 * [docs/security.md](file:///c:/Users/USER/Desktop/stock-system/docs/security.md): Threat Model (STRIDE) และ Security Checklist
 * [docs/deploy.md](file:///c:/Users/USER/Desktop/stock-system/docs/deploy.md): คู่มือการ Deploy บน Windows Server / Linux ด้วย PM2 หรือ NSSM
 * [docs/updates/2026-11-21-daily-update.md](file:///c:/Users/USER/Desktop/stock-system/docs/updates/2026-11-21-daily-update.md): บันทึกสรุปการอัปเดตระบบและแก้ไขปัญหาประจำวัน (21 พ.ย. 2026)
+* [docs/updates/2026-11-23-daily-update.md](file:///c:/Users/USER/Desktop/stock-system/docs/updates/2026-11-23-daily-update.md): บันทึกสรุปการอัปเดตระบบเบิก-รับหลายรายการและปรับปรุง UX ประจำวัน (23 พ.ย. 2026)
+* [docs/updates/2026-11-24-daily-update.md](file:///c:/Users/USER/Desktop/stock-system/docs/updates/2026-11-24-daily-update.md): บันทึกสรุปการพัฒนาโมดูล Stock Movements, ระบบสำรองข้อมูล และการวิเคราะห์โครงสร้างเบิก-คืน-ขาย ประจำวัน (24 พ.ย. 2026)
