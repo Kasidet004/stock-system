@@ -66,8 +66,8 @@ export class PostgresStockAdjustmentRepository {
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO inventory.stock_adjustments (id, adjustment_no, reason, adjusted_by)
-         VALUES ($1, $2, $3, $4)`,
+        `INSERT INTO inventory.stock_adjustments (id, adjustment_no, reason, adjusted_by, status)
+         VALUES ($1, $2, $3, $4, 'draft')`,
         [id, adjustmentNo, input.reason, actor.userId],
       );
 
