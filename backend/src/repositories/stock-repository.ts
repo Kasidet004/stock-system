@@ -534,35 +534,38 @@ export class PostgresStockRepository {
     const result = await this.pool.query<StockMovementItem>(
       `WITH movement_history AS (
          SELECT ledger.id,
-                ledger.item_id AS "itemId",
+                COALESCE(ledger.item_id, ledger.part_id) AS "itemId",
                 item.part_name AS "partName",
                 item.part_no AS "partNo",
                 category.name AS "categoryName",
                 unit.abbreviation AS "unitAbbreviation",
-                ledger.warehouse_id AS "warehouseId",
-                warehouse.name AS "warehouseName",
+                COALESCE(ledger.warehouse_id, default_wh.id) AS "warehouseId",
+                COALESCE(warehouse.name, default_wh.name) AS "warehouseName",
                 ledger.movement_type::text AS "movementType",
                 ledger.quantity::text AS "quantity",
                 SUM(ledger.quantity) OVER (
-                  PARTITION BY ledger.item_id, ledger.warehouse_id
+                  PARTITION BY COALESCE(ledger.item_id, ledger.part_id), COALESCE(ledger.warehouse_id, default_wh.id)
                   ORDER BY ledger.created_at ASC, ledger.id ASC
                 )::text AS "runningBalance",
                 SUM(ledger.quantity) OVER (
-                  PARTITION BY ledger.item_id
+                  PARTITION BY COALESCE(ledger.item_id, ledger.part_id)
                   ORDER BY ledger.created_at ASC, ledger.id ASC
                 )::text AS "itemTotalRunningBalance",
                 ledger.reference_type::text AS "referenceType",
                 ledger.reference_id AS "referenceId",
-                ledger.performed_by AS "performedBy",
-                u.name AS "performerName",
+                COALESCE(ledger.performed_by, ledger.actor) AS "performedBy",
+                COALESCE(u.name, 'ระบบ') AS "performerName",
                 ledger.notes,
                 ledger.created_at AS "createdAt"
          FROM inventory.stock_ledger AS ledger
-         JOIN inventory.items AS item ON item.id = ledger.item_id
+         CROSS JOIN (
+           SELECT id, name FROM inventory.warehouses ORDER BY is_default DESC, created_at LIMIT 1
+         ) AS default_wh
+         JOIN inventory.items AS item ON item.id = COALESCE(ledger.item_id, ledger.part_id)
          LEFT JOIN inventory.item_categories AS category ON category.id = item.category_id
          LEFT JOIN inventory.units AS unit ON unit.id = item.unit_id
-         JOIN inventory.warehouses AS warehouse ON warehouse.id = ledger.warehouse_id
-         LEFT JOIN core.users AS u ON u.id = ledger.performed_by
+         LEFT JOIN inventory.warehouses AS warehouse ON warehouse.id = ledger.warehouse_id
+         LEFT JOIN core.users AS u ON u.id = COALESCE(ledger.performed_by, ledger.actor)
        )
        SELECT *
        FROM movement_history
