@@ -71,8 +71,29 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
     if (!isOpen) return;
 
     if (!query.trim()) {
-      setSearchResults(fallbackProducts.slice(0, 20));
-      return;
+      if (fallbackProducts.length > 0) {
+        setSearchResults(fallbackProducts.slice(0, 30));
+        return;
+      }
+      let cancelled = false;
+      setLoading(true);
+      api.searchProducts({ limit: 50 })
+        .then((res) => {
+          if (!cancelled) {
+            setSearchResults(res.items);
+          }
+        })
+        .catch((err) => {
+          console.error('Failed to load initial products in combobox', err);
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     }
 
     const timer = setTimeout(async () => {
@@ -80,7 +101,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
       try {
         const res = await api.searchProducts({
           q: query.trim(),
-          limit: 20,
+          limit: 30,
         });
         setSearchResults(res.items);
         setHighlightedIndex(0);
@@ -89,7 +110,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
       } finally {
         setLoading(false);
       }
-    }, 250);
+    }, 200);
 
     return () => clearTimeout(timer);
   }, [query, isOpen, fallbackProducts]);

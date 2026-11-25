@@ -23,9 +23,13 @@ import {
   AlertCircle,
   Filter,
   XCircle,
+  RotateCcw,
+  ShoppingBag,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
+import { ReturnStockModal } from '../components/ReturnStockModal';
+import { SaleStockModal } from '../components/SaleStockModal';
 
 export interface ProductsPageProps {
   initialSearch?: string;
@@ -81,6 +85,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const [issueTargetProduct, setIssueTargetProduct] = useState<Product | null>(null);
   const [showReceiveModal, setShowReceiveModal] = useState(false);
   const [receiveTargetProduct, setReceiveTargetProduct] = useState<Product | null>(null);
+
+  // Return & Sale Modals
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [showSaleModal, setShowSaleModal] = useState(false);
+  const [saleTargetProduct, setSaleTargetProduct] = useState<Product | null>(null);
 
   useEffect(() => {
     setSearchTerm(initialSearch);
@@ -256,6 +265,23 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               >
                 <PackageMinus className="w-4 h-4" />
                 <span>{t.prodBtnIssue}</span>
+              </button>
+              <button
+                onClick={() => setShowReturnModal(true)}
+                className="flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>รับคืนพัสดุ</span>
+              </button>
+              <button
+                onClick={() => {
+                  setSaleTargetProduct(null);
+                  setShowSaleModal(true);
+                }}
+                className="flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl shadow-sm transition-all"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                <span>ขายสินค้า</span>
               </button>
               <button
                 onClick={() => {
@@ -1076,6 +1102,35 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           }
         }}
         preselectedProduct={receiveTargetProduct}
+        products={products}
+      />
+
+      {/* Return Stock Modal */}
+      <ReturnStockModal
+        isOpen={showReturnModal}
+        onClose={() => setShowReturnModal(false)}
+        onSuccess={() => {
+          loadProducts(searchTerm, page, stockStatus);
+          if (selectedProduct) {
+            handleOpenStockDetail(selectedProduct);
+          }
+        }}
+      />
+
+      {/* Sale Stock Modal */}
+      <SaleStockModal
+        isOpen={showSaleModal}
+        onClose={() => {
+          setShowSaleModal(false);
+          setSaleTargetProduct(null);
+        }}
+        onSuccess={() => {
+          loadProducts(searchTerm, page, stockStatus);
+          if (selectedProduct) {
+            handleOpenStockDetail(selectedProduct);
+          }
+        }}
+        preselectedProduct={saleTargetProduct}
         products={products}
       />
     </div>

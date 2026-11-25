@@ -123,6 +123,61 @@ export const stockReceiptBatchSchema = z.object({
 
 export type StockReceiptBatchInputSchema = z.infer<typeof stockReceiptBatchSchema>;
 
+export const createRequisitionItemSchema = z.object({
+  itemId: z.string().uuid('กรุณาระบุรหัสสินค้าที่ถูกต้อง'),
+  quantity: z.coerce.number().positive('จำนวนที่เบิกต้องมากกว่า 0'),
+});
+
+export const createRequisitionSchema = z.object({
+  warehouseId: z.string().uuid().optional(),
+  borrowerName: z.string().trim().min(1, 'กรุณาระบุชื่อผู้เบิก / ช่าง').max(200),
+  department: z.string().trim().max(200).optional(),
+  reason: z.string().trim().max(500).optional(),
+  expectedReturnDate: z.string().trim().optional(),
+  evidencePhotoUrl: z.string().trim().optional(),
+  notes: z.string().trim().max(1000).optional(),
+  items: z.array(createRequisitionItemSchema).min(1, 'กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ'),
+});
+
+export type CreateRequisitionInputSchema = z.infer<typeof createRequisitionSchema>;
+
+export const returnItemSchema = z.object({
+  requisitionItemId: z.string().uuid('กรุณาระบุรายการสินค้าในใบเบิก'),
+  quantity: z.coerce.number().positive('จำนวนที่คืนต้องมากกว่า 0'),
+  condition: z.enum(['good', 'damaged', 'lost']).default('good'),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const recordReturnSchema = z.object({
+  requisitionId: z.string().uuid('กรุณาระบุรหัสใบเบิก'),
+  returnerName: z.string().trim().min(1, 'กรุณาระบุชื่อผู้นำส่งคืน').max(200),
+  actualReturnDate: z.string().trim().optional(),
+  evidencePhotoUrl: z.string().trim().optional(),
+  notes: z.string().trim().max(1000).optional(),
+  items: z.array(returnItemSchema).min(1, 'กรุณาระบุรายการสินค้าที่คืนอย่างน้อย 1 รายการ'),
+});
+
+export type RecordReturnInputSchema = z.infer<typeof recordReturnSchema>;
+
+export const saleItemSchema = z.object({
+  itemId: z.string().uuid('กรุณาระบุรหัสสินค้าที่ถูกต้อง'),
+  quantity: z.coerce.number().positive('จำนวนที่ขายต้องมากกว่า 0'),
+  unitPrice: z.coerce.number().min(0, 'ราคาขายต้องไม่ติดลบ'),
+});
+
+export const recordSaleSchema = z.object({
+  warehouseId: z.string().uuid().optional(),
+  customerName: z.string().trim().min(1, 'กรุณาระบุชื่อลูกค้า').max(255),
+  customerPhone: z.string().trim().max(50).optional(),
+  customerTaxId: z.string().trim().max(50).optional(),
+  customerAddress: z.string().trim().max(500).optional(),
+  paymentMethod: z.enum(['cash', 'transfer', 'credit']).default('cash'),
+  notes: z.string().trim().max(1000).optional(),
+  items: z.array(saleItemSchema).min(1, 'กรุณาระบุรายการสินค้าที่ขายอย่างน้อย 1 รายการ'),
+});
+
+export type RecordSaleInputSchema = z.infer<typeof recordSaleSchema>;
+
 /** Coordinates validated stock queries without changing database quantities. */
 export class StockService {
   constructor(private readonly repository: PostgresStockRepository) {}
@@ -211,6 +266,31 @@ export class StockService {
     return this.repository.recordStockReceiptBatch({
       ...input,
       performedBy,
+    });
+  }
+
+  createRequisition(performedBy: string, input: CreateRequisitionInputSchema) {
+    return this.repository.createRequisition({
+      ...input,
+      performedBy,
+    });
+  }
+
+  getPendingRequisitions(search?: string) {
+    return this.repository.getPendingRequisitions(search);
+  }
+
+  recordReturn(receivedBy: string, input: RecordReturnInputSchema) {
+    return this.repository.recordReturn({
+      ...input,
+      receivedBy,
+    });
+  }
+
+  recordSale(soldBy: string, input: RecordSaleInputSchema) {
+    return this.repository.recordSale({
+      ...input,
+      soldBy,
     });
   }
 }

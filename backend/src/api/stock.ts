@@ -26,6 +26,9 @@ import {
   stockReceiptSchema,
   stockIssueBatchSchema,
   stockReceiptBatchSchema,
+  createRequisitionSchema,
+  recordReturnSchema,
+  recordSaleSchema,
   type ProductSearchInput,
   type StockMovementQueryInput,
   type CreateProductInputSchema,
@@ -33,10 +36,17 @@ import {
   type StockReceiptInputSchema,
   type StockIssueBatchInputSchema,
   type StockReceiptBatchInputSchema,
+  type CreateRequisitionInputSchema,
+  type RecordReturnInputSchema,
+  type RecordSaleInputSchema,
 } from '../services/stock-service.js';
 import type {
   StockIssueBatchResult,
   StockReceiptBatchResult,
+  CreateRequisitionResult,
+  PendingRequisitionSummary,
+  RecordReturnResult,
+  RecordSaleResult,
 } from '../repositories/stock-repository.js';
 
 export interface StockReadService {
@@ -52,6 +62,10 @@ export interface StockReadService {
   issueStockBatch(performedBy: string, input: StockIssueBatchInputSchema): Promise<StockIssueBatchResult>;
   receiveStock(performedBy: string, input: StockReceiptInputSchema): Promise<StockReceiptResult>;
   receiveStockBatch(performedBy: string, input: StockReceiptBatchInputSchema): Promise<StockReceiptBatchResult>;
+  createRequisition(performedBy: string, input: CreateRequisitionInputSchema): Promise<CreateRequisitionResult>;
+  getPendingRequisitions(search?: string): Promise<PendingRequisitionSummary[]>;
+  recordReturn(receivedBy: string, input: RecordReturnInputSchema): Promise<RecordReturnResult>;
+  recordSale(soldBy: string, input: RecordSaleInputSchema): Promise<RecordSaleResult>;
 }
 
 export interface StockRouteOptions {
@@ -222,6 +236,76 @@ export async function registerStockRoutes(app: FastifyInstance, options: StockRo
       } catch (error) {
         return adjustmentErrorResponse(error, reply);
       }
+    }
+  });
+
+  // Requisitions (ใบเบิกพัสดุ / ใบยืมอุปกรณ์)
+  app.post('/api/stock/requisitions', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = createRequisitionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลใบเบิกไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const result = await options.stockService.createRequisition(principal.userId, parsed.data);
+      if (options.notificationRepository) {
+        void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+      }
+      return reply.code(201).send({ result });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  app.get('/api/stock/requisitions/pending', { preHandler: readPermission }, async (request, reply) => {
+    const { q } = request.query as { q?: string };
+    try {
+      const requisitions = await options.stockService.getPendingRequisitions(q);
+      return reply.send({ requisitions });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  // Returns (รับคืนพัสดุตามใบเบิก)
+  app.post('/api/stock/returns', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = recordReturnSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการรับคืนไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const result = await options.stockService.recordReturn(principal.userId, parsed.data);
+      if (options.notificationRepository) {
+        void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+      }
+      return reply.code(200).send({ result });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
+    }
+  });
+
+  // Sales (บันทึกการขายสินค้า)
+  app.post('/api/stock/sales', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = recordSaleSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลการขายไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const result = await options.stockService.recordSale(principal.userId, parsed.data);
+      if (options.notificationRepository) {
+        void options.notificationRepository.syncLowAndOutOfStockNotifications(true);
+      }
+      return reply.code(201).send({ result });
+    } catch (error) {
+      return adjustmentErrorResponse(error, reply);
     }
   });
 

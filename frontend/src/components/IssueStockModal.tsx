@@ -46,6 +46,8 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   const { t } = useLanguage();
   const [recipientName, setRecipientName] = useState<string>('');
   const [reason, setReason] = useState<string>('');
+  const [expectedReturnDate, setExpectedReturnDate] = useState<string>('');
+  const [evidencePhotoUrl, setEvidencePhotoUrl] = useState<string>('');
   const [defaultWarehouseId, setDefaultWarehouseId] = useState<string>('');
 
   const [items, setItems] = useState<IssueItemRow[]>([]);
@@ -232,21 +234,21 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     setSubmitting(true);
     try {
       const payload = {
-        recipientName: recipientName.trim(),
+        borrowerName: recipientName.trim(),
         warehouseId: defaultWarehouseId || undefined,
         reason: reason.trim() || undefined,
+        expectedReturnDate: expectedReturnDate ? new Date(expectedReturnDate).toISOString() : undefined,
+        evidencePhotoUrl: evidencePhotoUrl.trim() || undefined,
         items: items.map((it) => ({
           itemId: it.productId,
-          warehouseId: it.warehouseId,
           quantity: Number(it.quantity),
-          reason: reason.trim() || undefined,
         })),
       };
 
-      const res = await api.issueStockBatch(payload);
+      const res = await api.createRequisition(payload);
 
       setSuccessMessage(
-        `เบิกพัสดุสำเร็จทั้งหมด ${res.result.totalItems} รายการ! (ตัดยอดรวม ${totalPieces} ชิ้น)`,
+        `ออกใบเบิกพัสดุสำเร็จ เลขที่ ${res.result.requisitionNo} ทั้งหมด ${res.result.itemsCount} รายการ! (ตัดยอดรวม ${totalPieces} ชิ้น)`,
       );
       onSuccess();
     } catch (err: unknown) {
@@ -385,6 +387,36 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   disabled={submitting}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white placeholder-slate-400"
                 />
+              </div>
+
+              {/* Expected Return Date & Photo Proof */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
+                    <span>กำหนดวันที่นัดส่งคืน (Expected Return Date)</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={expectedReturnDate}
+                    onChange={(e) => setExpectedReturnDate(e.target.value)}
+                    disabled={submitting}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-0.5">ระบุหากเป็นการยืมใช้งานชั่วคราว เพื่อติดตามในระบบรับคืน</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
+                    <span>ลิงก์รูปถ่ายหลักฐานการเบิก (ถ้ามี)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="https://... หรือแนบลิงก์รูปถ่ายตอนเบิก"
+                    value={evidencePhotoUrl}
+                    onChange={(e) => setEvidencePhotoUrl(e.target.value)}
+                    disabled={submitting}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white placeholder-slate-400"
+                  />
+                </div>
               </div>
             </div>
 

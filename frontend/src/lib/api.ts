@@ -19,6 +19,13 @@ import type {
   StockReceiptBatchPayload,
   StockReceiptBatchResponse,
   AppNotification,
+  CreateRequisitionPayload,
+  CreateRequisitionResponse,
+  PendingRequisitionSummary,
+  RecordReturnPayload,
+  RecordReturnResponse,
+  RecordSalePayload,
+  RecordSaleResponse,
 } from '../types';
 
 const API_BASE = '/api';
@@ -167,6 +174,35 @@ export const api = {
 
   async receiveStockBatch(payload: StockReceiptBatchPayload): Promise<StockReceiptBatchResponse> {
     return request<StockReceiptBatchResponse>('/stock/receive', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // Requisitions (ใบเบิกพัสดุ / ยืมอุปกรณ์)
+  async createRequisition(payload: CreateRequisitionPayload): Promise<CreateRequisitionResponse> {
+    return request<CreateRequisitionResponse>('/stock/requisitions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getPendingRequisitions(search?: string): Promise<{ requisitions: PendingRequisitionSummary[] }> {
+    const qs = search ? `?q=${encodeURIComponent(search)}` : '';
+    return request<{ requisitions: PendingRequisitionSummary[] }>(`/stock/requisitions/pending${qs}`);
+  },
+
+  // Returns (รับคืนพัสดุตามใบเบิก)
+  async recordReturn(payload: RecordReturnPayload): Promise<RecordReturnResponse> {
+    return request<RecordReturnResponse>('/stock/returns', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // Sales (บันทึกการขายสินค้า)
+  async recordSale(payload: RecordSalePayload): Promise<RecordSaleResponse> {
+    return request<RecordSaleResponse>('/stock/sales', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

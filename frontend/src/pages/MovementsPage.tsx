@@ -19,6 +19,8 @@ import {
   Layers,
   X,
   User,
+  RotateCcw,
+  ShoppingBag,
 } from 'lucide-react';
 
 export const MovementsPage: React.FC = () => {
@@ -139,6 +141,22 @@ export const MovementsPage: React.FC = () => {
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">
           <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600" />
           <span>{t.movBadgeAdjustment}</span>
+        </span>
+      );
+    }
+    if (type === 'return' || type === 'sales_return') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <RotateCcw className="w-3.5 h-3.5 text-indigo-600" />
+          <span>รับคืนพัสดุ</span>
+        </span>
+      );
+    }
+    if (type === 'sale') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+          <ShoppingBag className="w-3.5 h-3.5 text-blue-600" />
+          <span>ขายสินค้า</span>
         </span>
       );
     }
@@ -309,6 +327,8 @@ export const MovementsPage: React.FC = () => {
               <option value="all">{t.movAllTypes}</option>
               <option value="receipt">{t.movTypeReceipt}</option>
               <option value="issue">{t.movTypeIssue}</option>
+              <option value="return">รับคืนพัสดุ (Return)</option>
+              <option value="sale">ขายสินค้า (Sale)</option>
               <option value="adjustment">{t.movTypeAdjustment}</option>
             </select>
           </div>

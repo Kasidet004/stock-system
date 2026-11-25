@@ -52,6 +52,112 @@ export interface CreateProductResult {
   partNo: string;
 }
 
+export interface RequisitionItemInput {
+  itemId: string;
+  quantity: number | string;
+}
+
+export interface CreateRequisitionInput {
+  warehouseId?: string | undefined;
+  borrowerName: string;
+  department?: string | undefined;
+  reason?: string | undefined;
+  expectedReturnDate?: string | undefined;
+  evidencePhotoUrl?: string | undefined;
+  performedBy: string;
+  notes?: string | undefined;
+  items: RequisitionItemInput[];
+}
+
+export interface CreateRequisitionResult {
+  requisitionId: string;
+  requisitionNo: string;
+  borrowerName: string;
+  expectedReturnDate?: string | undefined;
+  itemsCount: number;
+}
+
+export interface PendingRequisitionItem {
+  id: string;
+  itemId: string;
+  partName: string;
+  partNo: string;
+  quantityIssued: string;
+  quantityReturned: string;
+  remainingQuantity: string;
+  status: string;
+}
+
+export interface PendingRequisitionSummary {
+  id: string;
+  requisitionNo: string;
+  borrowerName: string;
+  department: string | null;
+  reason: string | null;
+  expectedReturnDate: string | null;
+  isOverdue: boolean;
+  daysDiff: number;
+  status: string;
+  createdAt: string;
+  items: PendingRequisitionItem[];
+}
+
+export interface ReturnItemInput {
+  requisitionItemId: string;
+  quantity: number | string;
+  condition?: 'good' | 'damaged' | 'lost' | undefined;
+  notes?: string | undefined;
+}
+
+export interface RecordReturnInput {
+  requisitionId: string;
+  returnerName: string;
+  actualReturnDate?: string | undefined;
+  evidencePhotoUrl?: string | undefined;
+  receivedBy: string;
+  notes?: string | undefined;
+  items: ReturnItemInput[];
+}
+
+export interface RecordReturnResult {
+  returnId: string;
+  returnNo: string;
+  requisitionId: string;
+  requisitionNo: string;
+  returnerName: string;
+  daysDifference: number;
+  isOverdue: boolean;
+  daysText: string;
+  returnedItemsCount: number;
+  requisitionStatus: string;
+}
+
+export interface SaleItemInput {
+  itemId: string;
+  quantity: number | string;
+  unitPrice: number | string;
+}
+
+export interface RecordSaleInput {
+  warehouseId?: string | undefined;
+  customerName: string;
+  customerPhone?: string | undefined;
+  customerTaxId?: string | undefined;
+  customerAddress?: string | undefined;
+  paymentMethod?: 'cash' | 'transfer' | 'credit' | undefined;
+  soldBy: string;
+  notes?: string | undefined;
+  items: SaleItemInput[];
+}
+
+export interface RecordSaleResult {
+  saleId: string;
+  saleNo: string;
+  customerName: string;
+  totalAmount: string;
+  itemsCount: number;
+}
+
 export class StockOperationError extends Error {
   constructor(readonly statusCode: number, message: string) {
     super(message);
@@ -801,10 +907,7 @@ export class PostgresStockRepository {
 
         const movementId = randomUUID();
         await client.query(
-          `INSERT INTO inventory.stock_ledger
-             (id, item_id, warehouse_id, location_id, movement_type, quantity,
-              unit_cost_at_movement, reference_type, performed_by, notes)
-           VALUES ($1, $2, $3, $4, 'receipt', $5, $6, 'manual', $7, 'Initial Stock / ยอดยกมารับเข้าเริ่มต้น')`,
+          `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'receipt'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, 'Initial Stock / ยอดยกมารับเข้าเริ่มต้น')`,
           [
             movementId,
             itemId,
@@ -914,10 +1017,7 @@ export class PostgresStockRepository {
         const negativeQty = -quantityNum;
 
         await client.query(
-          `INSERT INTO inventory.stock_ledger
-             (id, item_id, warehouse_id, location_id, movement_type, quantity,
-              unit_cost_at_movement, reference_type, performed_by, notes)
-           VALUES ($1, $2, $3, $4, 'issue', $5, 0, 'manual', $6, $7)`,
+          `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'issue'::inventory.movement_type, $5, 0, 'manual'::inventory.movement_reference_type, $6, $7)`,
           [
             movementId,
             itemInput.itemId,
@@ -1093,10 +1193,7 @@ export class PostgresStockRepository {
         const notes = notesParts.join(' | ');
 
         await client.query(
-          `INSERT INTO inventory.stock_ledger
-             (id, item_id, warehouse_id, location_id, movement_type, quantity,
-              unit_cost_at_movement, reference_type, performed_by, notes)
-           VALUES ($1, $2, $3, $4, 'receipt', $5, $6, 'manual', $7, $8)`,
+          `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'receipt'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, $8)`,
           [
             movementId,
             itemInput.itemId,
@@ -1188,5 +1285,590 @@ export class PostgresStockRepository {
       receivedQuantity: first.receivedQuantity,
       newStock: first.newStock,
     };
+  }
+
+  async createRequisition(input: CreateRequisitionInput): Promise<CreateRequisitionResult> {
+    if (!input.items || input.items.length === 0) {
+      throw new StockOperationError(400, 'กรุณาระบุรายการสินค้าที่ต้องการเบิกอย่างน้อย 1 รายการ');
+    }
+    if (!input.borrowerName || input.borrowerName.trim() === '') {
+      throw new StockOperationError(400, 'กรุณาระบุชื่อผู้เบิก / ช่าง');
+    }
+
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      let warehouseId = input.warehouseId;
+      if (!warehouseId) {
+        const whRes = await client.query<{ id: string }>(
+          `SELECT id FROM inventory.warehouses WHERE status = 'active' OR status IS NULL ORDER BY created_at ASC LIMIT 1`,
+        );
+        warehouseId = whRes.rows[0]?.id;
+      }
+      if (!warehouseId) {
+        throw new StockOperationError(400, 'ไม่พบคลังสินค้าที่เปิดใช้งานในระบบ');
+      }
+
+      const countRes = await client.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM stock_app.requisitions`,
+      );
+      const reqSeq = (Number(countRes.rows[0]?.count ?? '0') + 1).toString().padStart(4, '0');
+      const nowStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const requisitionNo = `REQ-${nowStr}-${reqSeq}`;
+      const requisitionId = randomUUID();
+
+      await client.query(
+        `INSERT INTO stock_app.requisitions (
+           id, requisition_no, warehouse_id, borrower_name, department, reason,
+           expected_return_date, evidence_photo_url, status, performed_by, notes
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, $10)`,
+        [
+          requisitionId,
+          requisitionNo,
+          warehouseId,
+          input.borrowerName.trim(),
+          input.department ? input.department.trim() : null,
+          input.reason ? input.reason.trim() : null,
+          input.expectedReturnDate ? input.expectedReturnDate : null,
+          input.evidencePhotoUrl ? input.evidencePhotoUrl.trim() : null,
+          input.performedBy,
+          input.notes ? input.notes.trim() : null,
+        ],
+      );
+
+      for (const itemInput of input.items) {
+        const quantityNum = Number(itemInput.quantity);
+        if (Number.isNaN(quantityNum) || quantityNum <= 0) {
+          throw new StockOperationError(400, `จำนวนที่เบิกต้องเป็นตัวเลขมากกว่า 0`);
+        }
+
+        const itemRes = await client.query<{ part_name: string; part_no: string; is_active: boolean }>(
+          `SELECT part_name, part_no, is_active FROM inventory.items WHERE id = $1`,
+          [itemInput.itemId],
+        );
+        const item = itemRes.rows[0];
+        if (!item || !item.is_active) {
+          throw new StockOperationError(404, `ไม่พบสินค้าที่เปิดใช้งาน (ID: ${itemInput.itemId})`);
+        }
+
+        const balRes = await client.query<{ onHand: string; reserved: string }>(
+          `SELECT COALESCE(SUM(quantity_on_hand), 0)::text AS "onHand",
+                  COALESCE(SUM(quantity_reserved), 0)::text AS "reserved"
+           FROM inventory.stock_balances
+           WHERE item_id = $1 AND warehouse_id = $2`,
+          [itemInput.itemId, warehouseId],
+        );
+        const onHand = Number(balRes.rows[0]?.onHand ?? '0');
+        const reserved = Number(balRes.rows[0]?.reserved ?? '0');
+        const available = onHand - reserved;
+
+        if (available < quantityNum) {
+          throw new StockOperationError(
+            400,
+            `สินค้า "${item.part_name}" ในคลังมีไม่พอเบิก (คงเหลือ ${available.toFixed(3)}, ต้องการเบิก ${quantityNum.toFixed(3)})`,
+          );
+        }
+
+        const defLoc = await client.query<{ id: string }>(
+          `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 ORDER BY is_default DESC LIMIT 1`,
+          [warehouseId],
+        );
+        const locationId = defLoc.rows[0]?.id;
+        if (!locationId) {
+          throw new StockOperationError(400, `ไม่พบตำแหน่งจัดเก็บในคลังสำหรับสินค้า "${item.part_name}"`);
+        }
+
+        const movementId = randomUUID();
+        const movementNotes = `ใบเบิก: ${requisitionNo} | ผู้เบิก: ${input.borrowerName.trim()}${input.reason ? ` | ${input.reason.trim()}` : ''}`;
+        const negativeQty = -quantityNum;
+
+        await client.query(
+          `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'issue'::inventory.movement_type, $5, 0, 'manual'::inventory.movement_reference_type, $6, $7)`,
+          [
+            movementId,
+            itemInput.itemId,
+            warehouseId,
+            locationId,
+            negativeQty,
+            input.performedBy,
+            movementNotes,
+          ],
+        );
+
+        const reqItemId = randomUUID();
+        await client.query(
+          `INSERT INTO stock_app.requisition_items (
+             id, requisition_id, item_id, quantity_issued, quantity_returned, unit_cost, status, movement_id
+           ) VALUES ($1, $2, $3, $4, 0, $5, 'pending', $6)`,
+          [
+            reqItemId,
+            requisitionId,
+            itemInput.itemId,
+            quantityNum,
+            0,
+            movementId,
+          ],
+        );
+      }
+
+      await client.query('COMMIT');
+      return {
+        requisitionId,
+        requisitionNo,
+        borrowerName: input.borrowerName.trim(),
+        expectedReturnDate: input.expectedReturnDate,
+        itemsCount: input.items.length,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async getPendingRequisitions(search?: string): Promise<PendingRequisitionSummary[]> {
+    let query = `
+      SELECT r.id, r.requisition_no, r.borrower_name, r.department, r.reason,
+             r.expected_return_date::text, r.status, r.created_at::text
+      FROM stock_app.requisitions r
+      WHERE r.status IN ('pending', 'partially_returned')
+    `;
+    const params: unknown[] = [];
+
+    if (search && search.trim() !== '') {
+      params.push(`%${search.trim()}%`);
+      query += ` AND (r.requisition_no ILIKE $1 OR r.borrower_name ILIKE $1 OR r.department ILIKE $1)`;
+    }
+    query += ` ORDER BY r.created_at DESC LIMIT 100`;
+
+    const res = await this.pool.query<{
+      id: string;
+      requisition_no: string;
+      borrower_name: string;
+      department: string | null;
+      reason: string | null;
+      expected_return_date: string | null;
+      status: string;
+      created_at: string;
+    }>(query, params);
+
+    const requisitions: PendingRequisitionSummary[] = [];
+
+    for (const row of res.rows) {
+      const itemsRes = await this.pool.query<{
+        id: string;
+        item_id: string;
+        part_name: string;
+        part_no: string;
+        quantity_issued: string;
+        quantity_returned: string;
+        status: string;
+      }>(
+        `SELECT ri.id, ri.item_id, i.part_name, i.part_no,
+                ri.quantity_issued::text, ri.quantity_returned::text, ri.status
+         FROM stock_app.requisition_items ri
+         JOIN inventory.items i ON i.id = ri.item_id
+         WHERE ri.requisition_id = $1
+         ORDER BY ri.created_at ASC`,
+        [row.id],
+      );
+
+      const items: PendingRequisitionItem[] = itemsRes.rows.map((item) => {
+        const issued = Number(item.quantity_issued);
+        const returned = Number(item.quantity_returned);
+        const remaining = Math.max(0, issued - returned);
+        return {
+          id: item.id,
+          itemId: item.item_id,
+          partName: item.part_name,
+          partNo: item.part_no,
+          quantityIssued: issued.toFixed(3),
+          quantityReturned: returned.toFixed(3),
+          remainingQuantity: remaining.toFixed(3),
+          status: item.status,
+        };
+      });
+
+      let daysDiff = 0;
+      let isOverdue = false;
+      if (row.expected_return_date) {
+        const diffMs = Date.now() - new Date(row.expected_return_date).getTime();
+        daysDiff = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        isOverdue = daysDiff > 0;
+      }
+
+      requisitions.push({
+        id: row.id,
+        requisitionNo: row.requisition_no,
+        borrowerName: row.borrower_name,
+        department: row.department,
+        reason: row.reason,
+        expectedReturnDate: row.expected_return_date,
+        isOverdue,
+        daysDiff,
+        status: row.status,
+        createdAt: row.created_at,
+        items,
+      });
+    }
+
+    return requisitions;
+  }
+
+  async recordReturn(input: RecordReturnInput): Promise<RecordReturnResult> {
+    if (!input.items || input.items.length === 0) {
+      throw new StockOperationError(400, 'กรุณาระบุรายการสินค้าที่ต้องการคืนอย่างน้อย 1 รายการ');
+    }
+    if (!input.returnerName || input.returnerName.trim() === '') {
+      throw new StockOperationError(400, 'กรุณาระบุชื่อผู้นำส่งคืน');
+    }
+
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const reqRes = await client.query<{
+        id: string;
+        requisition_no: string;
+        warehouse_id: string;
+        expected_return_date: string | null;
+        status: string;
+      }>(
+        `SELECT id, requisition_no, warehouse_id, expected_return_date::text, status
+         FROM stock_app.requisitions WHERE id = $1 FOR UPDATE`,
+        [input.requisitionId],
+      );
+      const req = reqRes.rows[0];
+      if (!req) {
+        throw new StockOperationError(404, 'ไม่พบใบเบิกที่ระบุ');
+      }
+
+      const actualDate = input.actualReturnDate ? new Date(input.actualReturnDate) : new Date();
+      let daysDifference = 0;
+      let isOverdue = false;
+      let daysText = 'ตรงตามกำหนด';
+
+      if (req.expected_return_date) {
+        const expectedDate = new Date(req.expected_return_date);
+        const diffMs = actualDate.getTime() - expectedDate.getTime();
+        daysDifference = Math.round(diffMs / (1000 * 60 * 60 * 24));
+        if (daysDifference > 0) {
+          isOverdue = true;
+          daysText = `คืนช้ากว่ากำหนด ${daysDifference} วัน`;
+        } else if (daysDifference < 0) {
+          daysText = `คืนก่อนกำหนด ${Math.abs(daysDifference)} วัน`;
+        }
+      }
+
+      const countRes = await client.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM stock_app.returns`,
+      );
+      const retSeq = (Number(countRes.rows[0]?.count ?? '0') + 1).toString().padStart(4, '0');
+      const nowStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const returnNo = `RET-${nowStr}-${retSeq}`;
+      const returnId = randomUUID();
+
+      await client.query(
+        `INSERT INTO stock_app.returns (
+           id, return_no, requisition_id, returner_name, actual_return_date,
+           days_difference, evidence_photo_url, received_by, notes
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          returnId,
+          returnNo,
+          req.id,
+          input.returnerName.trim(),
+          actualDate.toISOString(),
+          daysDifference,
+          input.evidencePhotoUrl ? input.evidencePhotoUrl.trim() : null,
+          input.receivedBy,
+          input.notes ? input.notes.trim() : null,
+        ],
+      );
+
+      for (const itemInput of input.items) {
+        const returnQty = Number(itemInput.quantity);
+        if (Number.isNaN(returnQty) || returnQty <= 0) {
+          throw new StockOperationError(400, 'จำนวนที่คืนต้องเป็นตัวเลขมากกว่า 0');
+        }
+
+        const lineRes = await client.query<{
+          id: string;
+          item_id: string;
+          quantity_issued: string;
+          quantity_returned: string;
+          unit_cost: string;
+          part_name: string;
+        }>(
+          `SELECT ri.id, ri.item_id, ri.quantity_issued::text, ri.quantity_returned::text,
+                  ri.unit_cost::text, i.part_name
+           FROM stock_app.requisition_items ri
+           JOIN inventory.items i ON i.id = ri.item_id
+           WHERE ri.id = $1 AND ri.requisition_id = $2 FOR UPDATE`,
+          [itemInput.requisitionItemId, req.id],
+        );
+        const line = lineRes.rows[0];
+        if (!line) {
+          throw new StockOperationError(404, `ไม่พบรายการสินค้าในใบเบิก (${itemInput.requisitionItemId})`);
+        }
+
+        const issued = Number(line.quantity_issued);
+        const currentReturned = Number(line.quantity_returned);
+        const newTotalReturned = currentReturned + returnQty;
+
+        if (newTotalReturned > issued) {
+          throw new StockOperationError(
+            400,
+            `ไม่สามารถคืนสินค้า "${line.part_name}" เกินจำนวนที่เบิกได้ (เบิกไป ${issued}, คืนแล้ว ${currentReturned}, พยายามคืนเพิ่ม ${returnQty})`,
+          );
+        }
+
+        const defLoc = await client.query<{ id: string }>(
+          `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 ORDER BY is_default DESC LIMIT 1`,
+          [req.warehouse_id],
+        );
+        const locationId = defLoc.rows[0]?.id;
+        if (!locationId) {
+          throw new StockOperationError(400, 'ไม่พบตำแหน่งจัดเก็บในคลังสำหรับรับคืนสินค้า');
+        }
+
+        const condition = itemInput.condition || 'good';
+        let movementId: string | null = null;
+
+        if (condition !== 'lost') {
+          movementId = randomUUID();
+          const conditionLabel = condition === 'damaged' ? ' (สภาพชำรุด)' : '';
+          const movementNotes = `รับคืนพัสดุ: ${returnNo} อ้างอิง ${req.requisition_no} | ผู้คืน: ${input.returnerName.trim()}${conditionLabel}${itemInput.notes ? ` | ${itemInput.notes.trim()}` : ''}`;
+
+          await client.query(
+            `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'return'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, $8)`,
+            [
+              movementId,
+              line.item_id,
+              req.warehouse_id,
+              locationId,
+              returnQty,
+              Number(line.unit_cost),
+              input.receivedBy,
+              movementNotes,
+            ],
+          );
+        }
+
+        const lineStatus = newTotalReturned >= issued ? 'completed' : 'partially_returned';
+        await client.query(
+          `UPDATE stock_app.requisition_items
+           SET quantity_returned = $1, status = $2
+           WHERE id = $3`,
+          [newTotalReturned, lineStatus, line.id],
+        );
+
+        const retItemId = randomUUID();
+        await client.query(
+          `INSERT INTO stock_app.return_items (
+             id, return_id, requisition_item_id, item_id, quantity_returned, condition, movement_id, notes
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            retItemId,
+            returnId,
+            line.id,
+            line.item_id,
+            returnQty,
+            condition,
+            movementId,
+            itemInput.notes ? itemInput.notes.trim() : null,
+          ],
+        );
+      }
+
+      const allItemsRes = await client.query<{ all_returned: boolean }>(
+        `SELECT bool_and(quantity_returned >= quantity_issued) AS all_returned
+         FROM stock_app.requisition_items WHERE requisition_id = $1`,
+        [req.id],
+      );
+      const reqStatus = allItemsRes.rows[0]?.all_returned ? 'completed' : 'partially_returned';
+
+      await client.query(
+        `UPDATE stock_app.requisitions SET status = $1, updated_at = NOW() WHERE id = $2`,
+        [reqStatus, req.id],
+      );
+
+      await client.query('COMMIT');
+      return {
+        returnId,
+        returnNo,
+        requisitionId: req.id,
+        requisitionNo: req.requisition_no,
+        returnerName: input.returnerName.trim(),
+        daysDifference,
+        isOverdue,
+        daysText,
+        returnedItemsCount: input.items.length,
+        requisitionStatus: reqStatus,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async recordSale(input: RecordSaleInput): Promise<RecordSaleResult> {
+    if (!input.items || input.items.length === 0) {
+      throw new StockOperationError(400, 'กรุณาระบุรายการสินค้าที่ขายอย่างน้อย 1 รายการ');
+    }
+    if (!input.customerName || input.customerName.trim() === '') {
+      throw new StockOperationError(400, 'กรุณาระบุชื่อลูกค้า / บริษัทลูกค้า');
+    }
+
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      let warehouseId = input.warehouseId;
+      if (!warehouseId) {
+        const whRes = await client.query<{ id: string }>(
+          `SELECT id FROM inventory.warehouses WHERE status = 'active' OR status IS NULL ORDER BY created_at ASC LIMIT 1`,
+        );
+        warehouseId = whRes.rows[0]?.id;
+      }
+      if (!warehouseId) {
+        throw new StockOperationError(400, 'ไม่พบคลังสินค้าที่เปิดใช้งานในระบบ');
+      }
+
+      const countRes = await client.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM stock_app.sales`,
+      );
+      const saleSeq = (Number(countRes.rows[0]?.count ?? '0') + 1).toString().padStart(4, '0');
+      const nowStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const saleNo = `SALE-${nowStr}-${saleSeq}`;
+      const saleId = randomUUID();
+
+      let totalAmount = 0;
+      for (const itemInput of input.items) {
+        const qty = Number(itemInput.quantity);
+        const price = Number(itemInput.unitPrice);
+        if (Number.isNaN(qty) || qty <= 0) {
+          throw new StockOperationError(400, 'จำนวนที่ขายต้องมากกว่า 0');
+        }
+        if (Number.isNaN(price) || price < 0) {
+          throw new StockOperationError(400, 'ราคาขายต้องไม่ติดลบ');
+        }
+        totalAmount += qty * price;
+      }
+
+      await client.query(
+        `INSERT INTO stock_app.sales (
+           id, sale_no, warehouse_id, customer_name, customer_phone, customer_tax_id,
+           customer_address, total_amount, payment_method, sold_by, notes
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [
+          saleId,
+          saleNo,
+          warehouseId,
+          input.customerName.trim(),
+          input.customerPhone ? input.customerPhone.trim() : null,
+          input.customerTaxId ? input.customerTaxId.trim() : null,
+          input.customerAddress ? input.customerAddress.trim() : null,
+          totalAmount.toFixed(2),
+          input.paymentMethod || 'cash',
+          input.soldBy,
+          input.notes ? input.notes.trim() : null,
+        ],
+      );
+
+      for (const itemInput of input.items) {
+        const quantityNum = Number(itemInput.quantity);
+        const unitPriceNum = Number(itemInput.unitPrice);
+        const subtotal = quantityNum * unitPriceNum;
+
+        const itemRes = await client.query<{ part_name: string; part_no: string; is_active: boolean }>(
+          `SELECT part_name, part_no, is_active FROM inventory.items WHERE id = $1`,
+          [itemInput.itemId],
+        );
+        const item = itemRes.rows[0];
+        if (!item || !item.is_active) {
+          throw new StockOperationError(404, `ไม่พบสินค้าที่เปิดใช้งาน (ID: ${itemInput.itemId})`);
+        }
+
+        const balRes = await client.query<{ onHand: string; reserved: string }>(
+          `SELECT COALESCE(SUM(quantity_on_hand), 0)::text AS "onHand",
+                  COALESCE(SUM(quantity_reserved), 0)::text AS "reserved"
+           FROM inventory.stock_balances
+           WHERE item_id = $1 AND warehouse_id = $2`,
+          [itemInput.itemId, warehouseId],
+        );
+        const onHand = Number(balRes.rows[0]?.onHand ?? '0');
+        const reserved = Number(balRes.rows[0]?.reserved ?? '0');
+        const available = onHand - reserved;
+
+        if (available < quantityNum) {
+          throw new StockOperationError(
+            400,
+            `สินค้า "${item.part_name}" มีไม่พอขาย (คงเหลือ ${available.toFixed(3)}, ต้องการขาย ${quantityNum.toFixed(3)})`,
+          );
+        }
+
+        const defLoc = await client.query<{ id: string }>(
+          `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 ORDER BY is_default DESC LIMIT 1`,
+          [warehouseId],
+        );
+        const locationId = defLoc.rows[0]?.id;
+        if (!locationId) {
+          throw new StockOperationError(400, `ไม่พบตำแหน่งจัดเก็บในคลังสำหรับสินค้า "${item.part_name}"`);
+        }
+
+        const movementId = randomUUID();
+        const movementNotes = `ขายสินค้า: ${saleNo} | ลูกค้า: ${input.customerName.trim()} | ราคาขาย ฿${unitPriceNum.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+        const negativeQty = -quantityNum;
+
+        await client.query(
+          `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'sale'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, $8)`,
+          [
+            movementId,
+            itemInput.itemId,
+            warehouseId,
+            locationId,
+            negativeQty,
+            0,
+            input.soldBy,
+            movementNotes,
+          ],
+        );
+
+        const saleItemId = randomUUID();
+        await client.query(
+          `INSERT INTO stock_app.sale_items (
+             id, sale_id, item_id, quantity, unit_price, subtotal, movement_id
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            saleItemId,
+            saleId,
+            itemInput.itemId,
+            quantityNum,
+            unitPriceNum.toFixed(2),
+            subtotal.toFixed(2),
+            movementId,
+          ],
+        );
+      }
+
+      await client.query('COMMIT');
+      return {
+        saleId,
+        saleNo,
+        customerName: input.customerName.trim(),
+        totalAmount: totalAmount.toFixed(2),
+        itemsCount: input.items.length,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

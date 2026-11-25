@@ -361,4 +361,114 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export interface RequisitionItemPayload {
+  itemId: string;
+  quantity: number;
+}
+
+export interface CreateRequisitionPayload {
+  warehouseId?: string;
+  borrowerName: string;
+  department?: string;
+  reason?: string;
+  expectedReturnDate?: string;
+  evidencePhotoUrl?: string;
+  notes?: string;
+  items: RequisitionItemPayload[];
+}
+
+export interface CreateRequisitionResponse {
+  result: {
+    requisitionId: string;
+    requisitionNo: string;
+    borrowerName: string;
+    expectedReturnDate?: string;
+    itemsCount: number;
+  };
+}
+
+export interface PendingRequisitionItem {
+  id: string;
+  itemId: string;
+  partName: string;
+  partNo: string;
+  quantityIssued: string;
+  quantityReturned: string;
+  remainingQuantity: string;
+  status: string;
+}
+
+export interface PendingRequisitionSummary {
+  id: string;
+  requisitionNo: string;
+  borrowerName: string;
+  department: string | null;
+  reason: string | null;
+  expectedReturnDate: string | null;
+  isOverdue: boolean;
+  daysDiff: number;
+  status: string;
+  createdAt: string;
+  items: PendingRequisitionItem[];
+}
+
+export interface ReturnItemPayload {
+  requisitionItemId: string;
+  quantity: number;
+  condition?: 'good' | 'damaged' | 'lost';
+  notes?: string;
+}
+
+export interface RecordReturnPayload {
+  requisitionId: string;
+  returnerName: string;
+  actualReturnDate?: string;
+  evidencePhotoUrl?: string;
+  notes?: string;
+  items: ReturnItemPayload[];
+}
+
+export interface RecordReturnResponse {
+  result: {
+    returnId: string;
+    returnNo: string;
+    requisitionId: string;
+    requisitionNo: string;
+    returnerName: string;
+    daysDifference: number;
+    isOverdue: boolean;
+    daysText: string;
+    returnedItemsCount: number;
+    requisitionStatus: string;
+  };
+}
+
+export interface SaleItemPayload {
+  itemId: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface RecordSalePayload {
+  warehouseId?: string;
+  customerName: string;
+  customerPhone?: string;
+  customerTaxId?: string;
+  customerAddress?: string;
+  paymentMethod?: 'cash' | 'transfer' | 'credit';
+  notes?: string;
+  items: SaleItemPayload[];
+}
+
+export interface RecordSaleResponse {
+  result: {
+    saleId: string;
+    saleNo: string;
+    customerName: string;
+    totalAmount: string;
+    itemsCount: number;
+  };
+}
+
+
 
