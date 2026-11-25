@@ -85,6 +85,53 @@ export const AdjustmentsPage: React.FC = () => {
     }
   }, []);
 
+  const renderStatusBadge = (status: string, size: 'sm' | 'md' = 'sm') => {
+    const isSm = size === 'sm';
+    const baseClass = isSm
+      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap leading-none'
+      : 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap';
+    const iconClass = isSm ? 'w-3 h-3' : 'w-3.5 h-3.5';
+
+    switch (status) {
+      case 'approved':
+        return (
+          <span className={`${baseClass} bg-emerald-100 text-emerald-800 border border-emerald-200`}>
+            <CheckCircle2 className={iconClass} />
+            <span>{isSm ? t.statusApproved : t.adjStatusApprovedBadge}</span>
+          </span>
+        );
+      case 'pending':
+        return (
+          <span className={`${baseClass} bg-sky-100 text-sky-800 border border-sky-200`}>
+            <Clock className={iconClass} />
+            <span>รอการอนุมัติ (Pending)</span>
+          </span>
+        );
+      case 'rejected':
+        return (
+          <span className={`${baseClass} bg-rose-100 text-rose-800 border border-rose-200`}>
+            <X className={iconClass} />
+            <span>ปฏิเสธ (Rejected)</span>
+          </span>
+        );
+      case 'cancelled':
+        return (
+          <span className={`${baseClass} bg-slate-100 text-slate-800 border border-slate-200`}>
+            <X className={iconClass} />
+            <span>{t.statusCancelled}</span>
+          </span>
+        );
+      case 'draft':
+      default:
+        return (
+          <span className={`${baseClass} bg-amber-100 text-amber-800 border border-amber-200`}>
+            <Clock className={iconClass} />
+            <span>{isSm ? t.statusDraft : t.adjStatusDraftBadge}</span>
+          </span>
+        );
+    }
+  };
+
   useEffect(() => {
     loadAdjustmentsList();
   }, [loadAdjustmentsList]);
@@ -410,17 +457,7 @@ export const AdjustmentsPage: React.FC = () => {
                         })}
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                        {item.status === 'approved' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap leading-none">
-                            <CheckCircle2 className="w-3 h-3" />
-                            {t.statusApproved}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap leading-none">
-                            <Clock className="w-3 h-3" />
-                            {t.statusDraft}
-                          </span>
-                        )}
+                        {renderStatusBadge(item.status, 'sm')}
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <button
@@ -431,7 +468,7 @@ export const AdjustmentsPage: React.FC = () => {
                             }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>{item.status === 'draft' ? t.adjBtnViewOrApprove : t.adjBtnViewDetail}</span>
+                          <span>{(item.status === 'draft' || item.status === 'pending') ? t.adjBtnViewOrApprove : t.adjBtnViewDetail}</span>
                         </button>
                       </td>
                     </tr>
@@ -489,17 +526,7 @@ export const AdjustmentsPage: React.FC = () => {
                 <span className="text-xl font-bold font-mono text-slate-800">
                   {adjustment.adjustmentNo}
                 </span>
-                {adjustment.status === 'approved' ? (
-                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {t.adjStatusApprovedBadge}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-                    <Clock className="w-3.5 h-3.5" />
-                    {t.adjStatusDraftBadge}
-                  </span>
-                )}
+                {renderStatusBadge(adjustment.status, 'md')}
               </div>
               <p className="text-sm text-slate-600 mt-2">
                 <strong>{t.adjReasonHeader}</strong> {adjustment.reason}
@@ -507,7 +534,7 @@ export const AdjustmentsPage: React.FC = () => {
             </div>
 
             {/* Admin Approval action */}
-            {adjustment.status === 'draft' && (
+            {(adjustment.status === 'draft' || adjustment.status === 'pending') && (
               <div>
                 {isAdmin ? (
                   <button
@@ -553,7 +580,7 @@ export const AdjustmentsPage: React.FC = () => {
                   <th className="px-6 py-4 text-right">{t.adjTableColBefore}</th>
                   <th className="px-6 py-4 text-right">{t.adjTableColAfter}</th>
                   <th className="px-6 py-4 text-right">{t.adjTableColDiff}</th>
-                  {adjustment.status === 'draft' && hasPermission('inventory.update') && (
+                  {(adjustment.status === 'draft' || adjustment.status === 'pending') && hasPermission('inventory.update') && (
                     <th className="px-6 py-4 text-center">{t.actions}</th>
                   )}
                 </tr>
@@ -613,7 +640,7 @@ export const AdjustmentsPage: React.FC = () => {
                           {diffVal > 0 ? `+${diffVal.toFixed(3)}` : diffVal.toFixed(3)}
                         </span>
                       </td>
-                      {adjustment.status === 'draft' && hasPermission('inventory.update') && (
+                      {(adjustment.status === 'draft' || adjustment.status === 'pending') && hasPermission('inventory.update') && (
                         <td className="px-6 py-4 text-center">
                           {!isEditing && (
                             <button

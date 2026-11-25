@@ -91,10 +91,16 @@ export interface StockAdjustmentServiceApi {
 }
 
 function requestActor(userId: string, roles: string[], permissions: string[] = []): StockAdjustmentActor {
+  const normalizedRoles = roles.map((r) => r.toLowerCase());
   return {
     userId,
-    isAdmin: roles.includes('admin'),
-    isStaff: roles.includes('staff'),
+    isAdmin:
+      normalizedRoles.includes('admin') ||
+      normalizedRoles.includes('owner') ||
+      permissions.includes('inventory.approve'),
+    isStaff:
+      normalizedRoles.some((r) => ['admin', 'owner', 'manager', 'staff', 'warehouse'].includes(r)) ||
+      permissions.includes('inventory.update'),
     canRead: permissions.includes('inventory.read'),
     canCreate: permissions.includes('inventory.create'),
     canUpdate: permissions.includes('inventory.update'),

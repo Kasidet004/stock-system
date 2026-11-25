@@ -64,7 +64,7 @@ export interface StockAdjustmentLine {
 export interface StockAdjustmentDetail {
   id: string;
   adjustmentNo: string;
-  status: 'draft' | 'approved' | 'cancelled';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled' | string;
   reason: string;
   adjustedBy: string;
   approvedBy: string | null;
@@ -74,7 +74,7 @@ export interface StockAdjustmentDetail {
 export interface StockAdjustmentListItem {
   id: string;
   adjustmentNo: string;
-  status: 'draft' | 'approved' | 'cancelled';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled' | string;
   reason: string;
   createdAt: string;
   creatorName: string | null;

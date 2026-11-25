@@ -604,11 +604,14 @@ export class PostgresStockRepository {
     const result = await this.pool.query<{ count: string }>(
       `SELECT COUNT(*)::text AS count
        FROM inventory.stock_ledger AS ledger
-       JOIN inventory.items AS item ON item.id = ledger.item_id
-       JOIN inventory.warehouses AS warehouse ON warehouse.id = ledger.warehouse_id
-       LEFT JOIN core.users AS u ON u.id = ledger.performed_by
-       WHERE ($1::uuid IS NULL OR ledger.item_id = $1)
-         AND ($2::uuid IS NULL OR ledger.warehouse_id = $2)
+       CROSS JOIN (
+         SELECT id, name FROM inventory.warehouses ORDER BY is_default DESC, created_at LIMIT 1
+       ) AS default_wh
+       JOIN inventory.items AS item ON item.id = COALESCE(ledger.item_id, ledger.part_id)
+       LEFT JOIN inventory.warehouses AS warehouse ON warehouse.id = ledger.warehouse_id
+       LEFT JOIN core.users AS u ON u.id = COALESCE(ledger.performed_by, ledger.actor)
+       WHERE ($1::uuid IS NULL OR COALESCE(ledger.item_id, ledger.part_id) = $1)
+         AND ($2::uuid IS NULL OR COALESCE(ledger.warehouse_id, default_wh.id) = $2)
          AND ($3::text IS NULL OR ledger.movement_type::text = $3)
          AND ($4::text IS NULL
            OR item.part_name ILIKE $4 ESCAPE '!'

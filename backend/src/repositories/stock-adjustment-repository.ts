@@ -14,7 +14,7 @@ export interface StockAdjustmentActor {
 export interface StockAdjustmentResult {
   id: string;
   adjustmentNo: string;
-  status: 'draft' | 'approved' | 'cancelled';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled' | string;
 }
 
 export interface StockAdjustmentLineResult {
@@ -41,7 +41,7 @@ export interface StockAdjustmentDetail extends StockAdjustmentResult {
 export interface StockAdjustmentListItem {
   id: string;
   adjustmentNo: string;
-  status: 'draft' | 'approved' | 'cancelled';
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled' | string;
   reason: string;
   createdAt: string;
   creatorName: string | null;
@@ -56,7 +56,7 @@ export class StockAdjustmentError extends Error {
 
 /** Uses the schema's draft/approved lifecycle; stock quantities are only changed by existing triggers. */
 export class PostgresStockAdjustmentRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly pool: Pool) { }
 
   async createDraft(actor: StockAdjustmentActor, input: StockAdjustmentDraftInput): Promise<StockAdjustmentResult> {
     const client = await this.pool.connect();
@@ -230,11 +230,15 @@ export class PostgresStockAdjustmentRepository {
     const client: PoolClient = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await client.query<{ approved: boolean }>(
+      const result = await client.query<{ approved: { success?: boolean } | boolean }>(
         'SELECT stock_app.approve_stock_adjustment($1, $2) AS approved',
         [adjustmentId, actor.userId],
       );
-      if (!result.rows[0]?.approved) {
+      const isApproved =
+        typeof result.rows[0]?.approved === 'object' && result.rows[0]?.approved !== null
+          ? Boolean((result.rows[0].approved as { success?: boolean }).success)
+          : Boolean(result.rows[0]?.approved);
+      if (!isApproved) {
         await client.query('ROLLBACK');
         return false;
       }

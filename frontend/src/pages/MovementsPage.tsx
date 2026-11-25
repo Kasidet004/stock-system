@@ -128,7 +128,7 @@ export const MovementsPage: React.FC = () => {
         </span>
       );
     }
-    if (type === 'issue') {
+    if (type === 'issue' || type === 'requisition') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
           <PackageMinus className="w-3.5 h-3.5 text-rose-600" />

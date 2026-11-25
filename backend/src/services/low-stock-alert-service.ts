@@ -94,10 +94,21 @@ export class LowStockAlertService {
         // Group into recipient bundle
         let bundle = recipientMap.get(wh.managerId);
         if (!bundle) {
+          const fallbackEmail =
+            process.env.ALERT_RECIPIENT_EMAIL || process.env.SMTP_USER || wh.managerEmail;
+          const isFakeEmail =
+            !wh.managerEmail ||
+            wh.managerEmail.endsWith('.invalid') ||
+            wh.managerEmail.endsWith('.example') ||
+            !wh.managerEmail.includes('@');
+          const effectiveEmail =
+            process.env.ALERT_RECIPIENT_EMAIL ||
+            (isFakeEmail && fallbackEmail ? fallbackEmail : wh.managerEmail);
+
           bundle = {
             recipientId: wh.managerId,
             recipientName: wh.managerName,
-            recipientEmail: wh.managerEmail,
+            recipientEmail: effectiveEmail,
             entries: [],
           };
           recipientMap.set(wh.managerId, bundle);
