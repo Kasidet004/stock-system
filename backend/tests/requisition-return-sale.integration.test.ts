@@ -139,24 +139,34 @@ test('Requisition, Return, and Sale integration tests', async (t) => {
           { requisitionItemId: reqItem.id, quantity: 5, condition: 'good' },
         ],
       });
-    }, /ไม่สามารถคืนสินค้า.*เกินจำนวนที่เบิกได้/);
+    }, /ไม่สามารถบันทึกยอดรวม.*เกินจำนวนที่เบิก/);
   });
 
-  await t.test('5. Complete return (คืน 1 ชิ้นที่เหลือจนครบ)', async () => {
+  await t.test('5. Complete return with consumed items (ใช้ไปในงาน 1 ชิ้นจนหมด)', async () => {
     const pending = await repo.getPendingRequisitions('สมชาย');
     const req = pending.find(p => p.id === createdRequisitionId)!;
     const reqItem = req.items[0];
 
+    // Remaining is 1: record as consumed (quantityReturned = 0, quantityConsumed = 1)
     const returnRes = await repo.recordReturn({
       requisitionId: createdRequisitionId,
       returnerName: 'ช่างทดสอบ สมชาย',
       receivedBy: testUserId,
+      notes: 'ใช้พัสดุชิ้นที่ 2 ในงานติดตั้งจนหมด',
       items: [
-        { requisitionItemId: reqItem.id, quantity: 1, condition: 'good' },
+        { requisitionItemId: reqItem.id, quantityReturned: 0, quantityConsumed: 1 },
       ],
     });
 
     assert.equal(returnRes.requisitionStatus, 'completed');
+
+    // Consumed does NOT increase stock_balances (stock remains unchanged from after first return)
+    const stockAfterConsumedRes = await pool.query<{ total: string }>(
+      `SELECT COALESCE(SUM(quantity_on_hand), 0)::text as total FROM inventory.stock_balances WHERE item_id = $1`,
+      [testItem.id]
+    );
+    const stockAfterConsumed = Number(stockAfterConsumedRes.rows[0].total);
+    assert.equal(stockAfterConsumed, stockBeforeReq - 1);
 
     // Should no longer be in pending list
     const updatedPending = await repo.getPendingRequisitions('สมชาย');

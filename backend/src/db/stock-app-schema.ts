@@ -116,6 +116,7 @@ export const requisitionItems = stockApp.table('requisition_items', {
   itemId: uuid('item_id').notNull().references(() => itemsInInventory.id),
   quantityIssued: numeric('quantity_issued', { precision: 12, scale: 3 }).notNull(),
   quantityReturned: numeric('quantity_returned', { precision: 12, scale: 3 }).default('0').notNull(),
+  quantityConsumed: numeric('quantity_consumed', { precision: 12, scale: 3 }).default('0').notNull(),
   unitCost: numeric('unit_cost', { precision: 14, scale: 2 }).default('0').notNull(),
   status: text('status').default('pending').notNull(),
   movementId: uuid('movement_id'),
@@ -124,7 +125,7 @@ export const requisitionItems = stockApp.table('requisition_items', {
   index('requisition_items_req_idx').on(table.requisitionId),
   index('requisition_items_item_idx').on(table.itemId),
   check('requisition_items_qty_issued_ck', sql`${table.quantityIssued} > 0`),
-  check('requisition_items_qty_returned_ck', sql`${table.quantityReturned} >= 0 AND ${table.quantityReturned} <= ${table.quantityIssued}`),
+  check('requisition_items_qty_returned_ck', sql`${table.quantityReturned} >= 0 AND ${table.quantityConsumed} >= 0 AND (${table.quantityReturned} + ${table.quantityConsumed}) <= ${table.quantityIssued}`),
   check('requisition_items_status_ck', sql`${table.status} in ('pending', 'partially_returned', 'completed')`),
 ]);
 
@@ -159,7 +160,7 @@ export const returnItems = stockApp.table('return_items', {
 }, (table) => [
   index('return_items_return_idx').on(table.returnId),
   index('return_items_req_item_idx').on(table.requisitionItemId),
-  check('return_items_qty_ck', sql`${table.quantityReturned} > 0`),
+  check('return_items_qty_ck', sql`${table.quantityReturned} >= 0`),
   check('return_items_condition_ck', sql`${table.condition} in ('good', 'damaged', 'lost')`),
 ]);
 

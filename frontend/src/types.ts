@@ -394,6 +394,7 @@ export interface PendingRequisitionItem {
   partNo: string;
   quantityIssued: string;
   quantityReturned: string;
+  quantityConsumed: string;
   remainingQuantity: string;
   status: string;
 }
@@ -414,7 +415,9 @@ export interface PendingRequisitionSummary {
 
 export interface ReturnItemPayload {
   requisitionItemId: string;
-  quantity: number;
+  quantity?: number;
+  quantityReturned?: number;
+  quantityConsumed?: number;
   condition?: 'good' | 'damaged' | 'lost';
   notes?: string;
 }

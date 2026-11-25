@@ -39,9 +39,9 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   const [evidencePhotoUrl, setEvidencePhotoUrl] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
 
-  // Per-item return amounts and conditions
+  // Per-item return amounts, consumed amounts and conditions
   const [returnItemsState, setReturnItemsState] = useState<
-    Record<string, { quantity: string; condition: 'good' | 'damaged' | 'lost'; notes: string }>
+    Record<string, { quantity: string; quantityConsumed: string; condition: 'good' | 'damaged' | 'lost'; notes: string }>
   >({});
 
   const [submitting, setSubmitting] = useState(false);
@@ -80,12 +80,13 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     setSelectedReq(found);
     if (found) {
       setReturnerName(found.borrowerName);
-      // Initialize return quantities
-      const initial: Record<string, { quantity: string; condition: 'good' | 'damaged' | 'lost'; notes: string }> = {};
+      // Initialize return and consumed quantities
+      const initial: Record<string, { quantity: string; quantityConsumed: string; condition: 'good' | 'damaged' | 'lost'; notes: string }> = {};
       found.items.forEach((item) => {
         const remaining = Number(item.remainingQuantity);
         initial[item.id] = {
           quantity: remaining > 0 ? String(remaining) : '0',
+          quantityConsumed: '0',
           condition: 'good',
           notes: '',
         };
@@ -100,6 +101,38 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       [itemId]: {
         ...prev[itemId],
         quantity: val,
+      },
+    }));
+  };
+
+  const handleConsumedChange = (itemId: string, val: string) => {
+    setReturnItemsState((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...prev[itemId],
+        quantityConsumed: val,
+      },
+    }));
+  };
+
+  const handleQuickAllConsumed = (itemId: string, remaining: number) => {
+    setReturnItemsState((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...prev[itemId],
+        quantity: '0',
+        quantityConsumed: String(remaining),
+      },
+    }));
+  };
+
+  const handleQuickAllReturned = (itemId: string, remaining: number) => {
+    setReturnItemsState((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...prev[itemId],
+        quantity: String(remaining),
+        quantityConsumed: '0',
       },
     }));
   };
@@ -128,6 +161,8 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     const itemsToReturn: Array<{
       requisitionItemId: string;
       quantity: number;
+      quantityReturned: number;
+      quantityConsumed: number;
       condition: 'good' | 'damaged' | 'lost';
       notes?: string;
     }> = [];
@@ -135,16 +170,27 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     for (const item of selectedReq.items) {
       const state = returnItemsState[item.id];
       if (!state) continue;
-      const qtyNum = Number(state.quantity);
-      if (qtyNum > 0) {
+      const returnQty = Number(state.quantity || 0);
+      const consumedQty = Number(state.quantityConsumed || 0);
+
+      if (returnQty < 0 || consumedQty < 0) {
+        setError(`จำนวนคืนหรือจำนวนที่ใช้ไปต้องไม่ติดลบ (สินค้า: "${item.partName}")`);
+        return;
+      }
+
+      if (returnQty > 0 || consumedQty > 0) {
         const maxRemaining = Number(item.remainingQuantity);
-        if (qtyNum > maxRemaining) {
-          setError(`ไม่สามารถคืนสินค้า "${item.partName}" เกินจำนวนที่ค้างอยู่ (${maxRemaining} ชิ้น)`);
+        if (returnQty + consumedQty > maxRemaining) {
+          setError(
+            `ยอดรวม (คืน ${returnQty} + ใช้ไป ${consumedQty}) เกินจำนวนที่ค้างอยู่ (${maxRemaining} ชิ้น) สำหรับสินค้า "${item.partName}"`,
+          );
           return;
         }
         itemsToReturn.push({
           requisitionItemId: item.id,
-          quantity: qtyNum,
+          quantity: returnQty,
+          quantityReturned: returnQty,
+          quantityConsumed: consumedQty,
           condition: state.condition,
           notes: state.notes.trim() || undefined,
         });
@@ -152,7 +198,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     }
 
     if (itemsToReturn.length === 0) {
-      setError('กรุณาระบุจำนวนสินค้าที่ต้องการคืนอย่างน้อย 1 รายการ (ต้องมากกว่า 0)');
+      setError('กรุณาระบุจำนวนสินค้าที่คืน หรือจำนวนที่ใช้ไปในงาน อย่างน้อย 1 รายการ');
       return;
     }
 
@@ -324,26 +370,40 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               {/* Items Table */}
               {selectedReq && selectedReq.items.length > 0 && (
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5" />
-                    รายการพัสดุที่นำมาคืนจริง
-                  </label>
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <table className="w-full text-left text-xs">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5" />
+                      รายการพัสดุและระบุยอดคืน / ใช้ไปในงาน
+                    </label>
+                    <span className="text-[11px] text-slate-400">
+                      * สามารถเลือก [ใช้หมด] หากใช้จนหมด หรือ [คืนทั้งหมด] ได้
+                    </span>
+                  </div>
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+                    <table className="w-full text-left text-xs min-w-[700px]">
                       <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800">
                         <tr>
                           <th className="p-3">สินค้า</th>
                           <th className="p-3 text-center">เบิกไป</th>
-                          <th className="p-3 text-center">คืนแล้ว</th>
-                          <th className="p-3 text-center font-bold text-amber-600 dark:text-amber-400">ค้างคืน</th>
-                          <th className="p-3 text-center w-28">คืนรอบนี้</th>
-                          <th className="p-3 text-center w-32">สภาพสินค้า</th>
+                          <th className="p-3 text-center text-emerald-600 dark:text-emerald-400">คืนแล้ว</th>
+                          <th className="p-3 text-center text-blue-600 dark:text-blue-400">ใช้ในงานแล้ว</th>
+                          <th className="p-3 text-center font-bold text-amber-600 dark:text-amber-400">ยอดค้าง</th>
+                          <th className="p-3 text-center w-28">คืนคลังรอบนี้</th>
+                          <th className="p-3 text-center w-28">ใช้ในงานรอบนี้</th>
+                          <th className="p-3 text-center w-28">สภาพสินค้า</th>
+                          <th className="p-3 text-center w-24">ปุ่มลัด</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {selectedReq.items.map((item) => {
-                          const state = returnItemsState[item.id] || { quantity: '0', condition: 'good', notes: '' };
+                          const state = returnItemsState[item.id] || {
+                            quantity: '0',
+                            quantityConsumed: '0',
+                            condition: 'good',
+                            notes: '',
+                          };
                           const maxRemaining = Number(item.remainingQuantity);
+                          const consumedAlready = Number(item.quantityConsumed || 0);
                           return (
                             <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                               <td className="p-3">
@@ -352,6 +412,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                               </td>
                               <td className="p-3 text-center text-slate-600 dark:text-slate-400">{Number(item.quantityIssued)}</td>
                               <td className="p-3 text-center text-emerald-600 dark:text-emerald-400">{Number(item.quantityReturned)}</td>
+                              <td className="p-3 text-center text-blue-600 dark:text-blue-400">{consumedAlready}</td>
                               <td className="p-3 text-center font-bold text-amber-600 dark:text-amber-400">{maxRemaining}</td>
                               <td className="p-3 text-center">
                                 <input
@@ -365,15 +426,46 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                 />
                               </td>
                               <td className="p-3 text-center">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={maxRemaining}
+                                  step="any"
+                                  value={state.quantityConsumed}
+                                  onChange={(e) => handleConsumedChange(item.id, e.target.value)}
+                                  className="w-20 px-2 py-1 text-center font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-blue-600 dark:text-blue-400"
+                                />
+                              </td>
+                              <td className="p-3 text-center">
                                 <select
                                   value={state.condition}
                                   onChange={(e) => handleConditionChange(item.id, e.target.value as 'good' | 'damaged' | 'lost')}
-                                  className="w-full px-2 py-1 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                                  className="w-full px-1.5 py-1 text-[11px] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
                                 >
-                                  <option value="good">สภาพปกติ (Good)</option>
+                                  <option value="good">ปกติ (Good)</option>
                                   <option value="damaged">ชำรุด (Damaged)</option>
                                   <option value="lost">สูญหาย (Lost)</option>
                                 </select>
+                              </td>
+                              <td className="p-3 text-center">
+                                <div className="flex flex-col gap-1 items-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickAllConsumed(item.id, maxRemaining)}
+                                    className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 rounded border border-blue-200 dark:border-blue-800 transition-colors"
+                                    title="พัสดุชิ้นนี้ใช้จนหมดในการทำงาน"
+                                  >
+                                    ใช้หมด
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickAllReturned(item.id, maxRemaining)}
+                                    className="px-1.5 py-0.5 text-[10px] font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-300 hover:bg-purple-100 rounded border border-purple-200 dark:border-purple-800 transition-colors"
+                                    title="คืนพัสดุครบตามยอดค้างทั้งหมด"
+                                  >
+                                    คืนหมด
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );

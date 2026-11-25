@@ -84,6 +84,7 @@ export interface PendingRequisitionItem {
   partNo: string;
   quantityIssued: string;
   quantityReturned: string;
+  quantityConsumed: string;
   remainingQuantity: string;
   status: string;
 }
@@ -104,7 +105,9 @@ export interface PendingRequisitionSummary {
 
 export interface ReturnItemInput {
   requisitionItemId: string;
-  quantity: number | string;
+  quantity?: number | string | undefined;
+  quantityReturned?: number | string | undefined;
+  quantityConsumed?: number | string | undefined;
   condition?: 'good' | 'damaged' | 'lost' | undefined;
   notes?: string | undefined;
 }
@@ -1464,10 +1467,12 @@ export class PostgresStockRepository {
         part_no: string;
         quantity_issued: string;
         quantity_returned: string;
+        quantity_consumed: string;
         status: string;
       }>(
         `SELECT ri.id, ri.item_id, i.part_name, i.part_no,
-                ri.quantity_issued::text, ri.quantity_returned::text, ri.status
+                ri.quantity_issued::text, ri.quantity_returned::text,
+                COALESCE(ri.quantity_consumed, 0)::text AS quantity_consumed, ri.status
          FROM stock_app.requisition_items ri
          JOIN inventory.items i ON i.id = ri.item_id
          WHERE ri.requisition_id = $1
@@ -1478,7 +1483,8 @@ export class PostgresStockRepository {
       const items: PendingRequisitionItem[] = itemsRes.rows.map((item) => {
         const issued = Number(item.quantity_issued);
         const returned = Number(item.quantity_returned);
-        const remaining = Math.max(0, issued - returned);
+        const consumed = Number(item.quantity_consumed);
+        const remaining = Math.max(0, issued - (returned + consumed));
         return {
           id: item.id,
           itemId: item.item_id,
@@ -1486,6 +1492,7 @@ export class PostgresStockRepository {
           partNo: item.part_no,
           quantityIssued: issued.toFixed(3),
           quantityReturned: returned.toFixed(3),
+          quantityConsumed: consumed.toFixed(3),
           remainingQuantity: remaining.toFixed(3),
           status: item.status,
         };
@@ -1589,9 +1596,17 @@ export class PostgresStockRepository {
       );
 
       for (const itemInput of input.items) {
-        const returnQty = Number(itemInput.quantity);
-        if (Number.isNaN(returnQty) || returnQty <= 0) {
-          throw new StockOperationError(400, 'จำนวนที่คืนต้องเป็นตัวเลขมากกว่า 0');
+        const returnQty = Number(itemInput.quantityReturned ?? itemInput.quantity ?? 0);
+        const consumedQty = Number(itemInput.quantityConsumed ?? 0);
+
+        if (Number.isNaN(returnQty) || returnQty < 0) {
+          throw new StockOperationError(400, 'จำนวนที่คืนต้องไม่ติดลบ');
+        }
+        if (Number.isNaN(consumedQty) || consumedQty < 0) {
+          throw new StockOperationError(400, 'จำนวนที่ใช้ไปต้องไม่ติดลบ');
+        }
+        if (returnQty === 0 && consumedQty === 0) {
+          throw new StockOperationError(400, 'ต้องระบุจำนวนคืนคลัง หรือ จำนวนที่ใช้ไปในงาน อย่างน้อยหนึ่งอย่างมากกว่า 0');
         }
 
         const lineRes = await client.query<{
@@ -1599,10 +1614,12 @@ export class PostgresStockRepository {
           item_id: string;
           quantity_issued: string;
           quantity_returned: string;
+          quantity_consumed: string;
           unit_cost: string;
           part_name: string;
         }>(
           `SELECT ri.id, ri.item_id, ri.quantity_issued::text, ri.quantity_returned::text,
+                  COALESCE(ri.quantity_consumed, 0)::text AS quantity_consumed,
                   ri.unit_cost::text, i.part_name
            FROM stock_app.requisition_items ri
            JOIN inventory.items i ON i.id = ri.item_id
@@ -1616,56 +1633,60 @@ export class PostgresStockRepository {
 
         const issued = Number(line.quantity_issued);
         const currentReturned = Number(line.quantity_returned);
+        const currentConsumed = Number(line.quantity_consumed);
         const newTotalReturned = currentReturned + returnQty;
+        const newTotalConsumed = currentConsumed + consumedQty;
 
-        if (newTotalReturned > issued) {
+        if (newTotalReturned + newTotalConsumed > issued) {
           throw new StockOperationError(
             400,
-            `ไม่สามารถคืนสินค้า "${line.part_name}" เกินจำนวนที่เบิกได้ (เบิกไป ${issued}, คืนแล้ว ${currentReturned}, พยายามคืนเพิ่ม ${returnQty})`,
+            `ไม่สามารถบันทึกยอดรวม (คืน ${newTotalReturned} + ใช้ไป ${newTotalConsumed}) เกินจำนวนที่เบิก (${issued}) สำหรับสินค้า "${line.part_name}"`,
           );
         }
 
-        const defLoc = await client.query<{ id: string }>(
-          `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 ORDER BY is_default DESC LIMIT 1`,
-          [req.warehouse_id],
-        );
-        const locationId = defLoc.rows[0]?.id;
-        if (!locationId) {
-          throw new StockOperationError(400, 'ไม่พบตำแหน่งจัดเก็บในคลังสำหรับรับคืนสินค้า');
-        }
-
-        const condition = itemInput.condition || 'good';
         let movementId: string | null = null;
-
-        if (condition !== 'lost') {
-          movementId = randomUUID();
-          const conditionLabel = condition === 'damaged' ? ' (สภาพชำรุด)' : '';
-          const movementNotes = `รับคืนพัสดุ: ${returnNo} อ้างอิง ${req.requisition_no} | ผู้คืน: ${input.returnerName.trim()}${conditionLabel}${itemInput.notes ? ` | ${itemInput.notes.trim()}` : ''}`;
-
-          await client.query(
-            `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'return'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, $8)`,
-            [
-              movementId,
-              line.item_id,
-              req.warehouse_id,
-              locationId,
-              returnQty,
-              Number(line.unit_cost),
-              input.receivedBy,
-              movementNotes,
-            ],
+        if (returnQty > 0) {
+          const defLoc = await client.query<{ id: string }>(
+            `SELECT id FROM inventory.warehouse_locations WHERE warehouse_id = $1 ORDER BY is_default DESC LIMIT 1`,
+            [req.warehouse_id],
           );
+          const locationId = defLoc.rows[0]?.id;
+          if (!locationId) {
+            throw new StockOperationError(400, 'ไม่พบตำแหน่งจัดเก็บในคลังสำหรับรับคืนสินค้า');
+          }
+
+          const condition = itemInput.condition || 'good';
+          if (condition !== 'lost') {
+            movementId = randomUUID();
+            const conditionLabel = condition === 'damaged' ? ' (สภาพชำรุด)' : '';
+            const movementNotes = `รับคืนพัสดุ: ${returnNo} อ้างอิง ${req.requisition_no} | ผู้คืน: ${input.returnerName.trim()}${conditionLabel}${itemInput.notes ? ` | ${itemInput.notes.trim()}` : ''}`;
+
+            await client.query(
+              `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'return'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, $8)`,
+              [
+                movementId,
+                line.item_id,
+                req.warehouse_id,
+                locationId,
+                returnQty,
+                Number(line.unit_cost),
+                input.receivedBy,
+                movementNotes,
+              ],
+            );
+          }
         }
 
-        const lineStatus = newTotalReturned >= issued ? 'completed' : 'partially_returned';
+        const lineStatus = (newTotalReturned + newTotalConsumed) >= issued ? 'completed' : 'partially_returned';
         await client.query(
           `UPDATE stock_app.requisition_items
-           SET quantity_returned = $1, status = $2
-           WHERE id = $3`,
-          [newTotalReturned, lineStatus, line.id],
+           SET quantity_returned = $1, quantity_consumed = $2, status = $3
+           WHERE id = $4`,
+          [newTotalReturned, newTotalConsumed, lineStatus, line.id],
         );
 
         const retItemId = randomUUID();
+        const condition = itemInput.condition || 'good';
         await client.query(
           `INSERT INTO stock_app.return_items (
              id, return_id, requisition_item_id, item_id, quantity_returned, condition, movement_id, notes
@@ -1683,12 +1704,12 @@ export class PostgresStockRepository {
         );
       }
 
-      const allItemsRes = await client.query<{ all_returned: boolean }>(
-        `SELECT bool_and(quantity_returned >= quantity_issued) AS all_returned
+      const allItemsRes = await client.query<{ all_completed: boolean }>(
+        `SELECT bool_and((quantity_returned + quantity_consumed) >= quantity_issued) AS all_completed
          FROM stock_app.requisition_items WHERE requisition_id = $1`,
         [req.id],
       );
-      const reqStatus = allItemsRes.rows[0]?.all_returned ? 'completed' : 'partially_returned';
+      const reqStatus = allItemsRes.rows[0]?.all_completed ? 'completed' : 'partially_returned';
 
       await client.query(
         `UPDATE stock_app.requisitions SET status = $1, updated_at = NOW() WHERE id = $2`,

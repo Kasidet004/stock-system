@@ -143,9 +143,18 @@ export type CreateRequisitionInputSchema = z.infer<typeof createRequisitionSchem
 
 export const returnItemSchema = z.object({
   requisitionItemId: z.string().uuid('กรุณาระบุรายการสินค้าในใบเบิก'),
-  quantity: z.coerce.number().positive('จำนวนที่คืนต้องมากกว่า 0'),
+  quantity: z.coerce.number().min(0, 'จำนวนที่คืนต้องไม่ติดลบ').optional(),
+  quantityReturned: z.coerce.number().min(0, 'จำนวนที่คืนต้องไม่ติดลบ').optional(),
+  quantityConsumed: z.coerce.number().min(0, 'จำนวนที่ใช้ไปต้องไม่ติดลบ').optional(),
   condition: z.enum(['good', 'damaged', 'lost']).default('good'),
   notes: z.string().trim().max(500).optional(),
+}).refine((data) => {
+  const ret = data.quantityReturned ?? data.quantity ?? 0;
+  const con = data.quantityConsumed ?? 0;
+  return ret > 0 || con > 0;
+}, {
+  message: 'ต้องระบุจำนวนคืนคลัง หรือ จำนวนที่ใช้ไปในงาน อย่างน้อยหนึ่งอย่างมากกว่า 0',
+  path: ['quantityReturned'],
 });
 
 export const recordReturnSchema = z.object({
