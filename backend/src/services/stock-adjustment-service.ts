@@ -46,7 +46,7 @@ export class StockAdjustmentService {
     return this.repository.approveAdjustment(actor, adjustmentId);
   }
 
-  listAdjustments(actor: StockAdjustmentActor) {
-    return this.repository.listAdjustments(actor);
+  listAdjustments(actor: StockAdjustmentActor, search?: string) {
+    return this.repository.listAdjustments(actor, search);
   }
 }

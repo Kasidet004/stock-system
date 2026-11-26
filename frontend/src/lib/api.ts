@@ -278,8 +278,9 @@ export const api = {
   },
 
   // Stock Adjustments
-  async listAdjustments(): Promise<StockAdjustmentListItem[]> {
-    const data = await request<{ adjustments: StockAdjustmentListItem[] }>('/stock/adjustments');
+  async listAdjustments(q?: string): Promise<StockAdjustmentListItem[]> {
+    const url = q ? `/stock/adjustments?q=${encodeURIComponent(q)}` : '/stock/adjustments';
+    const data = await request<{ adjustments: StockAdjustmentListItem[] }>(url);
     return data.adjustments;
   },
 
@@ -295,7 +296,7 @@ export const api = {
   },
 
   async getAdjustmentDetail(adjustmentId: string): Promise<StockAdjustmentDetail> {
-    const data = await request<{ adjustment: StockAdjustmentDetail }>(`/stock/adjustments/${adjustmentId}`);
+    const data = await request<{ adjustment: StockAdjustmentDetail }>(`/stock/adjustments/${encodeURIComponent(adjustmentId.trim())}`);
     return data.adjustment;
   },
 

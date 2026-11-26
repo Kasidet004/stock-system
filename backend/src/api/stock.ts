@@ -75,9 +75,20 @@ export interface StockRouteOptions {
   notificationRepository?: PostgresNotificationRepository;
 }
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const docNoRegex = /^(?:ADJ|TEST)-[A-Za-z0-9_-]{3,}$/i;
 const productIdSchema = z.object({ itemId: z.uuid() });
-const adjustmentParamsSchema = z.object({ adjustmentId: z.uuid() });
-const adjustmentLineParamsSchema = z.object({ adjustmentId: z.uuid(), lineId: z.uuid() });
+const adjustmentParamsSchema = z.object({
+  adjustmentId: z.string().trim().refine((val) => uuidRegex.test(val) || docNoRegex.test(val), {
+    message: 'รหัสใบปรับสต็อกไม่ถูกต้อง',
+  }),
+});
+const adjustmentLineParamsSchema = z.object({
+  adjustmentId: z.string().trim().refine((val) => uuidRegex.test(val) || docNoRegex.test(val), {
+    message: 'รหัสใบปรับสต็อกไม่ถูกต้อง',
+  }),
+  lineId: z.uuid(),
+});
 const quantityAfterSchema = z.object({
   quantityAfter: z.string().regex(/^(?:0|[1-9]\d{0,8})(?:\.\d{1,3})?$/),
 }).strict();
@@ -87,7 +98,7 @@ export interface StockAdjustmentServiceApi {
   getAdjustment(actor: StockAdjustmentActor, adjustmentId: string): Promise<StockAdjustmentDetail | null>;
   updateDraftLine(actor: StockAdjustmentActor, adjustmentId: string, lineId: string, quantityAfter: string): Promise<boolean>;
   approveAdjustment(actor: StockAdjustmentActor, adjustmentId: string): Promise<boolean>;
-  listAdjustments(actor: StockAdjustmentActor): Promise<StockAdjustmentListItem[]>;
+  listAdjustments(actor: StockAdjustmentActor, search?: string): Promise<StockAdjustmentListItem[]>;
 }
 
 function requestActor(userId: string, roles: string[], permissions: string[] = []): StockAdjustmentActor {
@@ -399,9 +410,11 @@ export async function registerStockRoutes(app: FastifyInstance, options: StockRo
   app.get('/api/stock/adjustments', { preHandler: readPermission }, async (request, reply) => {
     const principal = request.authPrincipal;
     if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    const { q } = request.query as { q?: string };
     try {
       const adjustments = await options.adjustmentService.listAdjustments(
         requestActor(principal.userId, principal.roles, principal.permissions),
+        q,
       );
       return reply.send({ adjustments });
     } catch (error) {

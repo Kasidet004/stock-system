@@ -195,6 +195,8 @@ export interface Translations {
   adjBtnViewOrApprove: string;
   adjSearchTitle: string;
   adjSearchPlaceholder: string;
+  adjSearchTablePlaceholder: string;
+  adjFilterStatusAll: string;
   adjModalTitle: string;
   adjModalSubtitle: string;
   adjReasonLabel: string;
@@ -680,8 +682,10 @@ export const translations: Record<Language, Translations> = {
     adjTableStatus: 'สถานะ',
     adjBtnViewDetail: 'ดูรายละเอียด',
     adjBtnViewOrApprove: 'เปิดดู / อนุมัติ',
-    adjSearchTitle: 'ค้นหาด้วยรหัสเอกสาร (Adjustment UUID)',
-    adjSearchPlaceholder: 'ระบุ UUID เช่น f0b005e1-878c-4f51-9e2b-94c3b87f933c',
+    adjSearchTitle: 'ค้นหาเอกสารตามเลขที่เอกสาร หรือ UUID (Search Document)',
+    adjSearchPlaceholder: 'ระบุเลขที่เอกสาร เช่น ADJ-... หรือระบุ UUID',
+    adjSearchTablePlaceholder: 'ค้นหาเลขที่เอกสาร, เหตุผล, หรือชื่อผู้สร้าง...',
+    adjFilterStatusAll: 'ทุกสถานะ',
     adjModalTitle: 'สร้างใบปรับปรุงสต็อก (Draft)',
     adjModalSubtitle: 'บันทึกแบบร่างตรวจนับหรือปรับปรุงยอด สามารถเพิ่มได้หลายรายการใน 1 ใบ',
     adjReasonLabel: 'เหตุผลการปรับสต็อก *',
@@ -1166,8 +1170,10 @@ export const translations: Record<Language, Translations> = {
     adjTableStatus: 'Status',
     adjBtnViewDetail: 'View Detail',
     adjBtnViewOrApprove: 'Review / Approve',
-    adjSearchTitle: 'Lookup Document by UUID',
-    adjSearchPlaceholder: 'Enter UUID e.g. f0b005e1-878c-4f51-9e2b-94c3b87f933c',
+    adjSearchTitle: 'Lookup Document by Document No. or UUID',
+    adjSearchPlaceholder: 'Enter Document No. (e.g. ADJ-...) or UUID',
+    adjSearchTablePlaceholder: 'Search by Document No., Reason, or Creator...',
+    adjFilterStatusAll: 'All Statuses',
     adjModalTitle: 'Create Stock Adjustment Draft',
     adjModalSubtitle: 'Record physical inventory counts; multiple items can be adjusted in one draft.',
     adjReasonLabel: 'Adjustment Reason *',

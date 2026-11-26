@@ -168,11 +168,16 @@ export class PostgresStockAdjustmentRepository {
 
   async getAdjustment(actor: StockAdjustmentActor, adjustmentId: string): Promise<StockAdjustmentDetail | null> {
     const hasReadAccess = Boolean(actor.isAdmin || actor.isStaff || actor.canRead);
+    const trimmedId = adjustmentId.trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedId);
+    const idCondition = isUuid ? 'id = $1::uuid' : 'UPPER(adjustment_no) = UPPER($1)';
+
     const headerResult = await this.pool.query<Omit<StockAdjustmentDetail, 'lines'>>(
       `SELECT id, adjustment_no AS "adjustmentNo", reason, adjusted_by AS "adjustedBy",
               status::text AS status, created_at::text AS "createdAt"
        FROM inventory.stock_adjustments
-       WHERE id = $1 AND ($2::boolean OR (
+       WHERE ${idCondition}
+         AND ($2::boolean OR (
          NOT EXISTS (
            SELECT 1
            FROM inventory.stock_adjustment_lines AS scoped_line
@@ -181,7 +186,7 @@ export class PostgresStockAdjustmentRepository {
              AND scoped_warehouse.manager_id IS DISTINCT FROM $3
          )
        ))`,
-      [adjustmentId, hasReadAccess, actor.userId],
+      [trimmedId, hasReadAccess, actor.userId],
     );
     const header = headerResult.rows[0];
     if (!header) return null;
@@ -199,7 +204,7 @@ export class PostgresStockAdjustmentRepository {
        WHERE line.adjustment_id = $1
          AND ($2::boolean OR warehouse.manager_id = $3)
        ORDER BY line.id`,
-      [adjustmentId, hasReadAccess, actor.userId],
+      [header.id, hasReadAccess, actor.userId],
     );
     return { ...header, status: header.status as StockAdjustmentDetail['status'], lines: lineResult.rows };
   }
@@ -211,28 +216,54 @@ export class PostgresStockAdjustmentRepository {
     quantityAfter: string,
   ): Promise<boolean> {
     const hasUpdateAccess = Boolean(actor.isAdmin || actor.isStaff || actor.canUpdate);
+    const trimmedId = adjustmentId.trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedId);
+
+    let targetId = trimmedId;
+    if (!isUuid) {
+      const found = await this.pool.query<{ id: string }>(
+        'SELECT id FROM inventory.stock_adjustments WHERE UPPER(adjustment_no) = UPPER($1) LIMIT 1',
+        [trimmedId],
+      );
+      if (!found.rows[0]) return false;
+      targetId = found.rows[0].id;
+    }
+
     const result = await this.pool.query(
       `UPDATE inventory.stock_adjustment_lines AS line
        SET quantity_after = $4
        FROM inventory.stock_adjustments AS adjustment,
             inventory.warehouses AS warehouse
        WHERE line.id = $1 AND line.adjustment_id = $2
-         AND adjustment.id = line.adjustment_id AND adjustment.status = 'draft'
+         AND adjustment.id = line.adjustment_id AND (adjustment.status = 'draft' OR adjustment.status = 'pending')
          AND warehouse.id = line.warehouse_id
          AND ($3::boolean OR warehouse.manager_id = $5)`,
-      [lineId, adjustmentId, hasUpdateAccess, quantityAfter, actor.userId],
+      [lineId, targetId, hasUpdateAccess, quantityAfter, actor.userId],
     );
     return (result.rowCount ?? 0) > 0;
   }
 
   async approveAdjustment(actor: StockAdjustmentActor, adjustmentId: string): Promise<boolean> {
     if (!actor.isAdmin) return false;
+    const trimmedId = adjustmentId.trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedId);
+
+    let targetId = trimmedId;
+    if (!isUuid) {
+      const found = await this.pool.query<{ id: string }>(
+        'SELECT id FROM inventory.stock_adjustments WHERE UPPER(adjustment_no) = UPPER($1) LIMIT 1',
+        [trimmedId],
+      );
+      if (!found.rows[0]) return false;
+      targetId = found.rows[0].id;
+    }
+
     const client: PoolClient = await this.pool.connect();
     try {
       await client.query('BEGIN');
       const result = await client.query<{ approved: { success?: boolean } | boolean }>(
         'SELECT stock_app.approve_stock_adjustment($1, $2) AS approved',
-        [adjustmentId, actor.userId],
+        [targetId, actor.userId],
       );
       const isApproved =
         typeof result.rows[0]?.approved === 'object' && result.rows[0]?.approved !== null
@@ -245,7 +276,7 @@ export class PostgresStockAdjustmentRepository {
       await client.query(
         `INSERT INTO core.audit_logs (actor_user_id, action, entity_type, entity_id, description, severity)
          VALUES ($1, 'stock_adjustment.approve', 'stock_adjustment', $2, 'Stock adjustment approved', 'info'::core.audit_severity)`,
-        [actor.userId, adjustmentId],
+        [actor.userId, targetId],
       );
       await client.query('COMMIT');
       return true;
@@ -257,7 +288,8 @@ export class PostgresStockAdjustmentRepository {
     }
   }
 
-  async listAdjustments(_actor: StockAdjustmentActor): Promise<StockAdjustmentListItem[]> {
+  async listAdjustments(_actor: StockAdjustmentActor, search?: string): Promise<StockAdjustmentListItem[]> {
+    const searchPattern = search && search.trim() ? `%${search.trim().replace(/[%_]/g, '\\$&')}%` : null;
     const result = await this.pool.query<StockAdjustmentListItem>(
       `SELECT a.id, 
               a.adjustment_no AS "adjustmentNo", 
@@ -267,8 +299,13 @@ export class PostgresStockAdjustmentRepository {
               u.name AS "creatorName"
        FROM inventory.stock_adjustments a
        LEFT JOIN core.users u ON u.id = a.adjusted_by
+       WHERE ($1::text IS NULL
+         OR a.adjustment_no ILIKE $1
+         OR a.reason ILIKE $1
+         OR u.name ILIKE $1)
        ORDER BY a.created_at DESC
        LIMIT 50`,
+      [searchPattern],
     );
     return result.rows;
   }
