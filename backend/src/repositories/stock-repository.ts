@@ -36,6 +36,7 @@ export interface CreateProductInput {
   partNo: string;
   barcode?: string | null | undefined;
   itemType?: string | undefined;
+  returnPolicy?: 'full' | 'partial' | 'none' | undefined;
   categoryId: string;
   unitId: string;
   brandId?: string | null | undefined;
@@ -878,6 +879,7 @@ export class PostgresStockRepository {
       const partNo = input.partNo.trim();
       const barcode = input.barcode ? input.barcode.trim() : null;
       const itemType = input.itemType || 'part';
+      const returnPolicy = input.returnPolicy || (itemType === 'tool' ? 'full' : 'none');
       const unitCost = input.unitCost !== undefined && input.unitCost !== null ? Number(input.unitCost) : 0;
       const unitSellPrice = input.unitSellPrice !== undefined && input.unitSellPrice !== null ? Number(input.unitSellPrice) : 0;
       const reorderPoint = input.reorderPoint !== undefined && input.reorderPoint !== null && input.reorderPoint !== '' ? Number(input.reorderPoint) : null;
@@ -885,15 +887,16 @@ export class PostgresStockRepository {
 
       await client.query(
         `INSERT INTO inventory.items
-          (id, part_name, part_no, barcode, item_type, unit_cost, unit_sell_price,
+          (id, part_name, part_no, barcode, item_type, return_policy, unit_cost, unit_sell_price,
            reorder_point, company_id, unit_id, category_id, brand_id, created_by, is_active)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true)`,
+         VALUES ($1, $2, $3, $4, $5, $6::inventory.return_policy, $7, $8, $9, $10, $11, $12, $13, $14, true)`,
         [
           itemId,
           partName,
           partNo,
           barcode,
           itemType,
+          returnPolicy,
           unitCost,
           unitSellPrice,
           reorderPoint,

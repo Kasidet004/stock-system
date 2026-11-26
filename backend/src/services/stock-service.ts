@@ -12,6 +12,7 @@ export const createProductSchema = z.object({
   partNo: z.string().trim().min(1, 'กรุณาระบุรหัสสินค้า').max(100),
   barcode: z.string().trim().max(100).nullable().optional(),
   itemType: z.enum(['part', 'product', 'service', 'tool']).default('part'),
+  returnPolicy: z.enum(['full', 'partial', 'none']).optional(),
   categoryId: z.uuid('กรุณาเลือกหมวดหมู่สินค้า'),
   unitId: z.uuid('กรุณาเลือกหน่วยนับ'),
   brandId: z.uuid().nullable().optional(),

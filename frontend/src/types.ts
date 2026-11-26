@@ -214,6 +214,7 @@ export interface CreateProductPayload {
   partNo: string;
   barcode?: string | null;
   itemType?: string;
+  returnPolicy?: 'full' | 'partial' | 'none';
   categoryId: string;
   unitId: string;
   brandId?: string | null;

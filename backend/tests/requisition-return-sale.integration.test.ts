@@ -11,10 +11,11 @@ test('Requisition, Return, and Sale integration tests', async (t) => {
 
   // 1. Get an existing active item and user
   const itemRes = await pool.query<{ id: string; part_name: string }>(
-    `SELECT id, part_name FROM inventory.items WHERE is_active = true LIMIT 1`
+    `SELECT id, part_name FROM inventory.items WHERE is_active = true ORDER BY id ASC LIMIT 1`
   );
   assert.ok(itemRes.rows.length > 0, 'Must have at least 1 item in stockdb');
   const testItem = itemRes.rows[0];
+  await pool.query(`UPDATE inventory.items SET return_policy = 'full' WHERE id = $1`, [testItem.id]);
 
   const userRes = await pool.query<{ id: string }>(
     `SELECT id FROM core.users WHERE is_active = true LIMIT 1`
@@ -207,8 +208,22 @@ test('Requisition, Return, and Sale integration tests', async (t) => {
   });
 
   await t.test('7. Consumable requisition (return_policy = none auto-completes)', async () => {
-    // Temporarily set testItem return_policy to 'none'
-    await pool.query(`UPDATE inventory.items SET return_policy = 'none' WHERE id = $1`, [testItem.id]);
+    // Create a dedicated consumable product with returnPolicy = 'none'
+    const catRes = await pool.query<{ id: string }>('SELECT id FROM inventory.item_categories LIMIT 1');
+    const unitRes = await pool.query<{ id: string }>('SELECT id FROM inventory.units LIMIT 1');
+    const brandRes = await pool.query<{ id: string }>('SELECT id FROM inventory.brands LIMIT 1');
+
+    const createdProd = await repo.createProduct(testUserId, {
+      partName: 'เทปพันสายไฟ 3M (Consumable Test)',
+      partNo: `CONS-TEST-${Date.now()}`,
+      itemType: 'part',
+      returnPolicy: 'none',
+      categoryId: catRes.rows[0].id,
+      unitId: unitRes.rows[0].id,
+      brandId: brandRes.rows[0].id,
+      initialStock: 5,
+      warehouseId: testWarehouseId,
+    });
 
     const res = await repo.createRequisition({
       warehouseId: testWarehouseId,
@@ -217,7 +232,7 @@ test('Requisition, Return, and Sale integration tests', async (t) => {
       reason: 'เบิกใช้หมดทันที',
       performedBy: testUserId,
       items: [
-        { itemId: testItem.id, quantity: 1 },
+        { itemId: createdProd.id, quantity: 2 },
       ],
     });
 
@@ -228,9 +243,6 @@ test('Requisition, Return, and Sale integration tests', async (t) => {
     const pending = await repo.getPendingRequisitions('สมหมาย');
     const found = pending.find(p => p.id === res.requisitionId);
     assert.equal(found, undefined, 'Consumable requisition should not appear in pending list');
-
-    // Restore return_policy to 'full'
-    await pool.query(`UPDATE inventory.items SET return_policy = 'full' WHERE id = $1`, [testItem.id]);
   });
 
   await pool.end();
