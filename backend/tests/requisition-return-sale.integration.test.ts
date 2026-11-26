@@ -206,5 +206,32 @@ test('Requisition, Return, and Sale integration tests', async (t) => {
     assert.equal(stockAfterSale, stockBeforeSale - 1);
   });
 
+  await t.test('7. Consumable requisition (return_policy = none auto-completes)', async () => {
+    // Temporarily set testItem return_policy to 'none'
+    await pool.query(`UPDATE inventory.items SET return_policy = 'none' WHERE id = $1`, [testItem.id]);
+
+    const res = await repo.createRequisition({
+      warehouseId: testWarehouseId,
+      borrowerName: 'ช่างสมหมาย ของสิ้นเปลือง',
+      department: 'ช่างเครื่อง',
+      reason: 'เบิกใช้หมดทันที',
+      performedBy: testUserId,
+      items: [
+        { itemId: testItem.id, quantity: 1 },
+      ],
+    });
+
+    assert.ok(res.requisitionId);
+    assert.equal(res.status, 'completed', 'Requisition with all consumable items must auto-complete');
+
+    // Verify it does NOT appear in pending requisitions
+    const pending = await repo.getPendingRequisitions('สมหมาย');
+    const found = pending.find(p => p.id === res.requisitionId);
+    assert.equal(found, undefined, 'Consumable requisition should not appear in pending list');
+
+    // Restore return_policy to 'full'
+    await pool.query(`UPDATE inventory.items SET return_policy = 'full' WHERE id = $1`, [testItem.id]);
+  });
+
   await pool.end();
 });

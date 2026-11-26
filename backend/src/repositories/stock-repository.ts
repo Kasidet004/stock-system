@@ -75,6 +75,7 @@ export interface CreateRequisitionResult {
   borrowerName: string;
   expectedReturnDate?: string | undefined;
   itemsCount: number;
+  status?: string;
 }
 
 export interface PendingRequisitionItem {
@@ -82,6 +83,7 @@ export interface PendingRequisitionItem {
   itemId: string;
   partName: string;
   partNo: string;
+  returnPolicy?: string | null;
   quantityIssued: string;
   quantityReturned: string;
   quantityConsumed: string;
@@ -303,6 +305,7 @@ export interface ProductSummary {
   partNo: string | null;
   barcode: string | null;
   itemType: string;
+  returnPolicy?: string | null;
   categoryName: string | null;
   brandName: string | null;
   equivalentGroupId: string | null;
@@ -448,6 +451,7 @@ export class PostgresStockRepository {
               item.part_no AS "partNo",
               item.barcode,
               item.item_type AS "itemType",
+              item.return_policy::text AS "returnPolicy",
               category.name AS "categoryName",
               brand.name AS "brandName",
               item.equivalent_group_id AS "equivalentGroupId",
@@ -474,7 +478,7 @@ export class PostgresStockRepository {
            OR COALESCE(category.name, '') ILIKE $1 ESCAPE '!'
            OR COALESCE(brand.name, '') ILIKE $1 ESCAPE '!'
            OR item.equivalent_group_id IN (SELECT equivalent_group_id FROM matched_groups))
-       GROUP BY item.id, category.name, brand.name, unit.abbreviation
+       GROUP BY item.id, item.return_policy, category.name, brand.name, unit.abbreviation
        ${havingClause}
        ORDER BY item.part_name, item.part_no NULLS LAST, item.id
        LIMIT $6 OFFSET $7`,
@@ -1325,32 +1329,14 @@ export class PostgresStockRepository {
         throw new StockOperationError(400, 'ไม่พบคลังสินค้าที่เปิดใช้งานในระบบ');
       }
 
-      const countRes = await client.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM stock_app.requisitions`,
-      );
-      const reqSeq = (Number(countRes.rows[0]?.count ?? '0') + 1).toString().padStart(4, '0');
-      const nowStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const requisitionNo = `REQ-${nowStr}-${reqSeq}`;
-      const requisitionId = randomUUID();
-
-      await client.query(
-        `INSERT INTO stock_app.requisitions (
-           id, requisition_no, warehouse_id, borrower_name, department, reason,
-           expected_return_date, evidence_photo_url, status, performed_by, notes
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, $10)`,
-        [
-          requisitionId,
-          requisitionNo,
-          warehouseId,
-          input.borrowerName.trim(),
-          input.department ? input.department.trim() : null,
-          input.reason ? input.reason.trim() : null,
-          input.expectedReturnDate ? input.expectedReturnDate : null,
-          input.evidencePhotoUrl ? input.evidencePhotoUrl.trim() : null,
-          input.performedBy,
-          input.notes ? input.notes.trim() : null,
-        ],
-      );
+      // 1. Validate and prepare all items
+      const preparedItems: Array<{
+        itemId: string;
+        quantityNum: number;
+        partName: string;
+        returnPolicy: 'full' | 'partial' | 'none';
+        locationId: string;
+      }> = [];
 
       for (const itemInput of input.items) {
         const quantityNum = Number(itemInput.quantity);
@@ -1358,8 +1344,13 @@ export class PostgresStockRepository {
           throw new StockOperationError(400, `จำนวนที่เบิกต้องเป็นตัวเลขมากกว่า 0`);
         }
 
-        const itemRes = await client.query<{ part_name: string; part_no: string; is_active: boolean }>(
-          `SELECT part_name, part_no, is_active FROM inventory.items WHERE id = $1`,
+        const itemRes = await client.query<{
+          part_name: string;
+          part_no: string;
+          is_active: boolean;
+          return_policy: string | null;
+        }>(
+          `SELECT part_name, part_no, is_active, return_policy::text FROM inventory.items WHERE id = $1`,
           [itemInput.itemId],
         );
         const item = itemRes.rows[0];
@@ -1394,34 +1385,81 @@ export class PostgresStockRepository {
           throw new StockOperationError(400, `ไม่พบตำแหน่งจัดเก็บในคลังสำหรับสินค้า "${item.part_name}"`);
         }
 
+        preparedItems.push({
+          itemId: itemInput.itemId,
+          quantityNum,
+          partName: item.part_name,
+          returnPolicy: (item.return_policy as 'full' | 'partial' | 'none') || 'full',
+          locationId,
+        });
+      }
+
+      // Check if all items in this requisition are consumable (return_policy === 'none')
+      const allConsumable = preparedItems.every((it) => it.returnPolicy === 'none');
+      const initialReqStatus = allConsumable ? 'completed' : 'pending';
+
+      const countRes = await client.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM stock_app.requisitions`,
+      );
+      const reqSeq = (Number(countRes.rows[0]?.count ?? '0') + 1).toString().padStart(4, '0');
+      const nowStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const requisitionNo = `REQ-${nowStr}-${reqSeq}`;
+      const requisitionId = randomUUID();
+
+      await client.query(
+        `INSERT INTO stock_app.requisitions (
+           id, requisition_no, warehouse_id, borrower_name, department, reason,
+           expected_return_date, evidence_photo_url, status, performed_by, notes
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [
+          requisitionId,
+          requisitionNo,
+          warehouseId,
+          input.borrowerName.trim(),
+          input.department ? input.department.trim() : null,
+          input.reason ? input.reason.trim() : null,
+          input.expectedReturnDate ? input.expectedReturnDate : null,
+          input.evidencePhotoUrl ? input.evidencePhotoUrl.trim() : null,
+          initialReqStatus,
+          input.performedBy,
+          input.notes ? input.notes.trim() : null,
+        ],
+      );
+
+      for (const prep of preparedItems) {
         const movementId = randomUUID();
         const movementNotes = `ใบเบิก: ${requisitionNo} | ผู้เบิก: ${input.borrowerName.trim()}${input.reason ? ` | ${input.reason.trim()}` : ''}`;
-        const negativeQty = -quantityNum;
+        const negativeQty = -prep.quantityNum;
 
         await client.query(
           `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'issue'::inventory.movement_type, $5, 0, 'manual'::inventory.movement_reference_type, $6, $7)`,
           [
             movementId,
-            itemInput.itemId,
+            prep.itemId,
             warehouseId,
-            locationId,
+            prep.locationId,
             negativeQty,
             input.performedBy,
             movementNotes,
           ],
         );
 
+        const isConsumable = prep.returnPolicy === 'none';
+        const consumedQty = isConsumable ? prep.quantityNum : 0;
+        const lineStatus = isConsumable ? 'completed' : 'pending';
+
         const reqItemId = randomUUID();
         await client.query(
           `INSERT INTO stock_app.requisition_items (
-             id, requisition_id, item_id, quantity_issued, quantity_returned, unit_cost, status, movement_id
-           ) VALUES ($1, $2, $3, $4, 0, $5, 'pending', $6)`,
+             id, requisition_id, item_id, quantity_issued, quantity_returned, quantity_consumed, unit_cost, status, movement_id
+           ) VALUES ($1, $2, $3, $4, 0, $5, 0, $6, $7)`,
           [
             reqItemId,
             requisitionId,
-            itemInput.itemId,
-            quantityNum,
-            0,
+            prep.itemId,
+            prep.quantityNum,
+            consumedQty,
+            lineStatus,
             movementId,
           ],
         );
@@ -1434,6 +1472,7 @@ export class PostgresStockRepository {
         borrowerName: input.borrowerName.trim(),
         expectedReturnDate: input.expectedReturnDate,
         itemsCount: input.items.length,
+        status: initialReqStatus,
       };
     } catch (error) {
       await client.query('ROLLBACK');
@@ -1477,12 +1516,14 @@ export class PostgresStockRepository {
         item_id: string;
         part_name: string;
         part_no: string;
+        return_policy: string;
         quantity_issued: string;
         quantity_returned: string;
         quantity_consumed: string;
         status: string;
       }>(
         `SELECT ri.id, ri.item_id, i.part_name, i.part_no,
+                COALESCE(i.return_policy::text, 'full') AS return_policy,
                 ri.quantity_issued::text, ri.quantity_returned::text,
                 COALESCE(ri.quantity_consumed, 0)::text AS quantity_consumed, ri.status
          FROM stock_app.requisition_items ri
@@ -1502,6 +1543,7 @@ export class PostgresStockRepository {
           itemId: item.item_id,
           partName: item.part_name,
           partNo: item.part_no,
+          returnPolicy: item.return_policy || 'full',
           quantityIssued: issued.toFixed(3),
           quantityReturned: returned.toFixed(3),
           quantityConsumed: consumed.toFixed(3),

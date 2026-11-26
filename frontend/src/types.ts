@@ -13,6 +13,7 @@ export interface Product {
   partNo: string;
   barcode: string | null;
   itemType: string;
+  returnPolicy?: 'full' | 'partial' | 'none' | string | null;
   categoryName: string | null;
   brandName: string | null;
   equivalentGroupId: string | null;
@@ -392,6 +393,7 @@ export interface PendingRequisitionItem {
   itemId: string;
   partName: string;
   partNo: string;
+  returnPolicy?: 'full' | 'partial' | 'none' | string | null;
   quantityIssued: string;
   quantityReturned: string;
   quantityConsumed: string;

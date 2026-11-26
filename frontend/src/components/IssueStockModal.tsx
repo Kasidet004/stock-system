@@ -8,6 +8,7 @@ import {
   PackageMinus,
   Building2,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   RefreshCw,
   Plus,
@@ -264,18 +265,19 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
+          <div className="h-1 w-full bg-rose-600 shrink-0" />
           {/* Header */}
-          <div className="px-6 py-4 bg-gradient-to-r from-rose-900 via-rose-800 to-slate-900 text-white flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300">
+          <div className="px-6 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/70 flex items-center justify-center text-rose-600 shrink-0">
                 <PackageMinus className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-base tracking-tight">{t.issueBatchTitle}</h3>
-                <p className="text-xs text-rose-200/80">
+                <h3 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">{t.issueBatchTitle}</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
                   {t.issueBatchSubtitle}
                 </p>
               </div>
@@ -284,359 +286,389 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="p-1.5 rounded-lg text-rose-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Form Body */}
-          <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
-            {error && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-start gap-2.5 animate-shake">
-                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                <div className="font-medium">{error}</div>
-              </div>
-            )}
-
-            {successMessage && (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl text-xs space-y-2.5 animate-fadeIn">
-                <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div className="font-semibold text-sm">{successMessage}</div>
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
+            <div className="p-6 space-y-5 overflow-y-auto flex-1">
+              {error && (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-start gap-2.5 animate-shake">
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <div className="font-medium">{error}</div>
                 </div>
-                <div className="flex items-center gap-2 pt-2 border-t border-emerald-200/80">
+              )}
+
+              {successMessage && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl text-xs space-y-2.5 animate-fadeIn">
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div className="font-semibold text-sm">{successMessage}</div>
+                  </div>
+                  <div className="flex items-center gap-2 pt-2 border-t border-emerald-200/80">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium transition-colors cursor-pointer text-xs ml-auto"
+                    >
+                      เสร็จสิ้น / ปิดหน้าต่าง
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Document Header Card */}
+              <div className="p-4 bg-slate-50/70 border border-slate-200/70 rounded-xl space-y-3.5">
+                <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/70 pb-2">
+                  <User className="w-4 h-4 text-rose-600" />
+                  <span>{t.issueHeaderInfo}</span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* Recipient Name */}
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                      <User className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{t.issueBorrowerName}</span>
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={t.issueBorrowerPlaceholder}
+                      value={recipientName}
+                      onChange={(e) => setRecipientName(e.target.value)}
+                      disabled={submitting}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                    />
+                  </div>
+
+                  {/* Default Warehouse */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                      <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                      <span>คลังสินค้าหลัก</span>
+                    </label>
+                    <select
+                      value={defaultWarehouseId}
+                      onChange={(e) => {
+                        setDefaultWarehouseId(e.target.value);
+                        // Update rows that match default
+                        setItems((prev) =>
+                          prev.map((row) => ({ ...row, warehouseId: e.target.value })),
+                        );
+                      }}
+                      disabled={submitting}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800"
+                    >
+                      {meta?.warehouses ? (
+                        meta.warehouses.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} ({w.code})
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">{t.loading}</option>
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Reason / Work Order */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <FileText className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{t.issueWorkOrder}</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={t.issueWorkOrderPlaceholder}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    disabled={submitting}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                  />
+                </div>
+
+                {/* Expected Return Date & Photo Proof */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                      <span>{t.returnExpectedDate}</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={expectedReturnDate}
+                      onChange={(e) => setExpectedReturnDate(e.target.value)}
+                      disabled={submitting}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 tabular-nums"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">{t.returnConsumedHint}</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                      <span>{t.issuePhotoUrl}</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={t.issuePhotoUrlPlaceholder}
+                      value={evidencePhotoUrl}
+                      onChange={(e) => setEvidencePhotoUrl(e.target.value)}
+                      disabled={submitting}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Line Items Section */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      {t.issueItemsCount} ({items.length} {t.itemsUnit})
+                    </span>
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200/70 text-rose-700 font-semibold tabular-nums">
+                      {t.total} {totalPieces} {t.itemsUnit}
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    onClick={onClose}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-white font-medium transition-colors cursor-pointer text-xs ml-auto"
+                    onClick={handleAddItem}
+                    disabled={submitting}
+                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                   >
-                    เสร็จสิ้น / ปิดหน้าต่าง
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t.issueBtnAddProduct}</span>
                   </button>
                 </div>
-              </div>
-            )}
 
-            {/* Document Header Card */}
-            <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-2xl space-y-3.5">
-              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/80 pb-2">
-                <User className="w-4 h-4 text-rose-600" />
-                <span>{t.issueHeaderInfo}</span>
-              </div>
+                {/* Items Card List */}
+                <div className="space-y-3">
+                  {items.map((item, idx) => {
+                    const selectedWhStock = item.productDetail?.warehouses.find(
+                      (w) => w.warehouseId === item.warehouseId,
+                    );
+                    const availableInWh = selectedWhStock
+                      ? Number(selectedWhStock.quantityAvailable)
+                      : 0;
+                    const itemQtyNum = Number(item.quantity);
+                    const isItemOver = itemQtyNum > availableInWh;
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* Recipient Name */}
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <User className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{t.issueBorrowerName}</span>
-                    <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t.issueBorrowerPlaceholder}
-                    value={recipientName}
-                    onChange={(e) => setRecipientName(e.target.value)}
-                    disabled={submitting}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white font-medium"
-                  />
-                </div>
-
-                {/* Default Warehouse */}
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                    <span>คลังสินค้าหลัก</span>
-                  </label>
-                  <select
-                    value={defaultWarehouseId}
-                    onChange={(e) => {
-                      setDefaultWarehouseId(e.target.value);
-                      // Update rows that match default
-                      setItems((prev) =>
-                        prev.map((row) => ({ ...row, warehouseId: e.target.value })),
-                      );
-                    }}
-                    disabled={submitting}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white"
-                  >
-                    {meta?.warehouses ? (
-                      meta.warehouses.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name} ({w.code})
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">{t.loading}</option>
-                    )}
-                  </select>
-                </div>
-              </div>
-
-              {/* Reason / Work Order */}
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                  <FileText className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{t.issueWorkOrder}</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder={t.issueWorkOrderPlaceholder}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  disabled={submitting}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white placeholder-slate-400"
-                />
-              </div>
-
-              {/* Expected Return Date & Photo Proof */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <span>{t.returnExpectedDate}</span>
-                  </label>
-                  <input
-                    type="date"
-                    value={expectedReturnDate}
-                    onChange={(e) => setExpectedReturnDate(e.target.value)}
-                    disabled={submitting}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-0.5">{t.returnConsumedHint}</p>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <span>{t.issuePhotoUrl}</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t.issuePhotoUrlPlaceholder}
-                    value={evidencePhotoUrl}
-                    onChange={(e) => setEvidencePhotoUrl(e.target.value)}
-                    disabled={submitting}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white placeholder-slate-400"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Line Items Section */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-800">
-                    {t.issueItemsCount} ({items.length} {t.itemsUnit})
-                  </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold">
-                    {t.total} {totalPieces} {t.itemsUnit}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  disabled={submitting}
-                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t.issueBtnAddProduct}</span>
-                </button>
-              </div>
-
-              {/* Items Card List */}
-              <div className="space-y-3">
-                {items.map((item, idx) => {
-                  const selectedWhStock = item.productDetail?.warehouses.find(
-                    (w) => w.warehouseId === item.warehouseId,
-                  );
-                  const availableInWh = selectedWhStock
-                    ? Number(selectedWhStock.quantityAvailable)
-                    : 0;
-                  const itemQtyNum = Number(item.quantity);
-                  const isItemOver = itemQtyNum > availableInWh;
-
-                  return (
-                    <div
-                      key={item.rowId}
-                      className="p-3.5 bg-white border border-slate-200 hover:border-slate-300 rounded-2xl shadow-sm space-y-3 transition-all"
-                    >
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center">
-                            {idx + 1}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-700">
-                            {item.product?.partName || 'เลือกสินค้าที่ต้องการเบิก'}
-                          </span>
-                          {item.product?.partNo && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                              {item.product.partNo}
+                    return (
+                      <div
+                        key={item.rowId}
+                        className="p-4 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl shadow-sm space-y-3 transition-all"
+                      >
+                        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center tabular-nums">
+                              {idx + 1}
                             </span>
-                          )}
-                        </div>
-                        {items.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            disabled={submitting}
-                            title="ลบรายการนี้"
-                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Product Combobox */}
-                      <div>
-                        <ProductCombobox
-                          value={item.productId}
-                          onChange={(prod) => handleSelectProduct(idx, prod)}
-                          initialProduct={item.product}
-                          fallbackProducts={products}
-                          disabled={submitting}
-                        />
-                      </div>
-
-                      {/* Warehouse, Available Stock & Quantity */}
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                        {/* Warehouse Select */}
-                        <div className="sm:col-span-6">
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center justify-between">
-                            <span>คลังสินค้าที่เบิกออก</span>
-                            {item.loadingStock && (
-                              <span className="text-[10px] text-sky-600 flex items-center gap-1">
-                                <RefreshCw className="w-2.5 h-2.5 animate-spin" /> เช็กสต็อก...
+                            <span className="text-xs font-semibold text-slate-800">
+                              {item.product?.partName || 'เลือกสินค้าที่ต้องการเบิก'}
+                            </span>
+                            {item.product?.partNo && (
+                              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                {item.product.partNo}
                               </span>
                             )}
-                          </label>
-                          <select
-                            value={item.warehouseId}
-                            onChange={(e) => handleUpdateItem(idx, { warehouseId: e.target.value })}
-                            disabled={submitting}
-                            className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 bg-white"
-                          >
-                            {item.productDetail && item.productDetail.warehouses.length > 0 ? (
-                              item.productDetail.warehouses.map((w) => (
-                                <option key={w.warehouseId} value={w.warehouseId}>
-                                  {w.warehouseName} (ใช้ได้: {w.quantityAvailable})
-                                </option>
-                              ))
-                            ) : meta?.warehouses ? (
-                              meta.warehouses.map((w) => (
-                                <option key={w.id} value={w.id}>
-                                  {w.name} ({w.code})
-                                </option>
-                              ))
-                            ) : (
-                              <option value="">{t.loading}</option>
+                            {item.product && (
+                              item.product.returnPolicy === 'none' ? (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                  ของสิ้นเปลือง (ไม่ต้องคืน)
+                                </span>
+                              ) : item.product.returnPolicy === 'partial' ? (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                  วัสดุ (เหลือคืนได้)
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                  เครื่องมือ (ต้องคืนครบ)
+                                </span>
+                              )
                             )}
-                          </select>
-                        </div>
-
-                        {/* Available Stock Indicator */}
-                        <div className="sm:col-span-3">
-                          <div className="p-2 bg-slate-50 border border-slate-200 rounded-xl text-center">
-                            <span className="text-[10px] text-slate-500 block">คงเหลือในคลังนี้:</span>
-                            <span
-                              className={`font-mono text-xs font-bold ${
-                                availableInWh <= 0 ? 'text-rose-600' : 'text-emerald-700'
-                              }`}
-                            >
-                              {availableInWh} {item.product?.unitAbbreviation || t.itemsUnit}
-                            </span>
                           </div>
+                          {items.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(idx)}
+                              disabled={submitting}
+                              title="ลบรายการนี้"
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
 
-                        {/* Quantity */}
-                        <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                            จำนวนที่เบิก *
-                          </label>
-                          <div className="relative">
-                            <input
-                              type="number"
-                              step="any"
-                              min="0.001"
-                              placeholder="1"
-                              value={item.quantity}
-                              onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
+                        {/* Product Combobox */}
+                        <div>
+                          <ProductCombobox
+                            value={item.productId}
+                            onChange={(prod) => handleSelectProduct(idx, prod)}
+                            initialProduct={item.product}
+                            fallbackProducts={products}
+                            disabled={submitting}
+                          />
+                        </div>
+
+                        {/* Warehouse, Available Stock & Quantity */}
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                          {/* Warehouse Select */}
+                          <div className="sm:col-span-6">
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center justify-between">
+                              <span>คลังสินค้าที่เบิกออก</span>
+                              {item.loadingStock && (
+                                <span className="text-[10px] text-sky-600 flex items-center gap-1">
+                                  <RefreshCw className="w-2.5 h-2.5 animate-spin" /> เช็กสต็อก...
+                                </span>
+                              )}
+                            </label>
+                            <select
+                              value={item.warehouseId}
+                              onChange={(e) => handleUpdateItem(idx, { warehouseId: e.target.value })}
                               disabled={submitting}
-                              className={`w-full px-2.5 py-1.5 text-xs rounded-xl border focus:outline-none focus:ring-2 font-mono ${
-                                isItemOver
-                                  ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500 bg-rose-50/40 text-rose-800'
-                                  : 'border-slate-300 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800'
-                              }`}
-                            />
-                            <div className="absolute right-2.5 top-1.5 text-[10px] text-slate-400 pointer-events-none">
-                              {item.product?.unitAbbreviation || t.itemsUnit}
+                              className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 bg-white text-slate-800 transition-all"
+                            >
+                              {item.productDetail && item.productDetail.warehouses.length > 0 ? (
+                                item.productDetail.warehouses.map((w) => (
+                                  <option key={w.warehouseId} value={w.warehouseId}>
+                                    {w.warehouseName} (ใช้ได้: {w.quantityAvailable})
+                                  </option>
+                                ))
+                              ) : meta?.warehouses ? (
+                                meta.warehouses.map((w) => (
+                                  <option key={w.id} value={w.id}>
+                                    {w.name} ({w.code})
+                                  </option>
+                                ))
+                              ) : (
+                                <option value="">{t.loading}</option>
+                              )}
+                            </select>
+                          </div>
+
+                          {/* Available Stock Indicator */}
+                          <div className="sm:col-span-3">
+                            <div className="p-2 bg-slate-50/80 border border-slate-200/80 rounded-xl text-center">
+                              <span className="text-[10px] text-slate-500 block">คงเหลือในคลังนี้:</span>
+                              <span
+                                className={`font-mono text-xs font-bold tabular-nums ${
+                                  availableInWh <= 0 ? 'text-rose-600' : 'text-emerald-700'
+                                }`}
+                              >
+                                {availableInWh} {item.product?.unitAbbreviation || t.itemsUnit}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Quantity */}
+                          <div className="sm:col-span-3">
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              จำนวนที่เบิก *
+                            </label>
+                            <div className="relative">
+                              <input
+                                type="number"
+                                step="any"
+                                min="0.001"
+                                placeholder="1"
+                                value={item.quantity}
+                                onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
+                                disabled={submitting}
+                                className={`w-full px-2.5 py-2 pr-12 text-xs rounded-xl border focus:outline-none focus:ring-2 font-mono tabular-nums transition-all ${
+                                  isItemOver
+                                    ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500 bg-rose-50/40 text-rose-800'
+                                    : 'border-slate-200/90 hover:border-slate-300 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800 bg-white'
+                                }`}
+                              />
+                              <div className="absolute right-2.5 top-2 text-[10px] text-slate-400 pointer-events-none">
+                                {item.product?.unitAbbreviation || t.itemsUnit}
+                              </div>
                             </div>
                           </div>
                         </div>
+
+                        {isItemOver && (
+                          <p className="text-[11px] text-rose-600 font-medium pt-1 flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            <span>จำนวนที่เบิก ({itemQtyNum}) เกินสต็อกที่มีอยู่ในคลังนี้ ({availableInWh})</span>
+                          </p>
+                        )}
                       </div>
-
-                      {isItemOver && (
-                        <p className="text-[11px] text-rose-600 font-medium pt-1">
-                          ⚠️ จำนวนที่เบิก ({itemQtyNum}) เกินสต็อกที่มีอยู่ในคลังนี้ ({availableInWh})
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            {/* Summary Bar */}
-            <div className="p-3 bg-rose-50/60 border border-rose-200/80 rounded-2xl flex items-center justify-between text-xs">
-              <div className="flex items-center gap-4 text-rose-900">
-                <span className="flex items-center gap-1 font-medium">
-                  <Hash className="w-3.5 h-3.5 text-rose-600" />
-                  จำนวนรายการ: <b>{items.length} รายการ</b>
-                </span>
-                <span className="flex items-center gap-1 font-medium">
-                  <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
-                  ยอดตัดพัสดุรวม: <b>{totalPieces} หน่วย</b>
-                </span>
-              </div>
-              {hasInvalidStock && (
-                <span className="text-rose-600 font-semibold text-[11px]">
-                  ⚠️ มีบางรายการที่ระบุจำนวนเกินสต็อกคงเหลือ
-                </span>
+              {/* Consumable Notice Banner */}
+              {items.length > 0 && items.every((it) => it.product?.returnPolicy === 'none') && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200/80 rounded-xl flex items-center gap-2.5 text-xs text-emerald-800">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    รายการพัสดุที่เลือกทั้งหมดเป็น<strong>ของสิ้นเปลือง (ใช้แล้วหมดไป)</strong> ระบบจะตัดสต็อกและบันทึกปิดใบเบิกให้อัตโนมัติทันที โดยไม่ต้องทำเรื่องคืนในภายหลัง
+                  </span>
+                </div>
               )}
+
+              {/* Summary Bar */}
+              <div className="p-3.5 bg-rose-50/60 border border-rose-200/70 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-4 text-rose-900 tabular-nums">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <Hash className="w-3.5 h-3.5 text-rose-600" />
+                    จำนวนรายการ: <b>{items.length} รายการ</b>
+                  </span>
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
+                    ยอดตัดพัสดุรวม: <b>{totalPieces} หน่วย</b>
+                  </span>
+                </div>
+                {hasInvalidStock && (
+                  <span className="text-rose-600 font-semibold text-[11px] flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>มีบางรายการที่ระบุจำนวนเกินสต็อกคงเหลือ</span>
+                  </span>
+                )}
+              </div>
             </div>
 
-            {/* Submit Actions */}
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors cursor-pointer"
-                >
-                  {t.cancel}
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    submitting ||
-                    hasInvalidStock ||
-                    items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
-                  }
-                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium transition-all shadow-md shadow-rose-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-                >
-                  {submitting ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>{t.issueSubmitting}</span>
-                    </>
-                  ) : (
-                    <>
-                      <PackageMinus className="w-4 h-4" />
-                      <span>{t.issueConfirmBatch} ({items.length} {t.itemsUnit})</span>
-                    </>
-                  )}
-                </button>
-              </div>
+            {/* Submit Actions Sticky Footer */}
+            <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={submitting}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-sm font-medium transition-colors cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  hasInvalidStock ||
+                  items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
+                }
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>{t.issueSubmitting}</span>
+                  </>
+                ) : (
+                  <>
+                    <PackageMinus className="w-4 h-4" />
+                    <span>{t.issueConfirmBatch} ({items.length} {t.itemsUnit})</span>
+                  </>
+                )}
+              </button>
             </div>
           </form>
         </div>
