@@ -571,7 +571,10 @@ export class PostgresStockRepository {
        FROM movement_history
        WHERE ($1::uuid IS NULL OR "itemId" = $1)
          AND ($2::uuid IS NULL OR "warehouseId" = $2)
-         AND ($3::text IS NULL OR "movementType" = $3)
+         AND ($3::text IS NULL
+            OR "movementType" = $3
+            OR ($3 = 'issue' AND "movementType" IN ('issue', 'requisition'))
+            OR ($3 = 'requisition' AND "movementType" IN ('issue', 'requisition')))
          AND ($4::text IS NULL
            OR "partName" ILIKE $4 ESCAPE '!'
            OR COALESCE("partNo", '') ILIKE $4 ESCAPE '!'
@@ -612,7 +615,10 @@ export class PostgresStockRepository {
        LEFT JOIN core.users AS u ON u.id = COALESCE(ledger.performed_by, ledger.actor)
        WHERE ($1::uuid IS NULL OR COALESCE(ledger.item_id, ledger.part_id) = $1)
          AND ($2::uuid IS NULL OR COALESCE(ledger.warehouse_id, default_wh.id) = $2)
-         AND ($3::text IS NULL OR ledger.movement_type::text = $3)
+         AND ($3::text IS NULL
+           OR ledger.movement_type::text = $3
+           OR ($3 = 'issue' AND ledger.movement_type::text IN ('issue', 'requisition'))
+           OR ($3 = 'requisition' AND ledger.movement_type::text IN ('issue', 'requisition')))
          AND ($4::text IS NULL
            OR item.part_name ILIKE $4 ESCAPE '!'
            OR COALESCE(item.part_no, '') ILIKE $4 ESCAPE '!'
@@ -710,7 +716,7 @@ export class PostgresStockRepository {
         if (row.day === ymd) {
           const q = Number(row.qty);
           if (row.movement_type === 'receipt') receipts += q;
-          else if (row.movement_type === 'issue') issues += q;
+          else if (row.movement_type === 'issue' || row.movement_type === 'requisition') issues += q;
           else if (row.movement_type === 'adjustment') adjustments += q;
         }
       }
