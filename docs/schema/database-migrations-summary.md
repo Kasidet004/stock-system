@@ -156,3 +156,134 @@ flowchart TD
 > 1. **ระดับฐานข้อมูล:** มี CHECK Constraint `quantity_on_hand >= 0` ใน `inventory.stock_balances`
 > 2. **ระดับ Transaction:** ใช้ `SELECT ... FOR UPDATE` ล็อกแถวสินค้าขณะทำรายการเบิก และใช้ `pg_advisory_xact_lock` ในขั้นตอนอนุมัติปรับปรุงสต็อก
 > 3. **ระดับ Business Logic:** ใน `stock-repository` มีการตรวจสอบยอด `quantity_on_hand - quantity_reserved` ล่วงหน้าก่อนส่งคำสั่งตัดยอดเสมอ
+
+---
+
+## 5. คู่มือและตัวอย่างสคริปต์การทำ Migration สู่ระบบจริง (Production Runbook)
+
+เมื่อถึงเวลาที่จะนำระบบขึ้นใช้งานจริง (Production) ร่วมกับฐานข้อมูลหลักของบริษัทที่มาจาก `schema_dump_42with_data.sql` เราจะมีขั้นตอนและตัวอย่างการเขียน/รันคำสั่งดังนี้:
+
+### 5.1 แนวคิดสำคัญ: ทำไมไม่แก้ทับไฟล์ `schema_dump_42with_data.sql` ตรงๆ?
+* `schema_dump_42with_data.sql` คือ **Baseline ดิบจาก ERP** หากเราเอา Text Editor ไปแก้ไฟล์นี้ตรงๆ จะทำให้:
+  1. ย้อนกลับไม่ได้หากเกิดข้อผิดพลาด
+  2. แยกไม่ออกว่าส่วนไหนคือของเดิมจาก ERP และส่วนไหนคือฟีเจอร์ใหม่ที่ทีมเราพัฒนา
+  3. เมื่อ ERP มี Dump 43 หรือ 44 ออกมาในอนาคต จะไม่สามารถ Diff หรืออัปเกรดต่อได้
+
+---
+
+### 5.2 ตัวอย่างการเขียนและลำดับการรัน Migration (2 ทางเลือก)
+
+#### ทางเลือกที่ 1: รันแบบมืออาชีพผ่าน Drizzle ORM (แนะนำสำหรับ Node.js App)
+ไม่ต้องเขียนคำสั่ง SQL ทีละบรรทัดด้วยมือ เพราะไฟล์ `0000` ถึง `0009` ถูกทดสอบและเก็บเวอร์ชันไว้ใน `backend/migrations/` แล้ว:
+
+```powershell
+# ขั้นตอนที่ 1: Restore ฐานข้อมูลสะอาดจาก Dump 42 เข้า PostgreSQL
+psql -U postgres -d stockdb -f docs/schema/schema_dump_42with_data.sql
+
+# ขั้นตอนที่ 2: รันคำสั่ง Migration อัตโนมัติผ่านระบบที่เราเขียนไว้
+cd backend
+npm run db:migrate
+# หรือ: npx drizzle-kit migrate
+```
+
+**เบื้องหลังการทำงาน:**
+Drizzle ORM จะอ่านโฟลเดอร์ `backend/migrations/` และส่งคำสั่ง SQL ไปสร้าง Schema `stock_app`, ตาราง, วิว, ฟังก์ชัน และสิทธิ์ต่าง ๆ ตามลำดับ 0000 → 0009 ทีละสเต็ปแบบ Transaction-safe พร้อมบันทึกลงตาราง Tracking ของ ORM
+
+---
+
+#### ทางเลือกที่ 2: การเขียนสคริปต์ SQL รวมก้อนเดียวสำหรับส่งมอบ DBA / พี่เลี้ยง (`scripts/deploy_stock_app.sql`)
+กรณีพี่เลี้ยงหรือผู้ดูแลฐานข้อมูล (DBA) ขอไฟล์ `.sql` ก้อนเดียวเพื่อไปรันบน Server เอง เราจะเขียนไฟล์แยกต่างหาก (ไม่ทับ 42) โดยมีโครงสร้างตัวอย่างดังนี้:
+
+```sql
+-- =========================================================================
+-- FILE: scripts/deploy_stock_app_v1.sql
+-- DESCRIPTION: ติดตั้งระบบ stock_app เพิ่มเติมบนฐานข้อมูล ERP (Schema 42)
+-- AUTHOR: Cirrus Marine Stock Project Team
+-- =========================================================================
+
+\set ON_ERROR_STOP on
+BEGIN; -- ใช้ Transaction ครอบ หากมีข้อผิดพลาดระบบจะ Rollback ทันที ป้องกันข้อมูลพัง
+
+-- -------------------------------------------------------------------------
+-- 1. สร้าง Schema สำหรับแอปพลิเคชันใหม่ (แยกขาดจาก ERP)
+-- -------------------------------------------------------------------------
+CREATE SCHEMA IF NOT EXISTS stock_app;
+
+-- -------------------------------------------------------------------------
+-- 2. สร้างตารางงานเอกสารหน้าร้าน (ตัวอย่าง: ตารางใบเบิกพัสดุช่าง)
+-- -------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS stock_app.requisitions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    requisition_no VARCHAR(50) NOT NULL UNIQUE,
+    technician_name VARCHAR(100) NOT NULL,
+    department_id UUID REFERENCES core.departments(id),
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by UUID REFERENCES core.users(id)
+);
+
+CREATE TABLE IF NOT EXISTS stock_app.requisition_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    requisition_id UUID NOT NULL REFERENCES stock_app.requisitions(id) ON DELETE CASCADE,
+    item_id UUID NOT NULL REFERENCES inventory.items(id),
+    warehouse_id UUID NOT NULL REFERENCES inventory.warehouses(id),
+    quantity NUMERIC(12, 3) NOT NULL CHECK (quantity > 0),
+    returned_quantity NUMERIC(12, 3) NOT NULL DEFAULT 0,
+    consumed_quantity NUMERIC(12, 3) NOT NULL DEFAULT 0
+);
+
+-- -------------------------------------------------------------------------
+-- 3. สร้าง Security Barrier View สำหรับค้นหาสินค้า (ไม่เปิดเผยต้นทุน)
+-- -------------------------------------------------------------------------
+CREATE OR REPLACE VIEW stock_app.v_chat_stock WITH (security_barrier = true) AS
+SELECT 
+    i.id AS item_id,
+    i.part_no,
+    i.part_name,
+    i.reorder_point,
+    COALESCE(SUM(b.quantity_on_hand - b.quantity_reserved), 0) AS available_quantity
+FROM inventory.items i
+LEFT JOIN inventory.stock_balances b ON b.item_id = i.id
+WHERE i.is_active = true
+GROUP BY i.id, i.part_no, i.part_name, i.reorder_point;
+
+-- -------------------------------------------------------------------------
+-- 4. ตั้งค่าสิทธิ์ความปลอดภัย (Least Privilege)
+-- -------------------------------------------------------------------------
+GRANT USAGE ON SCHEMA stock_app TO app_rw;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA stock_app TO app_rw;
+GRANT SELECT ON ALL TABLES IN SCHEMA stock_app TO app_ro;
+
+-- -------------------------------------------------------------------------
+-- 5. สร้างบัญชีผู้ดูแลระบบเริ่มต้น (Argon2id Hash)
+-- -------------------------------------------------------------------------
+INSERT INTO core.users (id, name, email, is_active)
+VALUES ('f6ec3062-9999-4687-9df4-1eca0de4f4e9', 'Admin Cirrus Marine', 'admin@cirrusmarine.com', true)
+ON CONFLICT (id) DO NOTHING;
+
+COMMIT; -- ยืนยันการติดตั้งเมื่อทุกอย่างสำเร็จ
+```
+
+---
+
+### 5.3 วิธีล้างข้อมูลทดสอบ (Test Data Cleanup) ก่อนส่งมอบ
+หากมีการทดสอบระบบในเครื่องของเราแล้ว แต่ต้องการ "คงโครงสร้างไว้ แต่ล้างรายการเบิก/คืน/ขาย ที่ทดสอบเล่นออกให้หมด":
+
+```sql
+-- รันเฉพาะใน Schema stock_app (ไม่กระทบตารางสินค้าหรือข้อมูลหลักของ ERP)
+TRUNCATE TABLE 
+    stock_app.return_items,
+    stock_app.returns,
+    stock_app.requisition_items,
+    stock_app.requisitions,
+    stock_app.sale_items,
+    stock_app.sales,
+    stock_app.alert_log,
+    stock_app.auth_sessions,
+    stock_app.auth_login_attempts
+CASCADE;
+
+-- ล้างรายการ Ledger เฉพาะที่เกิดขึ้นจากการทดสอบ (ถ้าต้องการให้สต็อกกลับไปเท่า ERP ดั้งเดิม)
+-- DELETE FROM inventory.stock_ledger WHERE remarks LIKE '%TEST%' OR created_at >= '2026-11-20';
+```
+
