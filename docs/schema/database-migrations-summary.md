@@ -1,83 +1,158 @@
-# สรุปประวัติการทำ Database Migration (Database Migrations Summary)
+# สรุปประวัติการทำ Database Migration & สถาปัตยกรรม Schema
 **ระบบจัดการสต็อกสินค้า (Cirrus Marine Stock System)**  
-*เอกสารอ้างอิงโครงสร้างฐานข้อมูลและการเปลี่ยนแปลง (Schema Evolution)*
+*เอกสารสรุปภาพรวมสำหรับอธิบายพี่เลี้ยง / Technical Lead (Database Evolution & Migration Architecture)*
 
 ---
 
-## 1. ภาพรวมโครงสร้างฐานข้อมูล (Database Architecture)
+## 🎯 Executive Summary (สรุปตอบพี่เลี้ยงใน 2 นาที)
 
-ระบบฐานข้อมูลทำงานบน **PostgreSQL 18** โดยแบ่งโครงสร้างออกเป็น 2 ส่วนหลัก เพื่อความปลอดภัยและความเสถียรตามหลัก Non-Destructive Architecture:
+> **คำถาม:** *"โปรเจกต์นี้ Migrate อะไรไปบ้าง ทำไมถึงมี Schema `stock_app` แล้วทำไมบางอย่างยังอยู่ใน `inventory`?"*
 
-1. **ERP Baseline Schemas (ระบบหลักเดิมขององค์กร - ห้ามแก้ไขโครงสร้างเดิมโดยตรง):**
-   * เริ่มต้นจาก `schema_dump_38_improved.sql` และอัปเกรดข้อมูลจริงเป็น `schema_dump_42with_data.sql`
-   * ขอบเขตที่ใช้งาน: 
-     * `inventory` (items, stock_balances, stock_ledger, warehouses, warehouse_locations ฯลฯ)
-     * `core` (users, roles, permissions, departments)
-     * `procurement` (suppliers - อ่านอย่างเดียว)
-   * ตรรกะธุรกิจถูกควบคุมด้วย Trigger ในระดับฐานข้อมูล (เช่น `sync_stock_balance`) และ `stock_ledger` เป็น Append-Only
-2. **Application Schema (`stock_app` - จัดการผ่าน Drizzle ORM):**
-   * สร้างแยกออกมาเฉพาะ เพื่อรองรับฟีเจอร์ใหม่ของเว็บแอปพลิเคชันโดยไม่รบกวนตารางเดิมของระบบ ERP
-   * การเพิ่มตาราง, View, หรือฟังก์ชันใหม่ทั้งหมดจะต้องผ่าน Migration Script ของ Drizzle ORM ในโฟลเดอร์ `backend/migrations/`
+**คำตอบสรุป:**
+1. **ฐานข้อมูลหลักมาจาก ERP (Schema 42):** เราใช้ตารางเดิมของ `inventory` และ `core` โดย**ไม่แก้ไขโครงสร้างเดิมโดยตรง** เพื่อรักษาตรรกะทางบัญชีสต็อก (Accounting & Trigger Integrity) เช่น ข้อมูลพัสดุ (`items`), คลัง (`warehouses`), ยอดสต็อกสะสม (`stock_balances`), สมุดบัญชีคุมสต็อก (`stock_ledger`), และ **ใบปรับปรุงสต็อก (`stock_adjustments`)** เพราะ ERP มี Trigger ตรวจสอบและซิงค์ยอดสต็อกอัตโนมัติอยู่แล้ว
+2. **สร้าง Schema `stock_app` ขึ้นมาใหม่ (แยกสิทธิ์ขาดจาก ERP):** รัน Migration ทั้งหมด **10 ชุด (0000 ถึง 0009)** ผ่าน **Drizzle ORM** เพื่อรองรับฟีเจอร์ใหม่ที่ ERP เดิมไม่มี ได้แก่:
+   * **ระบบใบเบิก-รับคืนพัสดุของช่าง:** (`requisitions`, `requisition_items`, `returns`, `return_items`) พร้อมฟังก์ชันคำนวณวันเกินกำหนด, บันทึกรูปถ่ายหลักฐาน, คืนบางส่วน และตัดของใช้ในงาน (`consumed`)
+   * **ระบบการขายสินค้าหน้าร้าน:** (`sales`, `sale_items`)
+   * **ระบบแจ้งเตือนสต็อกต่ำทางอีเมล:** (`alert_log`) ป้องกันการส่งซ้ำใน 24 ชม.
+   * **ระบบความปลอดภัยและการเข้าใช้งานเว็บ:** (`auth_sessions`, `auth_login_attempts`) สำหรับจัดการ Token และป้องกัน Brute-force
+3. **การเชื่อมโยงข้อมูล:** ทุกครั้งที่มีการเบิก, คืน, ขาย หรือปรับปรุงสต็อก ข้อมูลผลลัพธ์จะวิ่งมาลงที่ **`inventory.stock_ledger`** เสมอ ทำให้ยอดคงเหลือสะสมขององค์กรถูกต้อง 100%
 
 ---
 
-## 2. ลำดับ Migration ทั้งหมดที่รันผ่าน Drizzle ORM
+## 1. การแบ่งหน้าที่ระหว่าง `inventory` (ERP เดิม) กับ `stock_app` (แอปใหม่)
 
-| ลำดับ | ไฟล์ Migration (`.sql`) | วันที่/เวลา | วัตถุประสงค์และสิ่งที่เปลี่ยนแปลง |
-|:---:|:---|:---:|:---|
-| **0000** | `0000_typical_rockslide.sql` | 19 พ.ย. 2569 | **สร้าง Schema `stock_app` & ตารางแจ้งเตือนสต็อกต่ำ**<br>• `CREATE SCHEMA IF NOT EXISTS "stock_app"`<br>• สร้างตาราง `stock_app.alert_log` บันทึกประวัติการส่งอีเมลเตือนสินค้าใกล้หมด (event_id, item_id, warehouse_id, recipient_user_id, quantity_on_hand, reorder_point, delivery_status)<br>• สร้าง Foreign Keys ผูกกับ `inventory.items`, `inventory.warehouses`, `core.users`<br>• สร้าง Unique & B-Tree Indexes ป้องกันส่งอีเมลซ้ำซ้อน |
-| **0001** | `0001_chat-stock-view.sql` | 19 พ.ย. 2569 | **สร้าง Security Barrier View สำหรับค้นหาสินค้า**<br>• สร้าง View `stock_app.v_chat_stock` พร้อมเปิด `WITH (security_barrier = true)`<br>• กรองเฉพาะสินค้าที่ใช้งานอยู่ (`is_active = true`)<br>• **ปิดกั้นข้อมูลอ่อนไหว**: ไม่เปิดเผยต้นทุนสินค้า (`unit_cost`) หรือราคาขายแก่ผู้ใช้ทั่วไป |
-| **0002** | `0002_warehouse-manager-view.sql` | 19 พ.ย. 2569 | **สร้าง View จับคู่คลังสินค้ากับผู้จัดการคลัง**<br>• สร้าง View `stock_app.v_warehouse_managers` เพื่อดึงอีเมลและชื่อของผู้จัดการคลังประจำแต่ละสาขา ใช้ส่งอีเมลแจ้งเตือนสต็อกต่ำ |
-| **0003** | `0003_auth-sessions.sql` | 19 พ.ย. 2569 | **ระบบจัดเก็บเซสชันผู้ใช้ (Authentication Sessions)**<br>• สร้างตาราง `stock_app.auth_sessions`<br>• บันทึก Access Token Hash และ Refresh Token Hash แบบ One-way Hash<br>• รองรับ Silent Token Refresh และการ Revoke Session เมื่อผู้ใช้ออกจากระบบ |
-| **0004** | `0004_auth-session-expiry-index.sql` | 19 พ.ย. 2569 | **เพิ่มประสิทธิภาพ Session Validation**<br>• สร้าง Index `auth_sessions_user_access_expiry_idx` บนคอลัมน์ `(user_id, access_expires_at)` เพื่อให้ตรวจสอบสิทธิ์ได้รวดเร็วระดับ Sub-millisecond |
-| **0005** | `0005_auth-login-lockout.sql` | 19 พ.ย. 2569 | **ระบบป้องกัน Brute-Force Login (Lockout)**<br>• สร้างตาราง `stock_app.auth_login_attempts`<br>• บันทึกจำนวนครั้งที่ล็อกอินผิดพลาด (`failed_attempts`) และเวลาที่ถูกระงับชั่วคราว (`locked_until`) โดยแฮชอีเมลด้วย HMAC-SHA256 ร่วมกับ System Pepper |
-| **0006** | `0006_secure-stock-adjustment-approval.sql` | 19 พ.ย. 2569 | **ฟังก์ชันอนุมัติปรับปรุงสต็อกแบบ Concurrency Safe**<br>• สร้าง Database Role `stock_adjuster` (NOLOGIN)<br>• สร้างฟังก์ชัน `stock_app.approve_stock_adjustment(...)` ทำงานแบบ `SECURITY DEFINER`<br>• ใช้ **Advisory Lock (`pg_advisory_xact_lock`)** ล็อกรายการสินค้าที่ปรับปรุง เพื่อป้องกัน Race Condition เมื่อมีผู้อนุมัติชนกัน |
-| **0007** | `0007_fix-stock-balance-sync.sql` | 19 พ.ย. 2569 | **แก้ไข Trigger การซิงค์ยอดสต็อกคงเหลือ**<br>• ปรับปรุงฟังก์ชัน `inventory.sync_stock_balance()` ของระบบเดิม<br>• ให้ทำ `UPDATE` แถวที่มีอยู่ก่อน และตรวจสอบ CHECK Constraint ก่อน INSERT ป้องกันปัญหาตัดยอดติดลบและการชนกันของ Unique Constraint |
-| **0008** | `0008_chat-stock-equivalent-group.sql` | 19 พ.ย. 2569 | **รองรับการค้นหาสินค้าทดแทน**<br>• อัปเดต View `stock_app.v_chat_stock` ให้ดึงคอลัมน์ `equivalent_group_id` เข้ามาด้วย เพื่อให้ระบบแนะนำสินค้าเทียบเคียง/ทดแทนกันได้ |
-| **0009** | `0009_keen_puppet_master.sql` | 25 พ.ย. 2569 | **ระบบใบเบิกพัสดุ (Requisitions), รับคืน (Returns), และขายสินค้า (Sales)**<br>• สร้างตาราง `stock_app.requisitions` และ `stock_app.requisition_items`<br>• สร้างตาราง `stock_app.returns` และ `stock_app.return_items`<br>• สร้างตาราง `stock_app.sales` และ `stock_app.sale_items`<br>• ผูก Foreign Keys, CHECK constraints, Indexes<br>• กำหนดสิทธิ์ `GRANT SELECT, INSERT, UPDATE, DELETE` ให้กับ Role `app_rw` และ `GRANT SELECT` ให้กับ `app_ro` |
-
----
-
-## 3. การปรับปรุงฟังก์ชันพิเศษเพิ่มเติม (Schema 42 Compatibility & Operations)
-
-นอกจาก Migration หลักของ Drizzle แล้ว ยังมีการปรับปรุง Helper Functions เพื่อให้ระบบทำงานร่วมกับ PostgreSQL Schema 42 ได้อย่างสมบูรณ์:
-
-### 3.1 ฟังก์ชันบันทึกความเคลื่อนไหวสต็อก `stock_app.record_stock_movement`
-* **ที่มา:** ใน Schema 42 ตาราง `inventory.stock_ledger` บังคับ `lot_id`, `movement_type` (Enum: `receipt`, `requisition`, `return`, `sale`, `adjustment`), และ `source_type`
-* **การทำงาน:** สร้างฟังก์ชันแบบ `SECURITY DEFINER` เพื่อรับพารามิเตอร์แล้วแปลงค่าเข้าสู่ `inventory.stock_ledger` โดยอัตโนมัติ พร้อมค้นหา/สร้าง Default Lot ให้ทันที ทำให้การตัดยอดสต็อกเป็นไปอย่าง Atomic ภายใต้ Transaction เดียว
-
-### 3.2 ความเข้ากันได้ของตารางสินค้า `inventory.items` (`part_id` vs `item_id`)
-* ปรับปรุง Trigger ให้คอลัมน์ชื่อเดิม (`id`) และคอลัมน์อ้างอิงสำรองซิงค์ข้อมูลตรงกันเสมอ ไม่ให้เกิดปัญหา Generated Column Constraint ขัดแย้ง
+| หัวข้อ / ข้อมูล | Schema ที่จัดเก็บ | เหตุผลทางสถาปัตยกรรม |
+|---|:---:|---|
+| **สินค้าและพัสดุ** (`items`) | `inventory` | ข้อมูลหลักขององค์กร มีระบบหน่วยนับ (`units`), หมวดหมู่ (`categories`), และแบรนด์ |
+| **ยอดคงเหลือในคลัง** (`stock_balances`) | `inventory` | มี Trigger คอยคำนวณยอด `on_hand` และ `reserved` ห้าม UPDATE ตรงๆ |
+| **สมุดบัญชีคุมสต็อก** (`stock_ledger`) | `inventory` | **Append-Only** เป็นแหล่งความจริงสูงสุดของการเคลื่อนไหวสต็อก (+/-) ทั้งหมด |
+| **ใบปรับปรุงสต็อก** (`stock_adjustments`) | `inventory` | **ใช้ของเดิมของ ERP** เพราะมี Trigger คำนวณผลต่างและตัดยอดเข้า Ledger อัตโนมัติเมื่ออนุมัติ (`approved`) |
+| **ใบเบิกพัสดุสำหรับช่าง** (`requisitions`) | `stock_app` | **สร้างใหม่** เพราะ ERP เดิมไม่มีระบบยืม-คืนของช่าง, ไม่มีระบุช่าง/หน้างาน, และป้องกันชื่อชนกับ `inventory.requisitions` เดิม |
+| **การรับคืนพัสดุ** (`returns`) | `stock_app` | **สร้างใหม่** รองรับการคืนบางส่วน, บันทึกสภาพของ (ดี/ชำรุด/สูญหาย), คำนวณวันเกินกำหนด |
+| **การขายสินค้าหน้าร้าน** (`sales`) | `stock_app` | **สร้างใหม่** เพื่อออกบิลขายและตัดสต็อกได้รวดเร็ว |
+| **ประวัติการส่งอีเมลเตือนสต็อก** (`alert_log`) | `stock_app` | **สร้างใหม่** บันทึกการส่งเมลเตือนและเช็ค Duplicate Suppression ภายใน 24 ชม. |
+| **เซสชันและล็อกเอาต์** (`auth_sessions`) | `stock_app` | **สร้างใหม่** เก็บ Token Hash สำหรับความปลอดภัยของ Web Application |
+| **ป้องกันการสุ่มรหัสผ่าน** (`auth_login_attempts`)| `stock_app` | **สร้างใหม่** นับจำนวนครั้งที่ล็อกอินผิดพลาดเพื่อล็อกบัญชีชั่วคราว |
 
 ---
 
-## 4. สรุปตารางและ View ใน Schema `stock_app` ปัจจุบัน
+## 2. ลำดับ Migration ทั้งหมดที่รันผ่าน Drizzle ORM (`0000` – `0009`)
+
+ทุกไฟล์ถูกสร้างและควบคุมเวอร์ชันผ่าน `drizzle-kit` ในโฟลเดอร์ `backend/migrations/`:
 
 ```
-stock_app/
-├── 📄 Tables (ตารางข้อมูลแอปพลิเคชัน)
-│   ├── auth_sessions           # บันทึกเซสชันผู้ใช้ และ Token Hashes
-│   ├── auth_login_attempts     # ป้องกันการ Brute-force ล็อกอิน
-│   ├── alert_log               # ประวัติการตรวจพบและส่งอีเมลแจ้งเตือนสต็อกต่ำ
-│   ├── requisitions            # หัวเอกสารใบเบิกพัสดุ (REQ-...)
-│   ├── requisition_items      # รายการสินค้าในใบเบิก, จำนวนเบิก, คืนแล้ว, ใช้ในงาน
-│   ├── returns                 # หัวเอกสารการรับคืนพัสดุ (RET-...)
-│   ├── return_items            # รายการที่รับคืนเข้าคลัง และสภาพสินค้า (ดี/ชำรุด/สูญหาย)
-│   ├── sales                   # เอกสารการขายสินค้า
-│   └── sale_items              # รายการสินค้าที่ขายและยอดรวม
-│
-├── 👁️ Views (มุมมองความปลอดภัย)
-│   ├── v_chat_stock            # ข้อมูลสินค้าและสต็อก ปิดบังราคา/ต้นทุน (Security Barrier)
-│   └── v_warehouse_managers    # ข้อมูลจับคู่คลังสินค้ากับผู้จัดการคลังเพื่อส่งอีเมล
-│
-└── ⚙️ Functions (ฟังก์ชันจัดการสต็อก)
-    ├── approve_stock_adjustment # อนุมัติใบปรับสต็อกพร้อม Advisory Lock
-    └── record_stock_movement    # บันทึก Ledger เข้า inventory.stock_ledger แบบมาตรฐาน
+backend/migrations/
+├── 0000_typical_rockslide.sql             # [Phase 1] Schema stock_app & alert_log
+├── 0001_chat-stock-view.sql               # [Phase 1] Security barrier view (v_chat_stock)
+├── 0002_warehouse-manager-view.sql        # [Phase 1] Warehouse manager email view
+├── 0003_auth-sessions.sql                 # [Phase 2] Auth sessions table
+├── 0004_auth-session-expiry-index.sql     # [Phase 2] Performance index for sessions
+├── 0005_auth-login-lockout.sql            # [Phase 2] Brute-force lockout table
+├── 0006_secure-stock-adjustment-approval.sql # [Phase 3] Advisory lock & approve function
+├── 0007_fix-stock-balance-sync.sql        # [Phase 3] Balance sync trigger bugfix
+├── 0008_chat-stock-equivalent-group.sql   # [Phase 4] Equivalent items support
+└── 0009_keen_puppet_master.sql            # [Phase 5] Requisitions, Returns, and Sales
+```
+
+### รายละเอียดแต่ละ Migration:
+
+#### 1. `0000_typical_rockslide.sql`
+* **สิ่งที่ทำ:** `CREATE SCHEMA IF NOT EXISTS "stock_app"` และสร้างตาราง `alert_log`
+* **เหตุผล:** รองรับระบบตรวจสอบสต็อกต่ำและส่งอีเมลแจ้งเตือนอัตโนมัติ โดยบันทึก `event_id`, `item_id`, `warehouse_id`, `quantity_on_hand`, `reorder_point`, และ `delivery_status` พร้อม Index ป้องกันส่งซ้ำ
+
+#### 2. `0001_chat-stock-view.sql` & `0008_chat-stock-equivalent-group.sql`
+* **สิ่งที่ทำ:** สร้าง View `stock_app.v_chat_stock` แบบ `WITH (security_barrier = true)`
+* **เหตุผล:** ป้องกันข้อมูลอ่อนไหว โดยอนุญาตให้ผู้ใช้ทั่วไปหรือแชตบอทค้นหาสินค้าและสต็อกคงเหลือได้ **โดยไม่เปิดเผยราคาต้นทุน (`unit_cost`) หรือราคาขาย** และดึงกลุ่มสินค้าทดแทน (`equivalent_group_id`)
+
+#### 3. `0002_warehouse-manager-view.sql`
+* **สิ่งที่ทำ:** สร้าง View `stock_app.v_warehouse_managers`
+* **เหตุผล:** เชื่อมโยงคลังสินค้ากับอีเมลและชื่อของผู้จัดการคลังประจำสาขา เพื่อใช้เป็นผู้รับอีเมลแจ้งเตือนสต็อกต่ำ
+
+#### 4. `0003_auth-sessions.sql`, `0004`, และ `0005`
+* **สิ่งที่ทำ:** สร้างตาราง `auth_sessions` และ `auth_login_attempts` พร้อม Index วันหมดอายุ
+* **เหตุผล:** ระบบล็อกอินใช้ Opaque Cookie + One-Way Token Hash รองรับการต่ออายุอัตโนมัติ (Silent Refresh), การเตะเซสชันออกเมื่อล็อกเอาต์, และระบบล็อกบัญชีอัตโนมัติเมื่อกรอกรหัสผ่านผิดเกินกำหนด
+
+#### 5. `0006_secure-stock-adjustment-approval.sql`
+* **สิ่งที่ทำ:** สร้าง Role `stock_adjuster` และฟังก์ชัน `stock_app.approve_stock_adjustment(...)`
+* **เหตุผล:** ป้องกันปัญหา Race Condition เมื่อมีผู้อนุมัติปรับปรุงสต็อกชนกัน โดยใช้ **Advisory Lock (`pg_advisory_xact_lock`)** ล็อกรายการสินค้าที่ระดับ Transaction
+
+#### 6. `0007_fix-stock-balance-sync.sql`
+* **สิ่งที่ทำ:** ปรับปรุงฟังก์ชัน Trigger `inventory.sync_stock_balance()`
+* **เหตุผล:** แก้ไขบั๊กของ Trigger เดิมกรณีมีรายการเคลื่อนไหวติดลบ โดยให้ค้นหาและอัปเดตแถวที่มีอยู่เดิมก่อนเพื่อไม่ให้ติดข้อจำกัด CHECK constraint
+
+#### 7. `0009_keen_puppet_master.sql` (ชุดใหญ่)
+* **สิ่งที่ทำ:** สร้างชุดตารางสมบูรณ์สำหรับงานเอกสารหน้าร้าน:
+  * `requisitions` & `requisition_items`: ใบเบิกพัสดุและรายการสินค้า
+  * `returns` & `return_items`: ใบรับคืนพัสดุและรายการของคืน (บันทึกสภาพ ดี/ชำรุด/สูญหาย)
+  * `sales` & `sale_items`: บิลขายสินค้าหน้าร้าน
+  * กำหนดสิทธิ์ Role `app_rw` (สิทธิ์เต็ม) และ `app_ro` (อ่านอย่างเดียว)
+
+---
+
+## 3. แผนภาพแสดงการเชื่อมโยงข้อมูล (Data Flow Architecture)
+
+```mermaid
+flowchart TD
+    subgraph WebApp["🌐 Web Application (Cirrus Marine UI)"]
+        UI_Issue["เบิกสินค้า (Issue / Requisition)"]
+        UI_Return["คืนสินค้า (Return Stock)"]
+        UI_Sale["ขายสินค้า (Record Sale)"]
+        UI_Adj["ปรับปรุงสต็อก (Stock Adjustment)"]
+        UI_Alert["ตรวจสต็อกต่ำ (Low Stock Alert)"]
+    end
+
+    subgraph StockAppSchema["📦 Schema: stock_app (แอปพลิเคชันของเรา)"]
+        T_Req["stock_app.requisitions<br/>& requisition_items"]
+        T_Ret["stock_app.returns<br/>& return_items"]
+        T_Sale["stock_app.sales<br/>& sale_items"]
+        T_Alert["stock_app.alert_log"]
+        T_Auth["stock_app.auth_sessions<br/>& login_attempts"]
+        FN_Move["stock_app.record_stock_movement()"]
+        FN_Approve["stock_app.approve_stock_adjustment()"]
+    end
+
+    subgraph InventorySchema["🏢 Schema: inventory (ERP หลักขององค์กร)"]
+        T_Adj["inventory.stock_adjustments<br/>(ใบปรับสต็อกเดิมของ ERP)"]
+        T_Ledger["inventory.stock_ledger<br/>(สมุดบัญชีคุมสต็อก - Append Only)"]
+        T_Balance["inventory.stock_balances<br/>(ยอดคงเหลือจริงบนชั้นวาง)"]
+        TRG_Sync["Trigger: sync_stock_balance"]
+    end
+
+    UI_Issue --> T_Req
+    UI_Return --> T_Ret
+    UI_Sale --> T_Sale
+    UI_Alert --> T_Alert
+    UI_Adj --> T_Adj
+
+    T_Req -.-> FN_Move
+    T_Ret -.-> FN_Move
+    T_Sale -.-> FN_Move
+    UI_Adj --> FN_Approve
+    FN_Approve --> T_Adj
+
+    FN_Move -->|INSERT movement (-/+)| T_Ledger
+    T_Adj -->|Trigger เมื่อ approved| T_Ledger
+    T_Ledger -->|อัตโนมัติ| TRG_Sync
+    TRG_Sync -->|อัปเดตยอดสุทธิ| T_Balance
 ```
 
 ---
 
-## 5. การตรวจสอบความถูกต้อง (Verification)
+## 4. Mentor Q&A Cheat Sheet (แนวทางการตอบคำถามพี่เลี้ยง)
 
-* ทุกการรัน Migration บันทึกสถานะอยู่ในตาราง `public.__drizzle_migrations`
-* โครงสร้างทั้งหมดผ่านการทดสอบอัตโนมัติด้วย Unit & Integration Tests (Vitest / Node.js test runner) ครอบคลุมทั้ง Authentication, RBAC, Stock Ledger Triggers, และ Concurrency Locks
+### Q1: ทำไมไม่ยุบ `stock_app` ไปใส่ใน `inventory` ให้หมดเลย จะได้มี Schema เดียว?
+> **แนวทางการตอบ:**
+> 1. **ชื่อตารางชนกัน:** ใน `inventory` มีตาราง `requisitions` ของเดิมอยู่แล้ว แต่โครงสร้างเดิมผูกกับงานโปรเจกต์ขนาดใหญ่ ไม่เหมาะกับงานเบิก-จ่ายอะไหล่ซ่อมบำรุงของช่าง
+> 2. **ข้อมูลผิดหมวด:** ตารางความปลอดภัยอย่าง `auth_sessions` และ `login_attempts` ไม่ควรอยู่ใน `inventory` เพราะผิดหลัก Domain-Driven Design (DDD)
+> 3. **ความปลอดภัยของสิทธิ์ (Least Privilege):** ผู้ใช้แอป (`app_rw`) ควรมีสิทธิ์แก้ตารางเฉพาะใน `stock_app` เท่านั้น การไม่ให้สิทธิ์แก้โครงสร้างตารางใน `inventory` เป็นการป้องกันไม่ให้บั๊กของแอปไปทำลายตารางหลักของ ERP
+> 4. **รองรับการอัปเกรดในอนาคต:** หากองค์กร Restore หรืออัปเดตระบบ ERP ตารางใน `stock_app` จะไม่ถูกทับหรือเสียหาย
+
+### Q2: แล้วทำไมใบปรับสต็อก `stock_adjustments` ถึงไปอยู่ใน `inventory` ไม่ได้อยู่ใน `stock_app`?
+> **แนวทางการตอบ:**
+> เพราะระบบ ERP มี Trigger ตรวจสอบและคำนวณยอดสต็อกของ `stock_adjustments` ไว้อยู่แล้วอย่างสมบูรณ์ เราจึงเลือกใช้ตารางเดิมเพื่อให้เป็นไปตามมาตรฐานบัญชีคลังขององค์กร 100% โดยเราเพียงสร้างฟังก์ชัน `stock_app.approve_stock_adjustment` เข้าไปช่วยล็อกแถวด้วย Advisory Lock เพื่อป้องกันการกดอนุมัติชนกัน (Race Condition)
+
+### Q3: ระบบป้องกันสต็อกติดลบและการเบิกของพร้อมกันอย่างไร?
+> **แนวทางการตอบ:**
+> 1. **ระดับฐานข้อมูล:** มี CHECK Constraint `quantity_on_hand >= 0` ใน `inventory.stock_balances`
+> 2. **ระดับ Transaction:** ใช้ `SELECT ... FOR UPDATE` ล็อกแถวสินค้าขณะทำรายการเบิก และใช้ `pg_advisory_xact_lock` ในขั้นตอนอนุมัติปรับปรุงสต็อก
+> 3. **ระดับ Business Logic:** ใน `stock-repository` มีการตรวจสอบยอด `quantity_on_hand - quantity_reserved` ล่วงหน้าก่อนส่งคำสั่งตัดยอดเสมอ
