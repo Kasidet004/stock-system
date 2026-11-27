@@ -862,7 +862,7 @@ export class PostgresStockRepository {
       ),
       this.pool.query<InventorySupplierItem>(
         'SELECT id, name, contact_name AS "contactName", phone, email FROM procurement.suppliers WHERE status = \'active\' OR status IS NULL ORDER BY name ASC',
-      ),
+      ).catch(() => ({ rows: [] as InventorySupplierItem[] })),
     ]);
     return {
       categories: cats.rows,
