@@ -317,3 +317,39 @@ test('POST /api/stock/receive enforces inventory.create permission and records r
   assert.equal(staff.getReceiveCount(), 1);
   await staff.app.close();
 });
+
+test('POST /api/stock/adjustments/:adjustmentId/approve maps PostgreSQL P0001 24-hour expiry to 409 Thai error', async () => {
+  const app = Fastify();
+  await app.register(cookie);
+  await registerStockRoutes(app, {
+    authRepository: {
+      findActiveSession: async (tokenHash: string) => tokenHash === accessTokenHash
+        ? { ...principal, roles: ['admin'], permissions: ['inventory.read', 'inventory.approve'] }
+        : null,
+    },
+    stockService: {} as never,
+    adjustmentService: {
+      createDraft: async () => adjustment,
+      getAdjustment: async () => adjustmentDetail,
+      updateDraftLine: async () => true,
+      listAdjustments: async () => [],
+      approveAdjustment: async () => {
+        const pgErr = new Error('Cannot approve a stock adjustment after its 24-hour expiry') as Error & { code: string };
+        pgErr.code = 'P0001';
+        throw pgErr;
+      },
+    },
+  });
+
+  const res = await app.inject({
+    method: 'POST',
+    url: `/api/stock/adjustments/${adjustment.id}/approve`,
+    cookies: { stock_access: accessToken },
+  });
+
+  assert.equal(res.statusCode, 409);
+  const body = res.json<{ message: string }>();
+  assert.match(body.message, /24 ชั่วโมง/);
+  assert.doesNotMatch(body.message, /24-hour expiry/i);
+  await app.close();
+});

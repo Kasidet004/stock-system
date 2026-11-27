@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
+import { AddProductModal } from './AddProductModal';
 
 export interface ReceiveItemRow {
   rowId: string;
@@ -53,6 +54,11 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
   const [sharedNotes, setSharedNotes] = useState<string>('');
 
   const [items, setItems] = useState<ReceiveItemRow[]>([]);
+
+  // Quick Add Product Modal state
+  const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [newProductTargetRowIndex, setNewProductTargetRowIndex] = useState<number | null>(null);
+  const [initialPartNameForAdd, setInitialPartNameForAdd] = useState('');
 
   const [meta, setMeta] = useState<InventoryMetadata | null>(null);
   const [loadingMeta, setLoadingMeta] = useState(false);
@@ -101,6 +107,18 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
       ]);
     }
   }, [isOpen, preselectedProduct]);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, submitting, onClose]);
 
   if (!isOpen) return null;
 
@@ -162,7 +180,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
       ? meta.suppliers[0].name 
       : 'Dometic Asia Pacific';
     setSupplierName(sup);
-    setSharedNotes('ตรวจรับสินค้าตามใบสั่งซื้อ (Auto-loaded from PO)');
+    setSharedNotes(t.receiveSampleNotes);
 
     if (products.length > 0) {
       const sampleRows: ReceiveItemRow[] = products.slice(0, 2).map((p, i) => ({
@@ -173,7 +191,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         unitCost: p.unitCost ? String(p.unitCost) : '150',
         unitSellPrice: p.unitSellPrice ? String(p.unitSellPrice) : '220',
         lotNumber: `LOT-${dateStr}-${String(i + 1).padStart(2, '0')}`,
-        notes: `รับเข้าล็อต ${String(i + 1).padStart(2, '0')} จาก ${sup}`,
+        notes: `${t.receiveSampleLotNote} ${String(i + 1).padStart(2, '0')} ${t.receiveSampleFrom} ${sup}`,
       }));
       setItems(sampleRows);
     }
@@ -210,7 +228,12 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     setSuccessMessage(null);
 
     if (!selectedWarehouseId) {
-      setError('กรุณาเลือกคลังสินค้าปลายทาง');
+      setError(t.receiveErrSelectWarehouse);
+      return;
+    }
+
+    if (!poNumber.trim()) {
+      setError(t.receiveErrPoRequired);
       return;
     }
 
@@ -218,12 +241,16 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       if (!item.productId) {
-        setError(`กรุณาเลือกสินค้าในรายการที่ ${i + 1}`);
+        setError(`${t.receiveErrSelectProduct} ${i + 1}`);
         return;
       }
       const qtyNum = Number(item.quantity);
       if (isNaN(qtyNum) || qtyNum <= 0) {
-        setError(`รายการที่ ${i + 1}: กรุณาระบุจำนวนที่รับเข้าเป็นตัวเลขมากกว่า 0`);
+        setError(`${t.issueItemNo} ${i + 1}: ${t.receiveErrInvalidQty}`);
+        return;
+      }
+      if (!item.lotNumber.trim()) {
+        setError(`${t.issueItemNo} ${i + 1}: ${t.receiveErrLotRequired}`);
         return;
       }
     }
@@ -249,11 +276,11 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
       const res = await api.receiveStockBatch(payload);
 
       setSuccessMessage(
-        `รับพัสดุเข้าคลังสำเร็จทั้งหมด ${res.result.totalItems} รายการ! (รวม ${totalPieces} ชิ้น)`,
+        `${t.receiveSuccessPrefix} ${res.result.totalItems} ${t.itemsUnit} (${t.total} ${totalPieces} ${t.unitPieces})`,
       );
       onSuccess();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการรับสินค้าเข้าคลัง');
+      setError(err instanceof Error ? err.message : t.receiveErrFallback);
     } finally {
       setSubmitting(false);
     }
@@ -267,8 +294,8 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         }}
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
-          <div className="h-1 w-full bg-teal-600 shrink-0" />
+        <div className="bg-white rounded-xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
+          <div className="h-0.5 w-full bg-teal-600 shrink-0" />
           {/* Header */}
           <div className="px-6 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
@@ -276,9 +303,9 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                 <PackagePlus className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">รับพัสดุเข้าคลัง (Goods Receipt)</h3>
+                <h3 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">{t.receiveBatchTitle}</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  รองรับการรับสินค้าครั้งละหลายรายการ (Batch Receipt)
+                  {t.receiveBatchSubtitle}
                 </p>
               </div>
             </div>
@@ -314,7 +341,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                       onClick={onClose}
                       className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium transition-colors cursor-pointer text-xs ml-auto"
                     >
-                      เสร็จสิ้น / ปิดหน้าต่าง
+                      {t.btnDoneClose}
                     </button>
                   </div>
                 </div>
@@ -322,76 +349,78 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
 
               {/* Document Header Card */}
               <div className="p-4 bg-slate-50/70 border border-slate-200/70 rounded-xl space-y-3.5">
-                <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/70 pb-2">
-                  <FileText className="w-4 h-4 text-teal-600" />
-                  <span>{t.receiveDocHeader}</span>
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5">
+                  <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-teal-600" />
+                    <span>{t.receiveDocHeader}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLoadSamplePo}
+                    className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    title={t.receiveLoadSamplePoTitle}
+                  >
+                    {t.receiveLoadSamplePoBtn}
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   {/* PO Number */}
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                        <FileText className="w-3.5 h-3.5 text-slate-400" />
+                    <div className="flex items-center justify-between gap-1.5 h-6 mb-1.5">
+                      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
+                        <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span>{t.receivePoLabel}</span>
+                        <span className="text-rose-500">*</span>
                       </label>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={handleAutoGeneratePo}
-                          className="text-[10px] text-teal-600 hover:text-teal-700 font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
-                          title="สร้างเลขที่ใบสั่งซื้ออัตโนมัติ"
-                        >
-                          <Sparkles className="w-2.5 h-2.5" />
-                          รันเลข PO
-                        </button>
-                        <span className="text-slate-300">|</span>
-                        <button
-                          type="button"
-                          onClick={handleLoadSamplePo}
-                          className="text-[10px] text-sky-600 hover:text-sky-700 font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
-                          title="จำลองดึงข้อมูลสินค้าทั้งหมดจากใบสั่งซื้อ PO เข้ามาอัตโนมัติ"
-                        >
-                          โหลดตัวอย่าง PO
-                        </button>
-                      </div>
                     </div>
-                    <input
-                      type="text"
-                      placeholder={t.receivePoPlaceholder}
-                      value={poNumber}
-                      onChange={(e) => setPoNumber(e.target.value)}
-                      disabled={submitting}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all font-mono bg-white text-slate-800 placeholder-slate-400"
-                    />
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder={t.receivePoPlaceholder}
+                        value={poNumber}
+                        onChange={(e) => setPoNumber(e.target.value)}
+                        disabled={submitting}
+                        className="w-full h-10 pl-3 pr-24 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all font-mono bg-white text-slate-800 placeholder-slate-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAutoGeneratePo}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/70 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                        title={t.receiveAutoPoTitle}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>{t.receiveAutoPoBtn}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Supplier / Vendor */}
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                        <Truck className="w-3.5 h-3.5 text-slate-400" />
+                    <div className="flex items-center justify-between gap-1.5 h-6 mb-1.5">
+                      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
+                        <Truck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span>{t.receiveSupplierLabel}</span>
                       </label>
                       {meta?.suppliers && meta.suppliers.length > 0 && (
-                        <span className="text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.2 rounded border border-teal-200/60 font-medium">
-                          {meta.suppliers.length} คู่ค้าในระบบ
+                        <span className="text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.5 leading-none rounded border border-teal-200/60 font-semibold whitespace-nowrap shrink-0">
+                          {meta.suppliers.length} {t.receiveSuppliersCountSuffix}
                         </span>
                       )}
                     </div>
                     <input
                       type="text"
                       list="supplier-options-list"
-                      placeholder="พิมพ์ค้นหาหรือเลือกซัพพลายเออร์..."
+                      placeholder={t.receiveSupplierSearchPlaceholder}
                       value={supplierName}
                       onChange={(e) => setSupplierName(e.target.value)}
                       disabled={submitting}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                     />
                     <datalist id="supplier-options-list">
                       {meta?.suppliers?.map((s) => (
                         <option key={s.id} value={s.name}>
-                          {s.contactName ? `${s.name} (ติดต่อ: ${s.contactName})` : s.name}
+                          {s.contactName ? `${s.name} (${t.receiveContactLabel}: ${s.contactName})` : s.name}
                         </option>
                       ))}
                     </datalist>
@@ -399,19 +428,19 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
 
                   {/* Warehouse */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                      <span className="flex items-center gap-1">
-                        <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                    <div className="flex items-center justify-between gap-1.5 h-6 mb-1.5">
+                      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
+                        <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span>{t.receiveWarehouseLabel}</span>
                         <span className="text-rose-500">*</span>
-                      </span>
-                      {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-teal-600" />}
-                    </label>
+                      </label>
+                      {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-teal-600 shrink-0" />}
+                    </div>
                     <select
                       value={selectedWarehouseId}
                       onChange={(e) => setSelectedWarehouseId(e.target.value)}
                       disabled={submitting || loadingMeta}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800"
                     >
                       {meta?.warehouses ? (
                         meta.warehouses.map((w) => (
@@ -434,7 +463,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                     value={sharedNotes}
                     onChange={(e) => setSharedNotes(e.target.value)}
                     disabled={submitting}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                    className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                   />
                 </div>
               </div>
@@ -456,10 +485,10 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                       onClick={handleAutoFillAllLots}
                       disabled={submitting}
                       className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                      title="สร้างและเติมเลขล็อตให้อัตโนมัติทุกรายการในตาราง"
+                      title={t.receiveAutoLotAllTitle}
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                      <span>รันเลขล็อตทุกแถว</span>
+                      <span>{t.receiveAutoLotAllBtn}</span>
                     </button>
                     <button
                       type="button"
@@ -486,7 +515,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             {idx + 1}
                           </span>
                           <span className="text-xs font-semibold text-slate-800">
-                            {item.product?.partName || 'เลือกสินค้า'}
+                            {item.product?.partName || t.receiveSelectProductPlaceholder}
                           </span>
                           {item.product?.partNo && (
                             <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
@@ -499,7 +528,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             type="button"
                             onClick={() => handleRemoveItem(idx)}
                             disabled={submitting}
-                            title="ลบรายการนี้"
+                            title={t.btnRemoveItem}
                             className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -520,6 +549,11 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                           initialProduct={item.product}
                           fallbackProducts={products}
                           disabled={submitting}
+                          onCreateProductRequested={(query) => {
+                            setInitialPartNameForAdd(query);
+                            setNewProductTargetRowIndex(idx);
+                            setShowAddProductModal(true);
+                          }}
                         />
                       </div>
 
@@ -527,9 +561,11 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         {/* Quantity */}
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                            จำนวนรับเข้า *
-                          </label>
+                          <div className="flex items-center justify-between gap-1 h-5 mb-1.5">
+                            <label className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                              {t.receiveQtyFieldLabel} *
+                            </label>
+                          </div>
                           <div className="relative">
                             <input
                               type="number"
@@ -539,9 +575,9 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                               value={item.quantity}
                               onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
                               disabled={submitting}
-                              className="w-full px-2.5 py-2 pr-12 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 tabular-nums bg-white transition-all"
+                              className="w-full h-9 px-2.5 pr-12 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 tabular-nums bg-white transition-all"
                             />
-                            <div className="absolute right-2.5 top-2 text-[10px] text-slate-400 pointer-events-none">
+                            <div className="absolute inset-y-0 right-2.5 flex items-center text-[10px] text-slate-400 pointer-events-none">
                               {item.product?.unitAbbreviation || t.itemsUnit}
                             </div>
                           </div>
@@ -549,36 +585,38 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
 
                         {/* Lot Number */}
                         <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="block text-[11px] font-semibold text-slate-600">
-                              เลขล็อต (Lot No.)
+                          <div className="flex items-center justify-between gap-1 h-5 mb-1.5">
+                            <label className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                              {t.receiveLotFieldLabel} <span className="text-rose-500">*</span>
                             </label>
                             <button
                               type="button"
                               onClick={() => handleGenerateLot(idx)}
                               disabled={submitting}
-                              className="text-[10px] text-teal-600 hover:text-teal-700 font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
-                              title="สร้างเลขล็อตแถวนี้อัตโนมัติ"
+                              className="text-[10px] text-teal-600 hover:text-teal-700 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                              title={t.receiveAutoLotRowTitle}
                             >
-                              <Sparkles className="w-2.5 h-2.5" />
-                              รันเลขอัตโนมัติ
+                              <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                              <span>{t.receiveAutoLotRowBtn}</span>
                             </button>
                           </div>
                           <input
                             type="text"
-                            placeholder="เช่น LOT-261127-01"
+                            placeholder={t.receiveLotPlaceholder}
                             value={item.lotNumber}
                             onChange={(e) => handleUpdateItem(idx, { lotNumber: e.target.value })}
                             disabled={submitting}
-                            className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 bg-white transition-all"
+                            className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 bg-white transition-all"
                           />
                         </div>
 
                         {/* Unit Cost */}
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                            ราคาทุน/หน่วย (฿)
-                          </label>
+                          <div className="flex items-center justify-between gap-1 h-5 mb-1.5">
+                            <label className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                              {t.receiveUnitCostFieldLabel}
+                            </label>
+                          </div>
                           <input
                             type="number"
                             step="any"
@@ -587,15 +625,17 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             value={item.unitCost}
                             onChange={(e) => handleUpdateItem(idx, { unitCost: e.target.value })}
                             disabled={submitting}
-                            className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
+                            className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
                           />
                         </div>
 
                         {/* Unit Sell Price */}
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                            ราคาขาย/หน่วย (฿)
-                          </label>
+                          <div className="flex items-center justify-between gap-1 h-5 mb-1.5">
+                            <label className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                              {t.receiveUnitSellFieldLabel}
+                            </label>
+                          </div>
                           <input
                             type="number"
                             step="any"
@@ -604,7 +644,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             value={item.unitSellPrice}
                             onChange={(e) => handleUpdateItem(idx, { unitSellPrice: e.target.value })}
                             disabled={submitting}
-                            className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
+                            className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
                           />
                         </div>
                       </div>
@@ -618,17 +658,17 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                 <div className="flex items-center gap-4 text-teal-900 tabular-nums">
                   <span className="flex items-center gap-1.5 font-medium">
                     <Hash className="w-3.5 h-3.5 text-teal-600" />
-                    จำนวนรายการ: <b>{items.length} รายการ</b>
+                    {t.summaryItemCount}: <b>{items.length} {t.itemsUnit}</b>
                   </span>
                   <span className="flex items-center gap-1.5 font-medium">
                     <PackagePlus className="w-3.5 h-3.5 text-teal-600" />
-                    ยอดรวมพัสดุ: <b>{totalPieces} หน่วย</b>
+                    {t.receiveTotalUnitsLabel}: <b>{totalPieces} {t.unitUnits}</b>
                   </span>
                 </div>
                 {totalCost > 0 && (
                   <div className="flex items-center gap-1.5 font-semibold text-emerald-800 tabular-nums">
                     <Coins className="w-4 h-4 text-emerald-600" />
-                    <span>มูลค่ารวมต้นทุน:</span>
+                    <span>{t.receiveTotalCostLabel}:</span>
                     <span className="font-mono text-sm font-bold">
                       ฿{totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
@@ -670,6 +710,32 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
             </div>
           </form>
         </div>
+
+        {/* Quick Add Product Modal from Combobox */}
+        <AddProductModal
+          isOpen={showAddProductModal}
+          onClose={() => setShowAddProductModal(false)}
+          initialPartName={initialPartNameForAdd}
+          onSuccess={(created) => {
+            if (newProductTargetRowIndex !== null && items[newProductTargetRowIndex]) {
+              handleUpdateItem(newProductTargetRowIndex, {
+                productId: created.id,
+                product: {
+                  id: created.id,
+                  partName: created.partName,
+                  partNo: created.partNo,
+                  unitCost: created.unitCost,
+                  unitSellPrice: created.unitSellPrice,
+                  unitAbbreviation: created.unitAbbreviation,
+                  isActive: true,
+                } as unknown as Product,
+                unitCost: created.unitCost ? String(created.unitCost) : '',
+                unitSellPrice: created.unitSellPrice ? String(created.unitSellPrice) : '',
+              });
+            }
+            setShowAddProductModal(false);
+          }}
+        />
       </div>,
       document.body,
     )

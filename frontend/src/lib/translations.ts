@@ -486,6 +486,181 @@ export interface Translations {
   receiveItemsCount: string;
   receiveBtnAddProduct: string;
   receiveConfirmBatch: string;
+
+  // Common / Policy / Unit additions
+  returnPolicyNoneShort: string;
+  returnPolicyPartialShort: string;
+  returnPolicyFullShort: string;
+  returnPolicyNoneLong: string;
+  returnPolicyPartialLong: string;
+  returnPolicyFullLong: string;
+  btnRemoveItem: string;
+  btnDoneClose: string;
+  unitPieces: string;
+  unitUnits: string;
+  summaryItemCount: string;
+
+  // ErrorBoundary
+  errBoundaryTitle: string;
+  errBoundaryDesc: string;
+  errBoundaryReload: string;
+  errBoundaryHome: string;
+
+  // LoginPage additions
+  loginErrFallback: string;
+  loginDemoClickHint: string;
+  loginFooterPolicy: string;
+
+  // Movements & Alerts additions
+  movErrLoad: string;
+  alertTotalLogs: string;
+
+  // ProductsPage additions
+  prodErrExport: string;
+  prodErrLoadMeta: string;
+  prodAddSuccessMsg: string;
+  prodAddErrFallback: string;
+  prodAddErrPartNo: string;
+  prodAddErrPartName: string;
+  prodAddErrCategory: string;
+  prodAddErrUnit: string;
+  prodQuickIssueTitle: string;
+  prodQuickIssueBtn: string;
+  prodQuickReceiveTitle: string;
+  prodQuickReceiveBtn: string;
+  prodDetailCodeLabel: string;
+  prodDetailCategoryLabel: string;
+  prodAddPartNoPlaceholder: string;
+  prodAddBarcodePlaceholder: string;
+  prodAddPartNamePlaceholder: string;
+  prodAddItemTypeLabel: string;
+  prodItemTypePart: string;
+  prodItemTypeTool: string;
+  prodItemTypeProduct: string;
+  prodAddReturnPolicyLabel: string;
+  prodAddReturnPolicyHint: string;
+  prodReturnPolicyOptNone: string;
+  prodReturnPolicyOptPartial: string;
+  prodReturnPolicyOptFull: string;
+
+  // AdjustmentsPage additions
+  statusPendingApproval: string;
+  statusRejected: string;
+  adjErrLoadMeta: string;
+  adjErrNotFound: string;
+  adjErrReasonRequired: string;
+  adjErrLinesRequired: string;
+  adjErrSelectProduct: string;
+  adjErrSelectWarehouse: string;
+  adjErrInvalidQty: string;
+  adjErrDuplicateLine: string;
+  adjCreateSuccessPrefix: string;
+  adjErrCreateFallback: string;
+  adjErrUpdateQty: string;
+  adjApproveSuccessPrefix: string;
+  adjErrApproveFallback: string;
+  adjClearSearchTitle: string;
+  adjNoMatchSearch: string;
+  adjQtyPlaceholder: string;
+  adjStatusExpired: string;
+  adjExpiredNoticeTitle: string;
+  adjExpiredNoticeDesc: string;
+
+  // IssueStockModal additions
+  issueErrBorrowerRequired: string;
+  issueErrSelectProduct: string;
+  issueErrSelectWarehouse: string;
+  issueErrInvalidQty: string;
+  issueErrOverStock: string;
+  issueSuccessPrefix: string;
+  issueSuccessTotalDeducted: string;
+  issueErrFallback: string;
+  issueMainWarehouse: string;
+  issueSelectProductPlaceholder: string;
+  issueCheckingStock: string;
+  issueAvailableLabel: string;
+  issueRemainingInWh: string;
+  issueAllConsumableNotice: string;
+  issueTotalDeductUnits: string;
+  issueSomeOverStock: string;
+
+  // ReceiveStockModal additions
+  receiveSampleNotes: string;
+  receiveSampleLotNote: string;
+  receiveSampleFrom: string;
+  receiveErrSelectWarehouse: string;
+  receiveErrSelectProduct: string;
+  receiveErrInvalidQty: string;
+  receiveSuccessPrefix: string;
+  receiveErrFallback: string;
+  receiveLoadSamplePoTitle: string;
+  receiveLoadSamplePoBtn: string;
+  receiveAutoPoTitle: string;
+  receiveAutoPoBtn: string;
+  receiveSuppliersCountSuffix: string;
+  receiveSupplierSearchPlaceholder: string;
+  receiveContactLabel: string;
+  receiveAutoLotAllTitle: string;
+  receiveAutoLotAllBtn: string;
+  receiveSelectProductPlaceholder: string;
+  receiveQtyFieldLabel: string;
+  receiveLotFieldLabel: string;
+  receiveAutoLotRowTitle: string;
+  receiveAutoLotRowBtn: string;
+  receiveUnitCostFieldLabel: string;
+  receiveUnitSellFieldLabel: string;
+  receiveTotalUnitsLabel: string;
+  receiveTotalCostLabel: string;
+  receiveErrPoRequired: string;
+  receiveErrLotRequired: string;
+  quickAddProductFromSearch: string;
+
+  // ReturnStockModal additions
+  returnErrLoadReqs: string;
+  returnErrSelectReq: string;
+  returnErrReturnerRequired: string;
+  returnErrNegativeQty: string;
+  returnErrExceedRemaining: string;
+  returnErrNoItemQty: string;
+  returnErrFallback: string;
+  returnOptBorrower: string;
+  returnOptNoDept: string;
+  returnOptRemaining: string;
+  returnOptOverdueTag: string;
+  returnCompletedBadge: string;
+  returnQuickAllConsumedTitle: string;
+  returnQuickAllConsumedBtn: string;
+  returnQuickAllReturnedTitle: string;
+  returnQuickAllReturnedBtn: string;
+
+  // SaleStockModal additions
+  saleErrCustomerRequired: string;
+  saleErrSelectProduct: string;
+  saleErrInvalidQty: string;
+  saleErrNegativePrice: string;
+  saleErrFallback: string;
+  saleCustomerAddressLabel: string;
+  saleCustomerAddressPlaceholder: string;
+  saleCustomerTaxIdLabel: string;
+  saleCustomerTaxIdPlaceholder: string;
+
+  // ChatPage
+  chatPrompt1: string;
+  chatPrompt2: string;
+  chatPrompt3: string;
+  chatPrompt4: string;
+  chatWelcomeMsg: string;
+  chatResetMsg: string;
+  chatErrFallback: string;
+  chatStatusReady: string;
+  chatSubtitle: string;
+  chatClearTitle: string;
+  chatClearBtn: string;
+  chatToolCallsPrefix: string;
+  chatToolCallsSuffix: string;
+  chatLoadingText: string;
+  chatSuggestedLabel: string;
+  chatInputPlaceholder: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -975,6 +1150,181 @@ export const translations: Record<Language, Translations> = {
     receiveItemsCount: 'รายการสินค้าที่รับเข้า',
     receiveBtnAddProduct: 'เพิ่มสินค้าอีกรายการ',
     receiveConfirmBatch: 'ยืนยันรับเข้า',
+
+    // Common / Policy / Unit additions
+    returnPolicyNoneShort: 'ของสิ้นเปลือง',
+    returnPolicyPartialShort: 'วัสดุเหลือคืน',
+    returnPolicyFullShort: 'เครื่องมือยืม',
+    returnPolicyNoneLong: 'ของสิ้นเปลือง (ไม่ต้องคืน)',
+    returnPolicyPartialLong: 'วัสดุ (เหลือคืนได้)',
+    returnPolicyFullLong: 'เครื่องมือ (ต้องคืนครบ)',
+    btnRemoveItem: 'ลบรายการนี้',
+    btnDoneClose: 'เสร็จสิ้น / ปิดหน้าต่าง',
+    unitPieces: 'ชิ้น',
+    unitUnits: 'หน่วย',
+    summaryItemCount: 'จำนวนรายการ',
+
+    // ErrorBoundary
+    errBoundaryTitle: 'เกิดข้อผิดพลาดในการแสดงผล',
+    errBoundaryDesc: 'ระบบตรวจพบข้อผิดพลาดที่ไม่คาดคิด กรุณาลองรีเฟรชหน้าเว็บ หรือกลับสู่หน้าหลัก',
+    errBoundaryReload: 'รีเฟรชหน้าเว็บ',
+    errBoundaryHome: 'กลับสู่หน้าหลัก',
+
+    // LoginPage additions
+    loginErrFallback: 'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบข้อมูล',
+    loginDemoClickHint: '(คลิกเพื่อกรอกอัตโนมัติ)',
+    loginFooterPolicy: 'เข้าสู่ระบบเฉพาะบุคลากรที่ได้รับสิทธิ์ตามนโยบายองค์กร',
+
+    // Movements & Alerts additions
+    movErrLoad: 'ไม่สามารถโหลดประวัติความเคลื่อนไหวสต็อกได้',
+    alertTotalLogs: 'ประวัติแจ้งเตือนทั้งหมด',
+
+    // ProductsPage additions
+    prodErrExport: 'ดาวน์โหลด Excel ไม่สำเร็จ',
+    prodErrLoadMeta: 'ไม่สามารถโหลดข้อมูลตัวเลือกได้',
+    prodAddSuccessMsg: 'บันทึกเพิ่มสินค้าใหม่สำเร็จเรียบร้อยแล้ว',
+    prodAddErrFallback: 'เกิดข้อผิดพลาดในการบันทึกสินค้า',
+    prodAddErrPartNo: 'กรุณาระบุรหัสสินค้า (Part No.)',
+    prodAddErrPartName: 'กรุณาระบุชื่อสินค้า (Part Name)',
+    prodAddErrCategory: 'กรุณาเลือกหมวดหมู่สินค้า',
+    prodAddErrUnit: 'กรุณาเลือกหน่วยนับสินค้า',
+    prodQuickIssueTitle: 'เบิกจ่ายพัสดุนี้',
+    prodQuickIssueBtn: 'เบิก',
+    prodQuickReceiveTitle: 'รับพัสดุนี้เข้าคลัง',
+    prodQuickReceiveBtn: 'รับเข้า',
+    prodDetailCodeLabel: 'รหัส',
+    prodDetailCategoryLabel: 'หมวดหมู่',
+    prodAddPartNoPlaceholder: 'เช่น STL-SS400-06',
+    prodAddBarcodePlaceholder: 'เช่น 8851234000018',
+    prodAddPartNamePlaceholder: 'เช่น เหล็กแผ่นต่อเรือ SS400 (6x1500x6000 mm)',
+    prodAddItemTypeLabel: 'ชนิดพัสดุ (Item Type)',
+    prodItemTypePart: 'อะไหล่ / พัสดุ (Part)',
+    prodItemTypeTool: 'เครื่องมือช่าง (Tool)',
+    prodItemTypeProduct: 'สินค้าสำเร็จรูป (Product)',
+    prodAddReturnPolicyLabel: 'นโยบายการคืนพัสดุ (Return Policy)',
+    prodAddReturnPolicyHint: 'การคืนของช่าง',
+    prodReturnPolicyOptNone: '🟢 ของสิ้นเปลือง (ใช้แล้วหมดไป / ไม่ต้องคืน)',
+    prodReturnPolicyOptPartial: '🟡 วัสดุใช้งาน (เหลือคืนได้ / ปิดงานได้)',
+    prodReturnPolicyOptFull: '🔴 เครื่องมือยืม (ต้องนำส่งคืนคลังครบ)',
+
+    // AdjustmentsPage additions
+    statusPendingApproval: 'รอการอนุมัติ (Pending)',
+    statusRejected: 'ปฏิเสธ (Rejected)',
+    adjErrLoadMeta: 'ไม่สามารถโหลดข้อมูลสินค้าหรือคลังสินค้าได้',
+    adjErrNotFound: 'ไม่พบเอกสารปรับปรุงสต็อก',
+    adjErrReasonRequired: 'กรุณาระบุเหตุผลการปรับสต็อก',
+    adjErrLinesRequired: 'กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ',
+    adjErrSelectProduct: 'กรุณาเลือกสินค้า',
+    adjErrSelectWarehouse: 'กรุณาเลือกคลังสินค้า',
+    adjErrInvalidQty: 'กรุณาระบุจำนวนใหม่ที่นับได้จริงเป็นตัวเลขมากกว่าหรือเท่ากับ 0 (ทศนิยมไม่เกิน 3 ตำแหน่ง)',
+    adjErrDuplicateLine: 'พบรายการซ้ำในคลังเดียวกันในแบบร่าง',
+    adjCreateSuccessPrefix: 'สร้างเอกสารแบบร่างสำเร็จ',
+    adjErrCreateFallback: 'เกิดข้อผิดพลาดในการสร้างแบบร่าง',
+    adjErrUpdateQty: 'อัปเดตจำนวนไม่สำเร็จ',
+    adjApproveSuccessPrefix: 'อนุมัติเอกสารเรียบร้อยแล้ว สต็อกถูกปรับตามจำนวนใหม่',
+    adjErrApproveFallback: 'การอนุมัติล้มเหลว',
+    adjClearSearchTitle: 'ล้างคำค้นหา',
+    adjNoMatchSearch: 'ไม่พบเอกสารปรับปรุงสต็อกที่ตรงกับเงื่อนไขค้นหา',
+    adjQtyPlaceholder: 'เช่น 48',
+    adjStatusExpired: 'หมดอายุ (>24 ชม.)',
+    adjExpiredNoticeTitle: 'เอกสารแบบร่างนี้หมดอายุแล้ว (เกิน 24 ชั่วโมง)',
+    adjExpiredNoticeDesc: 'ระบบไม่อนุญาตให้อนุมัติใบปรับสต็อกที่สร้างไว้เกิน 24 ชั่วโมง เพื่อป้องกันยอดสต็อกคลาดเคลื่อน กรุณาสร้างแบบร่างใหม่เพื่อดึงยอดคงเหลือล่าสุด',
+
+    // IssueStockModal additions
+    issueErrBorrowerRequired: 'กรุณาระบุชื่อผู้ขอเบิก แผนก หรือช่างผู้รับผิดชอบ',
+    issueErrSelectProduct: 'กรุณาเลือกสินค้าในรายการที่',
+    issueErrSelectWarehouse: 'กรุณาเลือกคลังสินค้าที่ต้องการเบิก',
+    issueErrInvalidQty: 'กรุณาระบุจำนวนที่เบิกเป็นตัวเลขมากกว่า 0',
+    issueErrOverStock: 'จำนวนที่ต้องการเบิกเกินจำนวนคงเหลือที่ใช้ได้ในคลังนี้',
+    issueSuccessPrefix: 'ออกใบเบิกพัสดุสำเร็จ เลขที่',
+    issueSuccessTotalDeducted: 'ตัดยอดรวม',
+    issueErrFallback: 'เกิดข้อผิดพลาดในการเบิกจ่ายพัสดุ',
+    issueMainWarehouse: 'คลังสินค้าหลัก',
+    issueSelectProductPlaceholder: 'เลือกสินค้าที่ต้องการเบิก',
+    issueCheckingStock: 'เช็กสต็อก...',
+    issueAvailableLabel: 'ใช้ได้',
+    issueRemainingInWh: 'คงเหลือในคลังนี้',
+    issueAllConsumableNotice: 'รายการพัสดุที่เลือกทั้งหมดเป็นของสิ้นเปลือง (ใช้แล้วหมดไป) ระบบจะตัดสต็อกและบันทึกปิดใบเบิกให้อัตโนมัติทันที โดยไม่ต้องทำเรื่องคืนในภายหลัง',
+    issueTotalDeductUnits: 'ยอดตัดพัสดุรวม',
+    issueSomeOverStock: 'มีบางรายการที่ระบุจำนวนเกินสต็อกคงเหลือ',
+
+    // ReceiveStockModal additions
+    receiveSampleNotes: 'ตรวจรับสินค้าตามใบสั่งซื้อ (Auto-loaded from PO)',
+    receiveSampleLotNote: 'รับเข้าล็อต',
+    receiveSampleFrom: 'จาก',
+    receiveErrSelectWarehouse: 'กรุณาเลือกคลังสินค้าปลายทาง',
+    receiveErrSelectProduct: 'กรุณาเลือกสินค้าในรายการที่',
+    receiveErrInvalidQty: 'กรุณาระบุจำนวนที่รับเข้าเป็นตัวเลขมากกว่า 0',
+    receiveSuccessPrefix: 'รับพัสดุเข้าคลังสำเร็จทั้งหมด',
+    receiveErrFallback: 'เกิดข้อผิดพลาดในการรับสินค้าเข้าคลัง',
+    receiveLoadSamplePoTitle: 'จำลองดึงข้อมูลสินค้าทั้งหมดจากใบสั่งซื้อ PO เข้ามาอัตโนมัติ',
+    receiveLoadSamplePoBtn: 'โหลดตัวอย่าง PO',
+    receiveAutoPoTitle: 'สร้างเลขที่ใบสั่งซื้ออัตโนมัติ',
+    receiveAutoPoBtn: 'รันเลข PO',
+    receiveSuppliersCountSuffix: 'คู่ค้าในระบบ',
+    receiveSupplierSearchPlaceholder: 'พิมพ์ค้นหาหรือเลือกซัพพลายเออร์...',
+    receiveContactLabel: 'ติดต่อ',
+    receiveAutoLotAllTitle: 'สร้างและเติมเลขล็อตให้อัตโนมัติทุกรายการในตาราง',
+    receiveAutoLotAllBtn: 'รันเลขล็อตทุกแถว',
+    receiveSelectProductPlaceholder: 'เลือกสินค้า',
+    receiveQtyFieldLabel: 'จำนวนรับเข้า',
+    receiveLotFieldLabel: 'เลขล็อต (Lot No.)',
+    receiveAutoLotRowTitle: 'สร้างเลขล็อตแถวนี้อัตโนมัติ',
+    receiveAutoLotRowBtn: 'รันเลขอัตโนมัติ',
+    receiveUnitCostFieldLabel: 'ราคาทุน/หน่วย (฿)',
+    receiveUnitSellFieldLabel: 'ราคาขาย/หน่วย (฿)',
+    receiveTotalUnitsLabel: 'ยอดรวมพัสดุ',
+    receiveTotalCostLabel: 'มูลค่ารวมต้นทุน',
+    receiveErrPoRequired: 'กรุณาระบุเลขที่ใบสั่งซื้อ (PO No.)',
+    receiveErrLotRequired: 'กรุณาระบุเลขล็อต (Lot No.)',
+    quickAddProductFromSearch: 'สร้างสินค้าใหม่',
+
+    // ReturnStockModal additions
+    returnErrLoadReqs: 'ไม่สามารถโหลดรายการใบเบิกได้',
+    returnErrSelectReq: 'กรุณาเลือกใบเบิกที่ต้องการคืน',
+    returnErrReturnerRequired: 'กรุณาระบุชื่อผู้นำส่งคืน',
+    returnErrNegativeQty: 'จำนวนคืนหรือจำนวนที่ใช้ไปต้องไม่ติดลบ',
+    returnErrExceedRemaining: 'ยอดรวม (คืน + ใช้ไป) เกินจำนวนที่ค้างอยู่',
+    returnErrNoItemQty: 'กรุณาระบุจำนวนสินค้าที่คืน หรือจำนวนที่ใช้ไปในงาน อย่างน้อย 1 รายการ',
+    returnErrFallback: 'เกิดข้อผิดพลาดในการบันทึกการรับคืน',
+    returnOptBorrower: 'ผู้เบิก',
+    returnOptNoDept: 'ไม่ระบุฝ่าย',
+    returnOptRemaining: 'ค้าง',
+    returnOptOverdueTag: '[เกินกำหนด]',
+    returnCompletedBadge: 'ครบถ้วนแล้ว (ไม่มีค้างส่งคืน)',
+    returnQuickAllConsumedTitle: 'บันทึกว่าใช้ไปในงานทั้งหมด',
+    returnQuickAllConsumedBtn: 'ใช้หมดแล้ว',
+    returnQuickAllReturnedTitle: 'นำส่งคืนคลังทั้งหมด',
+    returnQuickAllReturnedBtn: 'คืนทั้งหมด',
+
+    // SaleStockModal additions
+    saleErrCustomerRequired: 'กรุณาระบุชื่อลูกค้า หรือบริษัทลูกค้า',
+    saleErrSelectProduct: 'กรุณาเลือกสินค้าในรายการที่',
+    saleErrInvalidQty: 'จำนวนที่ขายต้องมากกว่า 0',
+    saleErrNegativePrice: 'ราคาขายต้องไม่ติดลบ',
+    saleErrFallback: 'เกิดข้อผิดพลาดในการบันทึกการขาย',
+    saleCustomerAddressLabel: 'ที่อยู่ลูกค้า / หน้างานส่งของ',
+    saleCustomerAddressPlaceholder: 'เช่น เลขที่ 123 ท่าเรือแหลมฉบัง ชลบุรี',
+    saleCustomerTaxIdLabel: 'เลขประจำตัวผู้เสียภาษี (Tax ID)',
+    saleCustomerTaxIdPlaceholder: 'เช่น 01055xxxxxxxx',
+
+    // ChatPage
+    chatPrompt1: 'มีสินค้าอะไรที่ใกล้หมดสต็อกบ้างในตอนนี้?',
+    chatPrompt2: 'ตรวจสอบจำนวนสต็อกของลูกปืนหรือสินค้าทดสอบ',
+    chatPrompt3: 'ค้นหารายการสินค้าในหมวดหมู่ที่มีอยู่ในคลัง',
+    chatPrompt4: 'มีสินค้าที่สามารถใช้ทดแทนกันได้หรือไม่?',
+    chatWelcomeMsg: 'สวัสดีครับ! ผมคือผู้ช่วยสต็อกสินค้าอัจฉริยะของ Cirrus Marine คุณสามารถสอบถามข้อมูลจำนวนสินค้าคงเหลือ การค้นหาสินค้า หรือตรวจสอบรายการสินค้าใกล้หมดได้เลยครับ',
+    chatResetMsg: 'เริ่มการสนทนาใหม่เรียบร้อยแล้ว สอบถามข้อมูลสต็อกสินค้าได้เลยครับ',
+    chatErrFallback: 'ขออภัย ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง',
+    chatStatusReady: 'พร้อมใช้งาน',
+    chatSubtitle: 'ผู้ช่วยค้นหาสินค้าและตรวจสอบสต็อกด้วย AI Function Calling',
+    chatClearTitle: 'ล้างประวัติการสนทนา',
+    chatClearBtn: 'ล้างแชต',
+    chatToolCallsPrefix: 'เรียกข้อมูล',
+    chatToolCallsSuffix: 'ครั้ง',
+    chatLoadingText: 'กำลังดึงข้อมูลและประมวลผลคำตอบ...',
+    chatSuggestedLabel: 'คำถามแนะนำ:',
+    chatInputPlaceholder: 'พิมพ์คำถามเกี่ยวกับสินค้า เช่น "มีสินค้าอะไรบ้าง", "สินค้า BRG-001 เหลือเท่าไหร่"...',
   },
 
   en: {
@@ -1463,5 +1813,180 @@ export const translations: Record<Language, Translations> = {
     receiveItemsCount: 'Items Received',
     receiveBtnAddProduct: 'Add Another Item',
     receiveConfirmBatch: 'Confirm Goods Receipt',
+
+    // Common / Policy / Unit additions
+    returnPolicyNoneShort: 'Consumable',
+    returnPolicyPartialShort: 'Returnable Material',
+    returnPolicyFullShort: 'Loaned Tool',
+    returnPolicyNoneLong: 'Consumable (No Return)',
+    returnPolicyPartialLong: 'Material (Partial Return)',
+    returnPolicyFullLong: 'Tool (Full Return)',
+    btnRemoveItem: 'Remove this item',
+    btnDoneClose: 'Done / Close',
+    unitPieces: 'pcs',
+    unitUnits: 'units',
+    summaryItemCount: 'Total Items',
+
+    // ErrorBoundary
+    errBoundaryTitle: 'Display Error Occurred',
+    errBoundaryDesc: 'An unexpected error occurred. Please try refreshing the page or returning to the home screen.',
+    errBoundaryReload: 'Refresh Page',
+    errBoundaryHome: 'Go to Home',
+
+    // LoginPage additions
+    loginErrFallback: 'Sign in failed. Please check your credentials.',
+    loginDemoClickHint: '(click to auto-fill)',
+    loginFooterPolicy: 'Authorized personnel only per corporate security policy',
+
+    // Movements & Alerts additions
+    movErrLoad: 'Failed to load stock movement history',
+    alertTotalLogs: 'Total Alert Logs',
+
+    // ProductsPage additions
+    prodErrExport: 'Failed to download Excel file',
+    prodErrLoadMeta: 'Failed to load inventory options',
+    prodAddSuccessMsg: 'New product added successfully',
+    prodAddErrFallback: 'Failed to save new product',
+    prodAddErrPartNo: 'Product code (Part No.) is required',
+    prodAddErrPartName: 'Product name (Part Name) is required',
+    prodAddErrCategory: 'Category is required',
+    prodAddErrUnit: 'Unit is required',
+    prodQuickIssueTitle: 'Issue this item',
+    prodQuickIssueBtn: 'Issue',
+    prodQuickReceiveTitle: 'Receive this item',
+    prodQuickReceiveBtn: 'Receive',
+    prodDetailCodeLabel: 'Code',
+    prodDetailCategoryLabel: 'Category',
+    prodAddPartNoPlaceholder: 'e.g. STL-SS400-06',
+    prodAddBarcodePlaceholder: 'e.g. 8851234000018',
+    prodAddPartNamePlaceholder: 'e.g. Marine Steel Plate SS400 (6x1500x6000 mm)',
+    prodAddItemTypeLabel: 'Item Type',
+    prodItemTypePart: 'Spare Part / Material (Part)',
+    prodItemTypeTool: 'Tool / Equipment (Tool)',
+    prodItemTypeProduct: 'Finished Product (Product)',
+    prodAddReturnPolicyLabel: 'Return Policy',
+    prodAddReturnPolicyHint: 'Technician return rule',
+    prodReturnPolicyOptNone: '🟢 Consumable (No return required)',
+    prodReturnPolicyOptPartial: '🟡 Material (Partial return / consumable)',
+    prodReturnPolicyOptFull: '🔴 Loaned Tool (Full return required)',
+
+    // AdjustmentsPage additions
+    statusPendingApproval: 'Pending Approval',
+    statusRejected: 'Rejected',
+    adjErrLoadMeta: 'Failed to load products or warehouses',
+    adjErrNotFound: 'Stock adjustment document not found',
+    adjErrReasonRequired: 'Please enter an adjustment reason',
+    adjErrLinesRequired: 'Please add at least 1 item',
+    adjErrSelectProduct: 'Please select a product',
+    adjErrSelectWarehouse: 'Please select a warehouse',
+    adjErrInvalidQty: 'Please enter a valid counted quantity >= 0 (up to 3 decimals)',
+    adjErrDuplicateLine: 'Duplicate product in the same warehouse in draft',
+    adjCreateSuccessPrefix: 'Draft document created',
+    adjErrCreateFallback: 'Failed to create draft adjustment',
+    adjErrUpdateQty: 'Failed to update quantity',
+    adjApproveSuccessPrefix: 'Adjustment approved; stock updated to new counted quantities',
+    adjErrApproveFallback: 'Approval failed',
+    adjClearSearchTitle: 'Clear search',
+    adjNoMatchSearch: 'No stock adjustment documents match your filter',
+    adjQtyPlaceholder: 'e.g. 48',
+    adjStatusExpired: 'Expired (>24h)',
+    adjExpiredNoticeTitle: 'This draft has expired (over 24 hours old)',
+    adjExpiredNoticeDesc: 'Stock adjustments older than 24 hours cannot be approved to prevent balance discrepancies. Please create a new draft to capture current stock balances.',
+
+    // IssueStockModal additions
+    issueErrBorrowerRequired: 'Please enter borrower name, department, or technician',
+    issueErrSelectProduct: 'Please select a product in item #',
+    issueErrSelectWarehouse: 'Please select an issue warehouse',
+    issueErrInvalidQty: 'Please enter an issue quantity greater than 0',
+    issueErrOverStock: 'Requested quantity exceeds available stock in this warehouse',
+    issueSuccessPrefix: 'Requisition issued successfully, No.',
+    issueSuccessTotalDeducted: 'Total deducted',
+    issueErrFallback: 'Failed to issue stock',
+    issueMainWarehouse: 'Primary Warehouse',
+    issueSelectProductPlaceholder: 'Select item to issue',
+    issueCheckingStock: 'Checking stock...',
+    issueAvailableLabel: 'Available',
+    issueRemainingInWh: 'Remaining in this warehouse',
+    issueAllConsumableNotice: 'All selected items are consumables. Stock will be deducted and the requisition will be closed automatically with no return required.',
+    issueTotalDeductUnits: 'Total Deducted',
+    issueSomeOverStock: 'Some items exceed available warehouse stock',
+
+    // ReceiveStockModal additions
+    receiveSampleNotes: 'Goods inspection per Purchase Order (Auto-loaded from PO)',
+    receiveSampleLotNote: 'Received lot',
+    receiveSampleFrom: 'from',
+    receiveErrSelectWarehouse: 'Please select a destination warehouse',
+    receiveErrSelectProduct: 'Please select a product in item #',
+    receiveErrInvalidQty: 'Please enter a receive quantity greater than 0',
+    receiveSuccessPrefix: 'Successfully received',
+    receiveErrFallback: 'Failed to receive stock',
+    receiveLoadSamplePoTitle: 'Load sample items from a demo PO automatically',
+    receiveLoadSamplePoBtn: 'Load Sample PO',
+    receiveAutoPoTitle: 'Auto-generate PO number',
+    receiveAutoPoBtn: 'Auto PO',
+    receiveSuppliersCountSuffix: 'suppliers',
+    receiveSupplierSearchPlaceholder: 'Search or select supplier...',
+    receiveContactLabel: 'Contact',
+    receiveAutoLotAllTitle: 'Auto-generate lot numbers for all rows',
+    receiveAutoLotAllBtn: 'Auto Lot All',
+    receiveSelectProductPlaceholder: 'Select item',
+    receiveQtyFieldLabel: 'Receive Qty',
+    receiveLotFieldLabel: 'Lot No.',
+    receiveAutoLotRowTitle: 'Auto-generate lot number for this row',
+    receiveAutoLotRowBtn: 'Auto',
+    receiveUnitCostFieldLabel: 'Unit Cost (฿)',
+    receiveUnitSellFieldLabel: 'Sell Price/Unit (฿)',
+    receiveTotalUnitsLabel: 'Total Quantity',
+    receiveTotalCostLabel: 'Total Cost Value',
+    receiveErrPoRequired: 'Purchase Order number (PO No.) is required',
+    receiveErrLotRequired: 'Lot number (Lot No.) is required',
+    quickAddProductFromSearch: 'Create new product',
+
+    // ReturnStockModal additions
+    returnErrLoadReqs: 'Failed to load pending requisitions',
+    returnErrSelectReq: 'Please select a requisition to return',
+    returnErrReturnerRequired: 'Please enter the returner name',
+    returnErrNegativeQty: 'Returned or consumed quantity cannot be negative',
+    returnErrExceedRemaining: 'Total (returned + consumed) exceeds remaining balance',
+    returnErrNoItemQty: 'Please enter a returned or consumed quantity for at least 1 item',
+    returnErrFallback: 'Failed to record goods return',
+    returnOptBorrower: 'Borrower',
+    returnOptNoDept: 'No Dept.',
+    returnOptRemaining: 'Remaining',
+    returnOptOverdueTag: '[Overdue]',
+    returnCompletedBadge: 'Completed (Nothing pending)',
+    returnQuickAllConsumedTitle: 'Mark all remaining as consumed',
+    returnQuickAllConsumedBtn: 'All Used',
+    returnQuickAllReturnedTitle: 'Return all remaining to stock',
+    returnQuickAllReturnedBtn: 'Return All',
+
+    // SaleStockModal additions
+    saleErrCustomerRequired: 'Please enter customer or company name',
+    saleErrSelectProduct: 'Please select a product in item #',
+    saleErrInvalidQty: 'Sale quantity must be greater than 0',
+    saleErrNegativePrice: 'Selling price cannot be negative',
+    saleErrFallback: 'Failed to record sale',
+    saleCustomerAddressLabel: 'Customer Address / Delivery Site',
+    saleCustomerAddressPlaceholder: 'e.g. 123 Laem Chabang Port, Chonburi',
+    saleCustomerTaxIdLabel: 'Tax ID',
+    saleCustomerTaxIdPlaceholder: 'e.g. 01055xxxxxxxx',
+
+    // ChatPage
+    chatPrompt1: 'Which products are currently low in stock?',
+    chatPrompt2: 'Check stock levels for bearings or sample items',
+    chatPrompt3: 'Search products by available categories in stock',
+    chatPrompt4: 'Are there any equivalent replacement products?',
+    chatWelcomeMsg: 'Hello! I am the Cirrus Marine AI Stock Assistant. Ask me about stock balances, product searches, or low-stock items.',
+    chatResetMsg: 'Conversation cleared. Feel free to ask anything about inventory.',
+    chatErrFallback: 'Sorry, the service is temporarily unavailable. Please try again.',
+    chatStatusReady: 'Ready',
+    chatSubtitle: 'AI-powered product search and stock assistant via Function Calling',
+    chatClearTitle: 'Clear chat history',
+    chatClearBtn: 'Clear Chat',
+    chatToolCallsPrefix: 'Data queries',
+    chatToolCallsSuffix: 'calls',
+    chatLoadingText: 'Fetching inventory data and preparing answer...',
+    chatSuggestedLabel: 'Suggested questions:',
+    chatInputPlaceholder: 'Ask about products, e.g. "What items are in stock?", "How many BRG-001 left?"...',
   },
 };

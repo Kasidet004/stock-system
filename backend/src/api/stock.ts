@@ -128,8 +128,21 @@ function adjustmentErrorResponse(error: unknown, reply: FastifyReply) {
   const code = typeof error === 'object' && error !== null && 'code' in error
     ? (error as { code: unknown }).code
     : undefined;
+  const dbMessage = typeof error === 'object' && error !== null && 'message' in error && typeof (error as { message: unknown }).message === 'string'
+    ? (error as { message: string }).message
+    : '';
   if (code === 'IV002') return reply.code(409).send({ message: 'จำนวนคงเหลือในคลังไม่เพียงพอสำหรับการตัดยอด' });
   if (code === 'IV003') return reply.code(409).send({ message: 'เอกสารนี้เปลี่ยนแปลงไม่ได้ในสถานะปัจจุบัน' });
+  if (code === 'P0001') {
+    if (/24-hour expiry/i.test(dbMessage)) {
+      return reply.code(409).send({
+        message: 'ไม่สามารถอนุมัติใบปรับปรุงสต็อกได้ เนื่องจากเอกสารหมดอายุเกิน 24 ชั่วโมงแล้ว กรุณาสร้างแบบร่างใหม่',
+      });
+    }
+    if (/insufficient|negative/i.test(dbMessage)) {
+      return reply.code(409).send({ message: 'จำนวนคงเหลือในคลังไม่เพียงพอสำหรับการตัดยอด' });
+    }
+  }
   if (code === '23514') return reply.code(400).send({ message: 'จำนวนสต็อกไม่ถูกต้อง หรือทำให้ยอดคงเหลือติดลบ' });
   if (code === 'IV004' || code === '23503') {
     return reply.code(400).send({ message: 'ข้อมูลคลังสินค้าหรือตำแหน่งจัดเก็บไม่ถูกต้องหรือไม่สอดคล้องกับข้อมูลในระบบ' });

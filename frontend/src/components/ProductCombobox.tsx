@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Check, ChevronDown, RefreshCw, X, Box, Tag } from 'lucide-react';
+import { Search, Check, ChevronDown, RefreshCw, X, Box, Tag, Plus } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Product } from '../types';
 import { useLanguage } from '../context/LanguageContext';
@@ -12,6 +12,7 @@ export interface ProductComboboxProps {
   disabled?: boolean;
   required?: boolean;
   label?: string;
+  onCreateProductRequested?: (query: string) => void;
 }
 
 export const ProductCombobox: React.FC<ProductComboboxProps> = ({
@@ -22,6 +23,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
   disabled = false,
   required = false,
   label,
+  onCreateProductRequested,
 }) => {
   const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
@@ -174,19 +176,19 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
               setTimeout(() => inputRef.current?.focus(), 50);
             }
           }}
-          className={`p-3 bg-slate-50 hover:bg-slate-100/80 border rounded-xl flex items-center justify-between transition-all cursor-pointer ${
-            disabled ? 'opacity-70 cursor-not-allowed border-slate-200' : 'border-slate-300 hover:border-sky-400'
+          className={`p-2.5 bg-slate-50/80 hover:bg-slate-100/70 border rounded-xl flex items-center justify-between transition-all cursor-pointer ${
+            disabled ? 'opacity-70 cursor-not-allowed border-slate-200' : 'border-slate-200/90 hover:border-sky-400'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-600 border border-sky-500/20 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 border border-sky-200/70 flex items-center justify-center shrink-0">
               <Box className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-slate-800 text-sm truncate flex items-center gap-2">
                 <span>{selectedProduct.partName}</span>
                 {selectedProduct.partNo && (
-                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 shrink-0">
+                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 shrink-0">
                     {selectedProduct.partNo}
                   </span>
                 )}
@@ -212,7 +214,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                 type="button"
                 onClick={handleClear}
                 title={t.refresh}
-                className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 rounded-md transition-colors"
+                className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 rounded-md transition-colors cursor-pointer"
               >
                 {t.refresh}
               </button>
@@ -238,13 +240,13 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
             onFocus={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
             placeholder={t.comboboxPlaceholder}
-            className="w-full pl-10 pr-9 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white placeholder-slate-400 text-slate-800"
+            className="w-full pl-10 pr-9 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white placeholder-slate-400 text-slate-800"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -254,50 +256,82 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
 
       {/* Dropdown Results Popover */}
       {isOpen && (
-        <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100 max-h-64 overflow-y-auto">
+        <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xl ring-1 ring-slate-900/5 z-50 overflow-hidden divide-y divide-slate-100 max-h-64 overflow-y-auto">
           {loading && searchResults.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
               <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500" />
               <span>{t.loading}</span>
             </div>
           ) : searchResults.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-400">
-              {t.comboboxNoResults}
+            <div className="p-4 text-center space-y-2.5">
+              <div className="text-xs text-slate-400">{t.comboboxNoResults}</div>
+              {onCreateProductRequested && query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const q = query.trim();
+                    setIsOpen(false);
+                    onCreateProductRequested(q);
+                  }}
+                  className="w-full px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-sky-200"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ {t.quickAddProductFromSearch} "{query.trim()}"</span>
+                </button>
+              )}
             </div>
           ) : (
-            searchResults.map((product, idx) => {
-              const isSelected = selectedProduct?.id === product.id;
-              const isHighlighted = idx === highlightedIndex;
+            <>
+              {searchResults.map((product, idx) => {
+                const isSelected = selectedProduct?.id === product.id;
+                const isHighlighted = idx === highlightedIndex;
 
-              return (
-                <div
-                  key={product.id}
-                  onClick={() => handleSelect(product)}
-                  onMouseEnter={() => setHighlightedIndex(idx)}
-                  className={`p-3 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                    isHighlighted ? 'bg-sky-50/70' : 'hover:bg-slate-50'
-                  } ${isSelected ? 'bg-sky-50 border-l-2 border-sky-500' : ''}`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-xs text-slate-800 truncate flex items-center gap-2">
-                      <span className="truncate">{product.partName}</span>
-                      {product.partNo && (
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0 font-medium">
-                          {product.partNo}
-                        </span>
-                      )}
+                return (
+                  <div
+                    key={product.id}
+                    onClick={() => handleSelect(product)}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    className={`p-3 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                      isHighlighted ? 'bg-sky-50/70' : 'hover:bg-slate-50'
+                    } ${isSelected ? 'bg-sky-50 border-l-2 border-sky-500' : ''}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-xs text-slate-800 truncate flex items-center gap-2">
+                        <span className="truncate">{product.partName}</span>
+                        {product.partNo && (
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0 font-medium">
+                            {product.partNo}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-1 truncate">
+                        {product.categoryName && <span>{t.comboboxCategory}: {product.categoryName}</span>}
+                        {product.categoryName && product.brandName && <span>•</span>}
+                        {product.brandName && <span>{t.comboboxBrand}: {product.brandName}</span>}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-1 truncate">
-                      {product.categoryName && <span>{t.comboboxCategory}: {product.categoryName}</span>}
-                      {product.categoryName && product.brandName && <span>•</span>}
-                      {product.brandName && <span>{t.comboboxBrand}: {product.brandName}</span>}
-                    </div>
+
+                    {isSelected && <Check className="w-4 h-4 text-sky-600 shrink-0" />}
                   </div>
-
-                  {isSelected && <Check className="w-4 h-4 text-sky-600 shrink-0" />}
+                );
+              })}
+              {onCreateProductRequested && query.trim() && (
+                <div className="p-2 bg-slate-50 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q = query.trim();
+                      setIsOpen(false);
+                      onCreateProductRequested(q);
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:text-sky-800 hover:bg-sky-100/70 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ {t.quickAddProductFromSearch} "{query.trim()}"</span>
+                  </button>
                 </div>
-              );
-            })
+              )}
+            </>
           )}
         </div>
       )}
