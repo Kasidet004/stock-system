@@ -900,9 +900,9 @@ export class PostgresStockRepository {
 
       await client.query(
         `INSERT INTO inventory.items
-          (id, part_name, part_no, barcode, item_type, return_policy, unit_cost, unit_sell_price,
+          (id, part_name, part_no, part_code, barcode, item_type, return_policy, unit_cost, unit_sell_price,
            reorder_point, company_id, unit_id, category_id, brand_id, created_by, is_active)
-         VALUES ($1, $2, $3, $4, $5, $6::inventory.return_policy, $7, $8, $9, $10, $11, $12, $13, $14, true)`,
+         VALUES ($1, $2, $3, $3, $4, $5, $6::inventory.return_policy, $7, $8, $9, $10, $11, $12, $13, $14, true)`,
         [
           itemId,
           partName,
