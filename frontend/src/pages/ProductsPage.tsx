@@ -389,11 +389,6 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                             </span>
                           ) : null}
                         </div>
-                        {p.barcode && (
-                          <div className="text-xs font-normal text-slate-400 font-mono mt-0.5 tabular-nums">
-                            Barcode: {p.barcode}
-                          </div>
-                        )}
                       </td>
                       <td className="px-5 py-3.5 text-slate-600 text-xs sm:text-sm">
                         <div>{p.categoryName || '-'}</div>

@@ -42,7 +42,6 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [formData, setFormData] = useState({
     partName: '',
     partNo: '',
-    barcode: '',
     itemType: 'part',
     returnPolicy: 'none' as 'none' | 'partial' | 'full',
     categoryId: '',
@@ -57,12 +56,24 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Load metadata when modal opens
+  // Reset form and load metadata when modal opens
   useEffect(() => {
     if (isOpen) {
       setError(null);
       setSuccessMessage(null);
       setLoadingMeta(true);
+      setFormData({
+        partName: initialPartName || '',
+        partNo: '',
+        itemType: 'part',
+        returnPolicy: 'none',
+        categoryId: meta?.categories[0]?.id || '',
+        unitId: meta?.units[0]?.id || '',
+        brandId: meta?.brands[0]?.id || '',
+        unitCost: '0',
+        unitSellPrice: '0',
+        reorderPoint: '',
+      });
 
       api.getInventoryMeta()
         .then((m) => {
@@ -77,11 +88,23 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         })
         .catch((err) => {
           console.error('Failed to load inventory metadata', err);
-          setError(err instanceof Error ? err.message : 'ไม่สามารถโหลดตัวเลือกหมวดหมู่ได้');
+          setError(err instanceof Error ? err.message : t.prodErrLoadMeta);
         })
         .finally(() => setLoadingMeta(false));
     }
   }, [isOpen, initialPartName]);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, submitting, onClose]);
 
   // Handle Item Type change with Smart Default for Return Policy
   const handleItemTypeChange = (newItemType: string) => {
@@ -121,7 +144,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       const res = await api.createProduct({
         partName: formData.partName.trim(),
         partNo: formData.partNo.trim(),
-        barcode: formData.barcode.trim() || null,
+        barcode: null,
         itemType: formData.itemType,
         returnPolicy: formData.returnPolicy,
         categoryId: formData.categoryId,
@@ -159,27 +182,34 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-white border border-slate-200/90 rounded-2xl shadow-2xl overflow-hidden my-6 flex flex-col max-h-[92vh]">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn overflow-y-auto"
+    >
+      <div className="relative w-full max-w-2xl bg-white border border-slate-200/90 ring-1 ring-slate-900/5 rounded-2xl shadow-2xl overflow-hidden my-6 flex flex-col max-h-[92vh] animate-scale-up">
+        <div className="h-0.5 w-full bg-sky-600 shrink-0" />
         {/* Modal Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-50 via-sky-50/40 to-slate-50 border-b border-slate-200/80 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-600 flex items-center justify-center shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200/70 text-sky-600 flex items-center justify-center shrink-0">
               <PackagePlus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-800 leading-tight">
+              <h3 className="text-base font-bold text-slate-900 leading-tight">
                 {t.prodAddModalTitle}
               </h3>
-              <p className="text-xs text-slate-500">
-                ลงทะเบียนข้อมูลสินค้าหลักเข้าสู่ระบบ (ยอดสต็อกตั้งต้น = 0)
+              <p className="text-xs text-slate-500 mt-0.5">
+                {t.prodAddCatalogSubtitle}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             disabled={submitting}
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -190,13 +220,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           <div className="p-6 space-y-4 overflow-y-auto flex-1">
             {/* Feedback Alerts */}
             {error && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-sm text-rose-700 animate-fade-in">
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-sm text-rose-700 animate-shake">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
                 <span className="flex-1">{error}</span>
               </div>
             )}
             {successMessage && (
-              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2.5 text-sm text-emerald-700 animate-fade-in">
+              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2.5 text-sm text-emerald-700 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
                 <span className="flex-1">{successMessage}</span>
               </div>
@@ -209,34 +239,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               </div>
             ) : (
               <>
-                {/* Part No. & Barcode */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
-                      <span>{t.prodAddPartNo}</span> <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.partNo}
-                      onChange={(e) => setFormData({ ...formData, partNo: e.target.value })}
-                      placeholder={t.prodAddPartNoPlaceholder}
-                      className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
-                      <span>{t.prodAddBarcode}</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.barcode}
-                      onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                      placeholder={t.prodAddBarcodePlaceholder}
-                      className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-mono"
-                    />
-                  </div>
+                {/* Part No. */}
+                <div>
+                  <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
+                    <span>{t.prodAddPartNo}</span> <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.partNo}
+                    onChange={(e) => setFormData({ ...formData, partNo: e.target.value })}
+                    placeholder={t.prodAddPartNoPlaceholder}
+                    className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                  />
                 </div>
 
                 {/* Part Name */}
@@ -398,8 +413,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 <div className="p-3.5 bg-sky-50/60 border border-sky-200/70 rounded-xl flex items-start gap-2.5 text-xs text-sky-800">
                   <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
-                    การบันทึกนี้เป็นการขึ้นทะเบียนสินค้าในระบบ (ยอดคงเหลือเริ่มต้น = 0 ชิ้น) 
-                    เมื่อมีของจริงมาส่ง ให้บันทึกรับเข้าที่เมนู <strong>"รับพัสดุเข้าคลัง"</strong> พร้อมระบุเลขที่ใบสั่งซื้อ (PO) และหมายเลขล็อต (Lot) เพื่อความถูกต้องทางบัญชี
+                    {t.prodAddNoInitialStockNotice}
                   </p>
                 </div>
               </>
