@@ -383,6 +383,14 @@ export interface DailyMovementStat {
   adjustments: number;
 }
 
+export interface MonthlyMovementStat {
+  month: string; // YYYY-MM
+  label: string;
+  receipts: number;
+  issues: number;
+  adjustments: number;
+}
+
 export interface TopMovingItemStat {
   id: string;
   partName: string;
@@ -414,9 +422,60 @@ export interface DashboardStats {
   normalStockItems?: number;
   recentMovements: StockMovementItem[];
   dailyMovements?: DailyMovementStat[];
+  monthlyMovements?: MonthlyMovementStat[];
   topFastMovingItems?: TopMovingItemStat[];
   warehouseDistribution?: WarehouseDistributionStat[];
   categoryDistribution?: CategoryDistributionStat[];
+}
+
+const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+/** Aggregates raw ledger monthly totals into consecutive Asia/Bangkok months ending at referenceDate. */
+export function buildMonthlyMovements(
+  rows: Array<{ month: string; movement_type: string; qty: string }>,
+  referenceDate = new Date(),
+  monthsCount = 12,
+): MonthlyMovementStat[] {
+  const bangkokYm = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(referenceDate);
+  const [refYearStr, refMonthStr] = bangkokYm.split('-');
+  const refYear = Number(refYearStr);
+  const refMonthIndex = Number(refMonthStr) - 1;
+
+  const monthlyMovements: MonthlyMovementStat[] = [];
+  for (let offset = monthsCount - 1; offset >= 0; offset--) {
+    const totalMonths = refYear * 12 + refMonthIndex - offset;
+    const year = Math.floor(totalMonths / 12);
+    const monthIndex = ((totalMonths % 12) + 12) % 12;
+    const ym = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+    const thaiYearShort = String((year + 543) % 100).padStart(2, '0');
+    const label = `${THAI_SHORT_MONTHS[monthIndex]} ${thaiYearShort}`;
+
+    let receipts = 0;
+    let issues = 0;
+    let adjustments = 0;
+
+    for (const row of rows) {
+      if (row.month === ym) {
+        const q = Number(row.qty);
+        if (row.movement_type === 'receipt') receipts += q;
+        else if (row.movement_type === 'issue' || row.movement_type === 'requisition') issues += q;
+        else if (row.movement_type === 'adjustment') adjustments += q;
+      }
+    }
+
+    monthlyMovements.push({
+      month: ym,
+      label,
+      receipts,
+      issues,
+      adjustments,
+    });
+  }
+  return monthlyMovements;
 }
 
 function escapeSearchTerm(value: string): string {
@@ -744,6 +803,19 @@ export class PostgresStockRepository {
       });
     }
 
+    // 1b. Monthly Movements (last 12 months in Asia/Bangkok)
+    const monthlyRes = await this.pool.query<{ month: string; movement_type: string; qty: string }>(
+      `SELECT
+         to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM') AS month,
+         movement_type::text AS movement_type,
+         SUM(ABS(quantity))::numeric(12,3)::text AS qty
+       FROM inventory.stock_ledger
+       WHERE (created_at AT TIME ZONE 'Asia/Bangkok') >= (date_trunc('month', NOW() AT TIME ZONE 'Asia/Bangkok') - INTERVAL '11 months')
+       GROUP BY to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM'), movement_type
+       ORDER BY month ASC`,
+    );
+    const monthlyMovements = buildMonthlyMovements(monthlyRes.rows, now, 12);
+
     // 2. Top Fast-Moving Items
     const topItemsRes = await this.pool.query<{
       id: string;
@@ -840,6 +912,7 @@ export class PostgresStockRepository {
       ...counts,
       recentMovements,
       dailyMovements,
+      monthlyMovements,
       topFastMovingItems,
       warehouseDistribution,
       categoryDistribution,
@@ -1148,6 +1221,15 @@ export class PostgresStockRepository {
       const results: StockReceiptBatchItemResult[] = [];
       const batchId = randomUUID();
 
+      let supplierId: string | null = null;
+      if (input.supplierName?.trim()) {
+        const supRes = await client.query<{ id: string }>(
+          `SELECT id FROM procurement.suppliers WHERE name = $1 LIMIT 1`,
+          [input.supplierName.trim()],
+        );
+        supplierId = supRes.rows[0]?.id || null;
+      }
+
       for (const itemInput of input.items) {
         const warehouseId = itemInput.warehouseId || input.warehouseId;
         if (!warehouseId) {
@@ -1227,8 +1309,34 @@ export class PostgresStockRepository {
         ].filter(Boolean);
         const notes = notesParts.join(' | ');
 
+        let lotId: string | null = null;
+        const lotNo = itemInput.lotNumber?.trim();
+        const poNo = input.poNumber?.trim();
+        if (lotNo && poNo) {
+          const lotRes = await client.query<{ id: string }>(
+            `INSERT INTO inventory.lots (
+               lot_no, po_number, supplier_id, received_by, received_at, note
+             ) VALUES (
+               $1, $2, $3, $4, NOW(), $5
+             )
+             ON CONFLICT (lot_no) DO UPDATE SET
+               po_number = EXCLUDED.po_number,
+               supplier_id = COALESCE(EXCLUDED.supplier_id, inventory.lots.supplier_id),
+               note = COALESCE(EXCLUDED.note, inventory.lots.note)
+             RETURNING id`,
+            [
+              lotNo,
+              poNo,
+              supplierId,
+              input.performedBy,
+              itemInput.notes ? itemInput.notes.trim() : input.notes ? input.notes.trim() : null,
+            ],
+          );
+          lotId = lotRes.rows[0]?.id || null;
+        }
+
         await client.query(
-          `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'receipt'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, $8)`,
+          `SELECT stock_app.record_stock_movement($1, $2, $3, $4, 'receipt'::inventory.movement_type, $5, $6, 'manual'::inventory.movement_reference_type, $7, $8, $9)`,
           [
             movementId,
             itemInput.itemId,
@@ -1238,6 +1346,7 @@ export class PostgresStockRepository {
             effectiveUnitCost,
             input.performedBy,
             notes,
+            lotId,
           ],
         );
 
