@@ -1218,6 +1218,7 @@ export class PostgresStockRepository {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SET LOCAL stock_app.skip_lot_lines_trigger = 'on'");
       const results: StockReceiptBatchItemResult[] = [];
       const batchId = randomUUID();
 
@@ -1333,6 +1334,21 @@ export class PostgresStockRepository {
             ],
           );
           lotId = lotRes.rows[0]?.id || null;
+
+          if (lotId) {
+            await client.query(
+              `INSERT INTO inventory.lot_lines (
+                 lot_id, part_id, quantity, cost_per_unit, selling_price_snapshot
+               ) VALUES ($1, $2, $3, $4, $5)`,
+              [
+                lotId,
+                itemInput.itemId,
+                quantityNum,
+                effectiveUnitCost,
+                effectiveSellPrice ?? 0,
+              ],
+            );
+          }
         }
 
         await client.query(

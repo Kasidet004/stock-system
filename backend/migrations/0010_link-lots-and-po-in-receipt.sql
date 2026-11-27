@@ -1,7 +1,32 @@
 -- Migration: 0010_link-lots-and-po-in-receipt.sql
--- Description: Update stock_app.record_stock_movement to support exact lot_id linkage and maintain backward compatibility
+-- Description: Update stock_app.record_stock_movement and inventory.lot_lines_post_ledger to support exact lot and lot_lines recording without double-counting
 
--- 11-parameter function with explicit lot_id, warehouse_id, and notes
+-- 1. Update lot_lines trigger function to respect app transaction control
+CREATE OR REPLACE FUNCTION inventory.lot_lines_post_ledger()
+RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_received_by uuid;
+BEGIN
+  -- When receipt is managed directly by application transaction, bypass trigger to prevent duplicate stock ledger entries
+  IF current_setting('stock_app.skip_lot_lines_trigger', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT received_by INTO v_received_by FROM inventory.lots WHERE id = NEW.lot_id;
+
+  INSERT INTO inventory.stock_ledger (
+    part_id, lot_id, movement_type, quantity,
+    source_document_type, source_document_id, source_document_line_id, actor
+  ) VALUES (
+    NEW.part_id, NEW.lot_id, 'receipt', NEW.quantity,
+    'lot', NEW.lot_id, NEW.id, v_received_by
+  );
+  RETURN NEW;
+END;
+$$;
+
+-- 2. 11-parameter function with explicit lot_id, warehouse_id, and notes
 CREATE OR REPLACE FUNCTION stock_app.record_stock_movement(
   p_movement_id uuid,
   p_item_id uuid,
@@ -89,7 +114,7 @@ BEGIN
 END;
 $function$;
 
--- 10-parameter overload forwarding to 11-parameter function
+-- 3. 10-parameter overload forwarding to 11-parameter function
 CREATE OR REPLACE FUNCTION stock_app.record_stock_movement(
   p_movement_id uuid,
   p_item_id uuid,
