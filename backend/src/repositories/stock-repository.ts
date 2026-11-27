@@ -24,11 +24,20 @@ export interface InventoryWarehouseItem {
   code: string;
 }
 
+export interface InventorySupplierItem {
+  id: string;
+  name: string;
+  contactName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
 export interface InventoryMetadata {
   categories: InventoryCategoryItem[];
   units: InventoryUnitItem[];
   brands: InventoryBrandItem[];
   warehouses: InventoryWarehouseItem[];
+  suppliers?: InventorySupplierItem[];
 }
 
 export interface CreateProductInput {
@@ -838,7 +847,7 @@ export class PostgresStockRepository {
   }
 
   async getInventoryMetadata(): Promise<InventoryMetadata> {
-    const [cats, units, brands, warehouses] = await Promise.all([
+    const [cats, units, brands, warehouses, suppliers] = await Promise.all([
       this.pool.query<InventoryCategoryItem>(
         'SELECT id, name, code FROM inventory.item_categories ORDER BY name ASC',
       ),
@@ -851,12 +860,16 @@ export class PostgresStockRepository {
       this.pool.query<InventoryWarehouseItem>(
         'SELECT id, name, code FROM inventory.warehouses WHERE status = \'active\' OR status IS NULL ORDER BY name ASC',
       ),
+      this.pool.query<InventorySupplierItem>(
+        'SELECT id, name, contact_name AS "contactName", phone, email FROM procurement.suppliers WHERE status = \'active\' OR status IS NULL ORDER BY name ASC',
+      ),
     ]);
     return {
       categories: cats.rows,
       units: units.rows,
       brands: brands.rows,
       warehouses: warehouses.rows,
+      suppliers: suppliers.rows,
     };
   }
 

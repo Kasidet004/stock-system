@@ -202,11 +202,20 @@ export interface InventoryWarehouseItem {
   code: string;
 }
 
+export interface InventorySupplierItem {
+  id: string;
+  name: string;
+  contactName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
 export interface InventoryMetadata {
   categories: InventoryCategoryItem[];
   units: InventoryUnitItem[];
   brands: InventoryBrandItem[];
   warehouses: InventoryWarehouseItem[];
+  suppliers?: InventorySupplierItem[];
 }
 
 export interface CreateProductPayload {

@@ -16,6 +16,7 @@ import {
   Trash2,
   Hash,
   Coins,
+  Sparkles,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
 
@@ -144,6 +145,58 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     );
   };
 
+  // Smart Helpers: Auto-Generate PO, Load Sample PO, and Generate Lots
+  const handleAutoGeneratePo = () => {
+    const d = new Date();
+    const dateStr = d.toISOString().slice(0, 10).replace(/-/g, '');
+    const randomSuffix = Math.floor(100 + Math.random() * 900);
+    setPoNumber(`PO-${dateStr}-${randomSuffix}`);
+  };
+
+  const handleLoadSamplePo = () => {
+    const d = new Date();
+    const dateStr = d.toISOString().slice(2, 10).replace(/-/g, '');
+    setPoNumber(`PO-2026-${Math.floor(100 + Math.random() * 900)}`);
+
+    const sup = meta?.suppliers && meta.suppliers.length > 0 
+      ? meta.suppliers[0].name 
+      : 'Dometic Asia Pacific';
+    setSupplierName(sup);
+    setSharedNotes('ตรวจรับสินค้าตามใบสั่งซื้อ (Auto-loaded from PO)');
+
+    if (products.length > 0) {
+      const sampleRows: ReceiveItemRow[] = products.slice(0, 2).map((p, i) => ({
+        rowId: Math.random().toString(36).slice(2, 9),
+        productId: p.id,
+        product: p,
+        quantity: String((i + 1) * 10),
+        unitCost: p.unitCost ? String(p.unitCost) : '150',
+        unitSellPrice: p.unitSellPrice ? String(p.unitSellPrice) : '220',
+        lotNumber: `LOT-${dateStr}-${String(i + 1).padStart(2, '0')}`,
+        notes: `รับเข้าล็อต ${String(i + 1).padStart(2, '0')} จาก ${sup}`,
+      }));
+      setItems(sampleRows);
+    }
+  };
+
+  const handleGenerateLot = (index: number) => {
+    const d = new Date();
+    const dateStr = d.toISOString().slice(2, 10).replace(/-/g, '');
+    const lot = `LOT-${dateStr}-${String(index + 1).padStart(2, '0')}`;
+    handleUpdateItem(index, { lotNumber: lot });
+  };
+
+  const handleAutoFillAllLots = () => {
+    const d = new Date();
+    const dateStr = d.toISOString().slice(2, 10).replace(/-/g, '');
+    setItems((prev) =>
+      prev.map((it, idx) => ({
+        ...it,
+        lotNumber: `LOT-${dateStr}-${String(idx + 1).padStart(2, '0')}`,
+      }))
+    );
+  };
+
   // Totals calculations
   const totalPieces = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
   const totalCost = items.reduce(
@@ -212,18 +265,19 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
+          <div className="h-1 w-full bg-teal-600 shrink-0" />
           {/* Header */}
-          <div className="px-6 py-4 bg-gradient-to-r from-emerald-900 via-teal-800 to-slate-900 text-white flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
+          <div className="px-6 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200/70 flex items-center justify-center text-teal-600 shrink-0">
                 <PackagePlus className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-base tracking-tight">รับพัสดุเข้าคลัง (Goods Receipt)</h3>
-                <p className="text-xs text-emerald-200/80">
+                <h3 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">รับพัสดุเข้าคลัง (Goods Receipt)</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
                   รองรับการรับสินค้าครั้งละหลายรายการ (Batch Receipt)
                 </p>
               </div>
@@ -232,301 +286,364 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Form Body */}
-          <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
-            {error && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-start gap-2.5 animate-shake">
-                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                <div className="font-medium">{error}</div>
-              </div>
-            )}
-
-            {successMessage && (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl text-xs space-y-2.5 animate-fadeIn">
-                <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div className="font-semibold text-sm">{successMessage}</div>
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
+            <div className="p-6 space-y-5 overflow-y-auto flex-1">
+              {error && (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-start gap-2.5 animate-shake">
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <div className="font-medium">{error}</div>
                 </div>
-                <div className="flex items-center gap-2 pt-2 border-t border-emerald-200/80">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-white font-medium transition-colors cursor-pointer text-xs ml-auto"
-                  >
-                    เสร็จสิ้น / ปิดหน้าต่าง
-                  </button>
+              )}
+
+              {successMessage && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl text-xs space-y-2.5 animate-fadeIn">
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div className="font-semibold text-sm">{successMessage}</div>
+                  </div>
+                  <div className="flex items-center gap-2 pt-2 border-t border-emerald-200/80">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium transition-colors cursor-pointer text-xs ml-auto"
+                    >
+                      เสร็จสิ้น / ปิดหน้าต่าง
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Document Header Card */}
-            <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-2xl space-y-3.5">
-              <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/80 pb-2">
-                <FileText className="w-4 h-4 text-teal-600" />
-                <span>{t.receiveDocHeader}</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* PO Number */}
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <FileText className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{t.receivePoLabel}</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t.receivePoPlaceholder}
-                    value={poNumber}
-                    onChange={(e) => setPoNumber(e.target.value)}
-                    disabled={submitting}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono bg-white"
-                  />
+              {/* Document Header Card */}
+              <div className="p-4 bg-slate-50/70 border border-slate-200/70 rounded-xl space-y-3.5">
+                <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/70 pb-2">
+                  <FileText className="w-4 h-4 text-teal-600" />
+                  <span>{t.receiveDocHeader}</span>
                 </div>
 
-                {/* Supplier / Vendor */}
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-                    <Truck className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{t.receiveSupplierLabel}</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t.receiveSupplierPlaceholder}
-                    value={supplierName}
-                    onChange={(e) => setSupplierName(e.target.value)}
-                    disabled={submitting}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all bg-white"
-                  />
-                </div>
-
-                {/* Warehouse */}
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center justify-between">
-                    <span className="flex items-center gap-1">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{t.receiveWarehouseLabel}</span>
-                      <span className="text-rose-500">*</span>
-                    </span>
-                    {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-teal-600" />}
-                  </label>
-                  <select
-                    value={selectedWarehouseId}
-                    onChange={(e) => setSelectedWarehouseId(e.target.value)}
-                    disabled={submitting || loadingMeta}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all bg-white"
-                  >
-                    {meta?.warehouses ? (
-                      meta.warehouses.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name} ({w.code})
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">{t.loading}</option>
-                    )}
-                  </select>
-                </div>
-              </div>
-
-              {/* Shared Notes */}
-              <div>
-                <input
-                  type="text"
-                  placeholder={t.receiveNotesPlaceholder}
-                  value={sharedNotes}
-                  onChange={(e) => setSharedNotes(e.target.value)}
-                  disabled={submitting}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all bg-white placeholder-slate-400"
-                />
-              </div>
-            </div>
-
-            {/* Line Items Section */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-800">
-                    {t.receiveItemsCount} ({items.length} {t.itemsUnit})
-                  </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-semibold">
-                    {t.total} {totalPieces} {t.itemsUnit}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  disabled={submitting}
-                  className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t.receiveBtnAddProduct}</span>
-                </button>
-              </div>
-
-              {/* Item Cards List */}
-              <div className="space-y-3">
-                {items.map((item, idx) => (
-                  <div
-                    key={item.rowId}
-                    className="p-3.5 bg-white border border-slate-200 hover:border-slate-300 rounded-2xl shadow-sm space-y-3 transition-all"
-                  >
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center">
-                          {idx + 1}
-                        </span>
-                        <span className="text-xs font-semibold text-slate-700">
-                          {item.product?.partName || 'เลือกสินค้า'}
-                        </span>
-                        {item.product?.partNo && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                            {item.product.partNo}
-                          </span>
-                        )}
-                      </div>
-                      {items.length > 1 && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* PO Number */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                        <FileText className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{t.receivePoLabel}</span>
+                      </label>
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => handleRemoveItem(idx)}
-                          disabled={submitting}
-                          title="ลบรายการนี้"
-                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          onClick={handleAutoGeneratePo}
+                          className="text-[10px] text-teal-600 hover:text-teal-700 font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
+                          title="สร้างเลขที่ใบสั่งซื้ออัตโนมัติ"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Sparkles className="w-2.5 h-2.5" />
+                          รันเลข PO
                         </button>
+                        <span className="text-slate-300">|</span>
+                        <button
+                          type="button"
+                          onClick={handleLoadSamplePo}
+                          className="text-[10px] text-sky-600 hover:text-sky-700 font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
+                          title="จำลองดึงข้อมูลสินค้าทั้งหมดจากใบสั่งซื้อ PO เข้ามาอัตโนมัติ"
+                        >
+                          โหลดตัวอย่าง PO
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder={t.receivePoPlaceholder}
+                      value={poNumber}
+                      onChange={(e) => setPoNumber(e.target.value)}
+                      disabled={submitting}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all font-mono bg-white text-slate-800 placeholder-slate-400"
+                    />
+                  </div>
+
+                  {/* Supplier / Vendor */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                        <Truck className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{t.receiveSupplierLabel}</span>
+                      </label>
+                      {meta?.suppliers && meta.suppliers.length > 0 && (
+                        <span className="text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.2 rounded border border-teal-200/60 font-medium">
+                          {meta.suppliers.length} คู่ค้าในระบบ
+                        </span>
                       )}
                     </div>
+                    <input
+                      type="text"
+                      list="supplier-options-list"
+                      placeholder="พิมพ์ค้นหาหรือเลือกซัพพลายเออร์..."
+                      value={supplierName}
+                      onChange={(e) => setSupplierName(e.target.value)}
+                      disabled={submitting}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                    />
+                    <datalist id="supplier-options-list">
+                      {meta?.suppliers?.map((s) => (
+                        <option key={s.id} value={s.name}>
+                          {s.contactName ? `${s.name} (ติดต่อ: ${s.contactName})` : s.name}
+                        </option>
+                      ))}
+                    </datalist>
+                  </div>
 
-                    {/* Product Combobox */}
-                    <div>
-                      <ProductCombobox
-                        value={item.productId}
-                        onChange={(prod) => {
-                          handleUpdateItem(idx, {
-                            productId: prod?.id || '',
-                            product: prod,
-                          });
-                        }}
-                        initialProduct={item.product}
-                        fallbackProducts={products}
-                        disabled={submitting}
-                      />
-                    </div>
+                  {/* Warehouse */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                      <span className="flex items-center gap-1">
+                        <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{t.receiveWarehouseLabel}</span>
+                        <span className="text-rose-500">*</span>
+                      </span>
+                      {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-teal-600" />}
+                    </label>
+                    <select
+                      value={selectedWarehouseId}
+                      onChange={(e) => setSelectedWarehouseId(e.target.value)}
+                      disabled={submitting || loadingMeta}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800"
+                    >
+                      {meta?.warehouses ? (
+                        meta.warehouses.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} ({w.code})
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">{t.loading}</option>
+                      )}
+                    </select>
+                  </div>
+                </div>
 
-                    {/* Quantity & Lot & Prices */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      {/* Quantity */}
+                {/* Shared Notes */}
+                <div>
+                  <input
+                    type="text"
+                    placeholder={t.receiveNotesPlaceholder}
+                    value={sharedNotes}
+                    onChange={(e) => setSharedNotes(e.target.value)}
+                    disabled={submitting}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                  />
+                </div>
+              </div>
+
+              {/* Line Items Section */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      {t.receiveItemsCount} ({items.length} {t.itemsUnit})
+                    </span>
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200/70 text-teal-700 font-semibold tabular-nums">
+                      {t.total} {totalPieces} {t.itemsUnit}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAutoFillAllLots}
+                      disabled={submitting}
+                      className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                      title="สร้างและเติมเลขล็อตให้อัตโนมัติทุกรายการในตาราง"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                      <span>รันเลขล็อตทุกแถว</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAddItem}
+                      disabled={submitting}
+                      className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{t.receiveBtnAddProduct}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Item Cards List */}
+                <div className="space-y-3">
+                  {items.map((item, idx) => (
+                    <div
+                      key={item.rowId}
+                      className="p-4 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl shadow-sm space-y-3 transition-all"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-800">
+                            {item.product?.partName || 'เลือกสินค้า'}
+                          </span>
+                          {item.product?.partNo && (
+                            <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                              {item.product.partNo}
+                            </span>
+                          )}
+                        </div>
+                        {items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(idx)}
+                            disabled={submitting}
+                            title="ลบรายการนี้"
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Product Combobox */}
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          จำนวนรับเข้า *
-                        </label>
-                        <div className="relative">
+                        <ProductCombobox
+                          value={item.productId}
+                          onChange={(prod) => {
+                            handleUpdateItem(idx, {
+                              productId: prod?.id || '',
+                              product: prod,
+                            });
+                          }}
+                          initialProduct={item.product}
+                          fallbackProducts={products}
+                          disabled={submitting}
+                        />
+                      </div>
+
+                      {/* Quantity & Lot & Prices */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {/* Quantity */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            จำนวนรับเข้า *
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="number"
+                              step="any"
+                              min="0.001"
+                              placeholder="1"
+                              value={item.quantity}
+                              onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
+                              disabled={submitting}
+                              className="w-full px-2.5 py-2 pr-12 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 tabular-nums bg-white transition-all"
+                            />
+                            <div className="absolute right-2.5 top-2 text-[10px] text-slate-400 pointer-events-none">
+                              {item.product?.unitAbbreviation || t.itemsUnit}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Lot Number */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[11px] font-semibold text-slate-600">
+                              เลขล็อต (Lot No.)
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateLot(idx)}
+                              disabled={submitting}
+                              className="text-[10px] text-teal-600 hover:text-teal-700 font-medium hover:underline flex items-center gap-0.5 cursor-pointer"
+                              title="สร้างเลขล็อตแถวนี้อัตโนมัติ"
+                            >
+                              <Sparkles className="w-2.5 h-2.5" />
+                              รันเลขอัตโนมัติ
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="เช่น LOT-261127-01"
+                            value={item.lotNumber}
+                            onChange={(e) => handleUpdateItem(idx, { lotNumber: e.target.value })}
+                            disabled={submitting}
+                            className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 bg-white transition-all"
+                          />
+                        </div>
+
+                        {/* Unit Cost */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            ราคาทุน/หน่วย (฿)
+                          </label>
                           <input
                             type="number"
                             step="any"
-                            min="0.001"
-                            placeholder="1"
-                            value={item.quantity}
-                            onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
+                            min="0"
+                            placeholder="0.00"
+                            value={item.unitCost}
+                            onChange={(e) => handleUpdateItem(idx, { unitCost: e.target.value })}
                             disabled={submitting}
-                            className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800"
+                            className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
                           />
-                          <div className="absolute right-2.5 top-1.5 text-[10px] text-slate-400 pointer-events-none">
-                            {item.product?.unitAbbreviation || t.itemsUnit}
-                          </div>
+                        </div>
+
+                        {/* Unit Sell Price */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            ราคาขาย/หน่วย (฿)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            placeholder="0.00"
+                            value={item.unitSellPrice}
+                            onChange={(e) => handleUpdateItem(idx, { unitSellPrice: e.target.value })}
+                            disabled={submitting}
+                            className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
+                          />
                         </div>
                       </div>
-
-                      {/* Lot Number */}
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          เลขล็อต (Lot No.)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="เช่น LOT-2026-01"
-                          value={item.lotNumber}
-                          onChange={(e) => handleUpdateItem(idx, { lotNumber: e.target.value })}
-                          disabled={submitting}
-                          className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-300"
-                        />
-                      </div>
-
-                      {/* Unit Cost */}
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          ราคาทุน/หน่วย (฿)
-                        </label>
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          placeholder="0.00"
-                          value={item.unitCost}
-                          onChange={(e) => handleUpdateItem(idx, { unitCost: e.target.value })}
-                          disabled={submitting}
-                          className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-300"
-                        />
-                      </div>
-
-                      {/* Unit Sell Price */}
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          ราคาขาย/หน่วย (฿)
-                        </label>
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          placeholder="0.00"
-                          value={item.unitSellPrice}
-                          onChange={(e) => handleUpdateItem(idx, { unitSellPrice: e.target.value })}
-                          disabled={submitting}
-                          className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-300"
-                        />
-                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {/* Summary Bar */}
-            <div className="p-3 bg-teal-50/60 border border-teal-200/80 rounded-2xl flex items-center justify-between text-xs">
-              <div className="flex items-center gap-4 text-teal-900">
-                <span className="flex items-center gap-1 font-medium">
-                  <Hash className="w-3.5 h-3.5 text-teal-600" />
-                  จำนวนรายการ: <b>{items.length} รายการ</b>
-                </span>
-                <span className="flex items-center gap-1 font-medium">
-                  <PackagePlus className="w-3.5 h-3.5 text-teal-600" />
-                  ยอดรวมพัสดุ: <b>{totalPieces} หน่วย</b>
-                </span>
-              </div>
-              {totalCost > 0 && (
-                <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                  <Coins className="w-4 h-4 text-emerald-600" />
-                  <span>มูลค่ารวมต้นทุน:</span>
-                  <span className="font-mono text-sm font-bold">
-                    ฿{totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              {/* Summary Bar */}
+              <div className="p-3.5 bg-teal-50/60 border border-teal-200/70 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-4 text-teal-900 tabular-nums">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <Hash className="w-3.5 h-3.5 text-teal-600" />
+                    จำนวนรายการ: <b>{items.length} รายการ</b>
+                  </span>
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <PackagePlus className="w-3.5 h-3.5 text-teal-600" />
+                    ยอดรวมพัสดุ: <b>{totalPieces} หน่วย</b>
                   </span>
                 </div>
-              )}
+                {totalCost > 0 && (
+                  <div className="flex items-center gap-1.5 font-semibold text-emerald-800 tabular-nums">
+                    <Coins className="w-4 h-4 text-emerald-600" />
+                    <span>มูลค่ารวมต้นทุน:</span>
+                    <span className="font-mono text-sm font-bold">
+                      ฿{totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Submit Actions */}
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
+            {/* Submit Actions Sticky Footer */}
+            <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-sm font-medium transition-colors cursor-pointer"
               >
                 {t.cancel}
               </button>
@@ -536,7 +653,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                   submitting ||
                   items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
                 }
-                className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium transition-all shadow-md shadow-teal-600/20 flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 {submitting ? (
                   <>
