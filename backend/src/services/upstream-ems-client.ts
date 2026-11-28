@@ -46,6 +46,32 @@ export class UpstreamEmsClient {
   }
 
   /**
+   * ยืนยันตัวตนกับระบบ EMS จริง (Remote Authentication)
+   * ส่ง username และ password ไปตรวจสอบกับ Cloud พี่เลี้ยงโดยตรง
+   */
+  public async verifyCredentials(username: string, password: string): Promise<{ valid: boolean; user?: any }> {
+    try {
+      const response = await fetch(`${this.baseUrl}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ username, password }),
+      });
+
+      if (!response.ok) {
+        return { valid: false };
+      }
+
+      const data = await response.json() as { accessToken: string; user?: any };
+      return { valid: true, user: data.user };
+    } catch (err) {
+      console.warn('Upstream EMS verifyCredentials error:', err instanceof Error ? err.message : err);
+      return { valid: false };
+    }
+  }
+
+  /**
    * ดึง Access Token ผ่านการล็อกอินอัตโนมัติ
    */
   private async getAccessToken(): Promise<string> {

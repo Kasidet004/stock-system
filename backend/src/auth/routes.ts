@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { hashLoginIdentifier, isAllowedEmailDomain, normalizeEmail } from './policy.js';
 import { verifyPassword } from './password.js';
 import type { AuthRepository, SessionPrincipal } from './repository.js';
+import { UpstreamEmsClient } from '../services/upstream-ems-client.js';
 
 const ACCESS_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -84,9 +85,24 @@ export async function registerAuthRoutes(app: FastifyInstance, options: AuthRout
     const candidate = await options.repository.findLoginCandidate(email);
     const isEmail = identifier.includes('@');
     const allowed = !isEmail || isAllowedEmailDomain(email, options.allowedEmailDomains);
-    const valid = candidate?.active === true && candidate.passwordHash !== null && allowed
+    let valid = candidate?.active === true && candidate.passwordHash !== null && allowed
       ? await verify(candidate.passwordHash, parsed.data.password)
       : false;
+
+    // Remote Upstream EMS Authentication Fallback
+    // หากรหัสในเครื่องไม่ตรง ให้ลองยืนยันกับเซิร์ฟเวอร์จริงของพี่เลี้ยง
+    if (!valid && candidate) {
+      try {
+        const emsClient = new UpstreamEmsClient();
+        const remoteAuth = await emsClient.verifyCredentials(identifier, parsed.data.password);
+        if (remoteAuth.valid) {
+          valid = true;
+        }
+      } catch (err) {
+        // Ignore upstream network errors and fallback to normal rejection
+      }
+    }
+
     if (!valid || !candidate) {
       await options.repository.recordFailedLogin(emailHash);
       await options.repository.recordLogin(candidate?.userId ?? null, false, requestIp(request));
