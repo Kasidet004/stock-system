@@ -7,6 +7,8 @@ import type {
 } from '../repositories/stock-repository.js';
 import { buildStockCatalogExcel } from '../notifications/excelBuilder.js';
 
+import { UpstreamEmsClient } from './upstream-ems-client.js';
+
 export const createProductSchema = z.object({
   partName: z.string().trim().min(1, 'กรุณาระบุชื่อสินค้า').max(255),
   partNo: z.string().trim().min(1, 'กรุณาระบุรหัสสินค้า').max(100),
@@ -216,7 +218,14 @@ export type RecordSaleInputSchema = z.infer<typeof recordSaleSchema>;
 
 /** Coordinates validated stock queries without changing database quantities. */
 export class StockService {
-  constructor(private readonly repository: PostgresStockRepository) {}
+  private readonly upstreamClient: UpstreamEmsClient;
+
+  constructor(
+    private readonly repository: PostgresStockRepository,
+    upstreamClient?: UpstreamEmsClient,
+  ) {
+    this.upstreamClient = upstreamClient || new UpstreamEmsClient();
+  }
 
   searchProducts(filters: ProductSearchInput) {
     const repositoryFilters: ProductSearchFilters = {
@@ -273,8 +282,27 @@ export class StockService {
     return this.repository.getInventoryMetadata();
   }
 
-  createProduct(creatorId: string, input: CreateProductInputSchema) {
-    return this.repository.createProduct(creatorId, input);
+  async createProduct(creatorId: string, input: CreateProductInputSchema) {
+    const product = await this.repository.createProduct(creatorId, input);
+
+    // If Upstream EMS sync is enabled, sync in background (Safe Mode guards this)
+    if (this.upstreamClient.isSyncEnabled() && input.companyId) {
+      this.upstreamClient.syncCreateItem({
+        description: input.partName,
+        partCode: input.partNo,
+        companyId: input.companyId,
+        categoryId: input.categoryId,
+        unitId: input.unitId,
+        brandId: input.brandId,
+        unitPrice: input.unitSellPrice || 0,
+        returnPolicy: input.returnPolicy || 'none',
+        createdBy: creatorId,
+      }).catch((err) => {
+        console.warn('Background Upstream EMS Sync Failed:', err);
+      });
+    }
+
+    return product;
   }
 
   issueStock(performedBy: string, input: StockIssueInputSchema) {

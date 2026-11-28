@@ -1,0 +1,127 @@
+/**
+ * Upstream EMS API Client
+ * เชื่อมต่อกับระบบ EMS API จริง (https://api.cirrusmarine.site/api/v1/ems)
+ * รองรับ Safe Mode (EMS_SYNC_ENABLED) เพื่อป้องกันการส่งข้อมูลทดสอบเข้าไปกวนฐานข้อมูลจริง
+ */
+
+export interface UpstreamEmsConfig {
+  baseUrl?: string;
+  username?: string;
+  password?: string;
+  syncEnabled?: boolean;
+}
+
+export interface UpstreamCreateItemInput {
+  description: string;
+  partCode: string;
+  companyId: string;
+  categoryId: string;
+  unitId: string;
+  brandId?: string | null;
+  unitPrice: number;
+  returnPolicy: 'full' | 'partial' | 'none';
+  createdBy: string;
+}
+
+export class UpstreamEmsClient {
+  private baseUrl: string;
+  private username: string;
+  private password: string;
+  private syncEnabled: boolean;
+  private accessToken: string | null = null;
+  private tokenExpiresAt: number = 0;
+
+  constructor(config?: UpstreamEmsConfig) {
+    this.baseUrl = (config?.baseUrl || process.env.EMS_API_BASE_URL || 'https://api.cirrusmarine.site/api/v1/ems').replace(/\/+$/, '');
+    this.username = config?.username || process.env.EMS_API_USERNAME || 'admin';
+    this.password = config?.password || process.env.EMS_API_PASSWORD || 'cirrusadmin2019';
+    this.syncEnabled = config?.syncEnabled ?? (process.env.EMS_SYNC_ENABLED === 'true');
+  }
+
+  /**
+   * ตรวจสอบว่าเปิดโหมด Sync ไปยังระบบจริงหรือไม่
+   */
+  public isSyncEnabled(): boolean {
+    return this.syncEnabled;
+  }
+
+  /**
+   * ดึง Access Token ผ่านการล็อกอินอัตโนมัติ
+   */
+  private async getAccessToken(): Promise<string> {
+    const now = Date.now();
+    if (this.accessToken && this.tokenExpiresAt > now + 60_000) {
+      return this.accessToken;
+    }
+
+    const response = await fetch(`${this.baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        username: this.username,
+        password: this.password,
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Upstream EMS Login Failed [${response.status}]: ${errText}`);
+    }
+
+    const data = await response.json() as { accessToken: string };
+    this.accessToken = data.accessToken;
+    // Set expiry to 23 hours from now (JWT typically valid for 24h)
+    this.tokenExpiresAt = now + 23 * 60 * 60 * 1000;
+    return this.accessToken;
+  }
+
+  /**
+   * ส่งคำขอสร้างสินค้าไปยัง EMS จริง (จะทำงานเฉพาะเมื่อเปิด EMS_SYNC_ENABLED=true)
+   */
+  public async syncCreateItem(item: UpstreamCreateItemInput): Promise<{ id?: string; synced: boolean }> {
+    if (!this.syncEnabled) {
+      // Safe Mode: ไม่ส่งไปฐานข้อมูลจริง
+      return { synced: false };
+    }
+
+    try {
+      const token = await this.getAccessToken();
+
+      // Ensure partCode has no spaces or dashes as required by upstream regex
+      const cleanPartCode = item.partCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || `ITEM${Date.now()}`;
+
+      const response = await fetch(`${this.baseUrl}/inventory/items`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          description: item.description,
+          partCode: cleanPartCode,
+          companyId: item.companyId,
+          categoryId: item.categoryId,
+          unitId: item.unitId,
+          brandId: item.brandId || item.companyId, // Upstream requires UUID
+          unitPrice: item.unitPrice,
+          returnPolicy: item.returnPolicy,
+          createdBy: item.createdBy,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.warn(`Upstream EMS Sync Warning [${response.status}]: ${errorBody}`);
+        return { synced: false };
+      }
+
+      const resData = await response.json() as { id?: string };
+      return { id: resData.id, synced: true };
+    } catch (error) {
+      console.warn('Upstream EMS Sync Error:', error instanceof Error ? error.message : error);
+      return { synced: false };
+    }
+  }
+}
