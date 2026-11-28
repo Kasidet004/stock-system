@@ -14,6 +14,9 @@ export interface Product {
   barcode: string | null;
   itemType: string;
   returnPolicy?: 'full' | 'partial' | 'none' | string | null;
+  companyId?: string | null;
+  companyCode?: string | null;
+  companyName?: string | null;
   categoryId?: string | null;
   categoryName: string | null;
   brandId?: string | null;
@@ -36,6 +39,7 @@ export interface UpdateProductPayload {
   partNo?: string;
   itemType?: 'part' | 'product' | 'service' | 'tool';
   returnPolicy?: 'full' | 'partial' | 'none';
+  companyId?: string;
   categoryId?: string;
   unitId?: string;
   brandId?: string | null;
@@ -250,7 +254,15 @@ export interface InventorySupplierItem {
   email?: string | null;
 }
 
+export interface InventoryCompanyItem {
+  id: string;
+  name: string;
+  code: string;
+  barcodeLetter?: string | null;
+}
+
 export interface InventoryMetadata {
+  companies: InventoryCompanyItem[];
   categories: InventoryCategoryItem[];
   units: InventoryUnitItem[];
   brands: InventoryBrandItem[];
@@ -264,6 +276,7 @@ export interface CreateProductPayload {
   barcode?: string | null;
   itemType?: string;
   returnPolicy?: 'full' | 'partial' | 'none';
+  companyId?: string;
   categoryId: string;
   unitId: string;
   brandId?: string | null;

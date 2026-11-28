@@ -119,6 +119,7 @@ export const api = {
   // Products & Stock
   async searchProducts(params?: {
     q?: string;
+    companyId?: string;
     categoryId?: string;
     brandId?: string;
     stockStatus?: string;
@@ -127,6 +128,7 @@ export const api = {
   }): Promise<{ items: Product[]; limit: number; offset: number }> {
     const query = new URLSearchParams();
     if (params?.q) query.set('q', params.q);
+    if (params?.companyId) query.set('companyId', params.companyId);
     if (params?.categoryId) query.set('categoryId', params.categoryId);
     if (params?.brandId) query.set('brandId', params.brandId);
     if (params?.stockStatus && params.stockStatus !== 'all') query.set('stockStatus', params.stockStatus);

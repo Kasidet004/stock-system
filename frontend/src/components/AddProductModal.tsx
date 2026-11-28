@@ -44,6 +44,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     partNo: '',
     itemType: 'part',
     returnPolicy: 'none' as 'none' | 'partial' | 'full',
+    companyId: '',
     categoryId: '',
     unitId: '',
     brandId: '',
@@ -67,6 +68,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         partNo: '',
         itemType: 'part',
         returnPolicy: 'none',
+        companyId: meta?.companies?.find((c) => c.code === 'CM')?.id || meta?.companies?.[0]?.id || '',
         categoryId: meta?.categories[0]?.id || '',
         unitId: meta?.units[0]?.id || '',
         brandId: meta?.brands[0]?.id || '',
@@ -81,6 +83,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           setFormData((prev) => ({
             ...prev,
             partName: initialPartName || prev.partName,
+            companyId: prev.companyId || m.companies?.find((c) => c.code === 'CM')?.id || m.companies?.[0]?.id || '',
             categoryId: prev.categoryId || m.categories[0]?.id || '',
             unitId: prev.unitId || m.units[0]?.id || '',
             brandId: prev.brandId || m.brands[0]?.id || '',
@@ -147,6 +150,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         barcode: null,
         itemType: formData.itemType,
         returnPolicy: formData.returnPolicy,
+        companyId: formData.companyId || undefined,
         categoryId: formData.categoryId,
         unitId: formData.unitId,
         brandId: formData.brandId || null,
@@ -306,6 +310,25 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       <option value="full">{t.prodReturnPolicyOptFull}</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Company Selection */}
+                <div>
+                  <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
+                    <span>สังกัดบริษัท (Company)</span> <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={formData.companyId}
+                    onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
+                    className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
+                  >
+                    {meta?.companies?.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.code} - {c.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Category, Unit, Brand */}

@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 
+export interface InventoryCompanyItem {
+  id: string;
+  name: string;
+  code: string;
+  barcodeLetter?: string | null;
+}
+
 export interface InventoryCategoryItem {
   id: string;
   name: string;
@@ -33,6 +40,7 @@ export interface InventorySupplierItem {
 }
 
 export interface InventoryMetadata {
+  companies: InventoryCompanyItem[];
   categories: InventoryCategoryItem[];
   units: InventoryUnitItem[];
   brands: InventoryBrandItem[];
@@ -46,6 +54,7 @@ export interface CreateProductInput {
   barcode?: string | null | undefined;
   itemType?: string | undefined;
   returnPolicy?: 'full' | 'partial' | 'none' | undefined;
+  companyId?: string | undefined;
   categoryId: string;
   unitId: string;
   brandId?: string | null | undefined;
@@ -300,6 +309,7 @@ export interface StockReceiptBatchResult {
 
 export interface ProductSearchFilters {
   q?: string | undefined;
+  companyId?: string | undefined;
   categoryId?: string | undefined;
   brandId?: string | undefined;
   equivalentGroupId?: string | undefined;
@@ -316,6 +326,9 @@ export interface ProductSummary {
   barcode: string | null;
   itemType: string;
   returnPolicy?: string | null;
+  companyId?: string | null;
+  companyCode?: string | null;
+  companyName?: string | null;
   categoryId?: string | null;
   categoryName: string | null;
   brandId?: string | null;
@@ -336,6 +349,7 @@ export interface UpdateProductInput {
   partNo?: string | undefined;
   itemType?: 'part' | 'product' | 'service' | 'tool' | undefined;
   returnPolicy?: 'full' | 'partial' | 'none' | undefined;
+  companyId?: string | undefined;
   categoryId?: string | undefined;
   unitId?: string | undefined;
   brandId?: string | null | undefined;
@@ -352,6 +366,9 @@ export interface ProductDetailResult {
   barcode: string | null;
   itemType: string;
   returnPolicy: string | null;
+  companyId?: string | null;
+  companyCode?: string | null;
+  companyName?: string | null;
   categoryId: string | null;
   categoryName: string | null;
   brandId: string | null;
@@ -580,6 +597,9 @@ export class PostgresStockRepository {
               item.barcode,
               item.item_type AS "itemType",
               item.return_policy::text AS "returnPolicy",
+              item.company_id AS "companyId",
+              company.code AS "companyCode",
+              company.name AS "companyName",
               item.category_id AS "categoryId",
               category.name AS "categoryName",
               item.brand_id AS "brandId",
@@ -594,6 +614,7 @@ export class PostgresStockRepository {
               COALESCE(SUM(balance.quantity_reserved), 0.000)::text AS "quantityReserved",
               COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000)::text AS "quantityAvailable"
        FROM inventory.items AS item
+       LEFT JOIN inventory.companies AS company ON company.id = item.company_id
        LEFT JOIN inventory.item_categories AS category ON category.id = item.category_id
        LEFT JOIN inventory.brands AS brand ON brand.id = item.brand_id
        LEFT JOIN inventory.units AS unit ON unit.id = item.unit_id
@@ -603,6 +624,7 @@ export class PostgresStockRepository {
          AND ($3::uuid IS NULL OR item.brand_id = $3)
          AND ($4::uuid IS NULL OR item.equivalent_group_id = $4)
          AND ($5::text IS NULL OR item.item_type = $5)
+         AND ($8::uuid IS NULL OR item.company_id = $8)
          AND ($1::text IS NULL
            OR item.part_name ILIKE $1 ESCAPE '!'
            OR COALESCE(item.part_no, '') ILIKE $1 ESCAPE '!'
@@ -610,12 +632,12 @@ export class PostgresStockRepository {
            OR COALESCE(category.name, '') ILIKE $1 ESCAPE '!'
            OR COALESCE(brand.name, '') ILIKE $1 ESCAPE '!'
            OR item.equivalent_group_id IN (SELECT equivalent_group_id FROM matched_groups))
-       GROUP BY item.id, item.return_policy, category.name, brand.name, unit.abbreviation, unit.name
+       GROUP BY item.id, item.return_policy, company.code, company.name, category.name, brand.name, unit.abbreviation, unit.name
        ${havingClause}
        ORDER BY item.part_name, item.part_no NULLS LAST, item.id
        LIMIT $6 OFFSET $7`,
       [searchPattern, filters.categoryId ?? null, filters.brandId ?? null,
-        filters.equivalentGroupId ?? null, filters.itemType ?? null, filters.limit, filters.offset],
+        filters.equivalentGroupId ?? null, filters.itemType ?? null, filters.limit, filters.offset, filters.companyId ?? null],
     );
     return result.rows;
   }
@@ -983,7 +1005,10 @@ export class PostgresStockRepository {
   }
 
   async getInventoryMetadata(): Promise<InventoryMetadata> {
-    const [cats, units, brands, warehouses, suppliers] = await Promise.all([
+    const [companies, cats, units, brands, warehouses, suppliers] = await Promise.all([
+      this.pool.query<InventoryCompanyItem>(
+        'SELECT id, name, code, barcode_letter AS "barcodeLetter" FROM inventory.companies WHERE is_active = true ORDER BY code ASC',
+      ),
       this.pool.query<InventoryCategoryItem>(
         'SELECT id, name, code FROM inventory.item_categories ORDER BY name ASC',
       ),
@@ -1001,6 +1026,7 @@ export class PostgresStockRepository {
       ).catch(() => ({ rows: [] as InventorySupplierItem[] })),
     ]);
     return {
+      companies: companies.rows,
       categories: cats.rows,
       units: units.rows,
       brands: brands.rows,
@@ -1015,10 +1041,14 @@ export class PostgresStockRepository {
       await client.query('BEGIN');
 
       // Resolve company
-      const companyRes = await client.query<{ id: string }>(
-        'SELECT id FROM inventory.companies LIMIT 1',
-      );
-      const companyId = companyRes.rows[0]?.id;
+      let companyId = input.companyId;
+      if (!companyId) {
+        // Fallback to default company (CM / Cirrus Marine if available, otherwise first company)
+        const companyRes = await client.query<{ id: string }>(
+          "SELECT id FROM inventory.companies ORDER BY CASE WHEN code = 'CM' THEN 0 ELSE 1 END, code ASC LIMIT 1",
+        );
+        companyId = companyRes.rows[0]?.id;
+      }
       if (!companyId) {
         throw new Error('ไม่พบข้อมูลบริษัทในระบบ (inventory.companies)');
       }
@@ -1109,6 +1139,9 @@ export class PostgresStockRepository {
               item.barcode,
               item.item_type AS "itemType",
               item.return_policy::text AS "returnPolicy",
+              item.company_id AS "companyId",
+              company.code AS "companyCode",
+              company.name AS "companyName",
               item.category_id AS "categoryId",
               category.name AS "categoryName",
               item.brand_id AS "brandId",
@@ -1124,12 +1157,13 @@ export class PostgresStockRepository {
               COALESCE(SUM(balance.quantity_reserved), 0.000)::text AS "quantityReserved",
               COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000)::text AS "quantityAvailable"
        FROM inventory.items item
+       LEFT JOIN inventory.companies company ON company.id = item.company_id
        LEFT JOIN inventory.item_categories category ON category.id = item.category_id
        LEFT JOIN inventory.brands brand ON brand.id = item.brand_id
        LEFT JOIN inventory.units unit ON unit.id = item.unit_id
        LEFT JOIN inventory.stock_balances balance ON balance.item_id = item.id
        WHERE item.id = $1
-       GROUP BY item.id, item.return_policy, category.name, brand.name, unit.id, unit.name, unit.abbreviation`,
+       GROUP BY item.id, item.return_policy, company.code, company.name, category.name, brand.name, unit.id, unit.name, unit.abbreviation`,
       [itemId],
     );
     return res.rows[0] || null;
@@ -1183,10 +1217,26 @@ export class PostgresStockRepository {
         }
       }
 
+      // 5. If companyId is provided, verify it exists
+      if (input.companyId) {
+        const compRes = await client.query<{ id: string }>(
+          'SELECT id FROM inventory.companies WHERE id = $1',
+          [input.companyId],
+        );
+        if (compRes.rows.length === 0) {
+          throw new StockOperationError(400, 'ไม่พบข้อมูลบริษัทที่ระบุ');
+        }
+      }
+
       // Build dynamic update
       const updates: string[] = ['updated_at = NOW()'];
       const values: unknown[] = [itemId];
       let pIdx = 2;
+
+      if (input.companyId !== undefined) {
+        updates.push(`company_id = $${pIdx++}`);
+        values.push(input.companyId);
+      }
 
       if (input.partName !== undefined) {
         updates.push(`part_name = $${pIdx++}`);

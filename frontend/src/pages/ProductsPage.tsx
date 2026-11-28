@@ -48,6 +48,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [stockStatus, setStockStatus] = useState<'all' | 'normal' | 'low_stock' | 'out_of_stock'>(initialStockStatus);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
+  const [companies, setCompanies] = useState<{ id: string; name: string; code: string }[]>([]);
   const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(0);
   const limit = 15;
@@ -82,11 +84,20 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     setPage(0);
   }, [initialSearch]);
 
-  const loadProducts = useCallback(async (query: string, pageNum: number, status: string = 'all') => {
+  useEffect(() => {
+    api.getInventoryMeta()
+      .then((m) => {
+        if (m.companies) setCompanies(m.companies);
+      })
+      .catch((err) => console.error('Failed to load companies for filter', err));
+  }, []);
+
+  const loadProducts = useCallback(async (query: string, pageNum: number, status: string = 'all', companyId: string = 'all') => {
     setLoading(true);
     try {
       const data = await api.searchProducts({
         q: query || undefined,
+        companyId: companyId !== 'all' ? companyId : undefined,
         stockStatus: status !== 'all' ? status : undefined,
         limit,
         offset: pageNum * limit,
@@ -105,13 +116,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, [initialStockStatus]);
 
   useEffect(() => {
-    loadProducts(searchTerm, page, stockStatus);
-  }, [loadProducts, searchTerm, page, stockStatus]);
+    loadProducts(searchTerm, page, stockStatus, selectedCompanyId);
+  }, [loadProducts, searchTerm, page, stockStatus, selectedCompanyId]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    loadProducts(searchTerm, 0, stockStatus);
+    loadProducts(searchTerm, 0, stockStatus, selectedCompanyId);
   };
 
   const handleOpenStockDetail = async (product: Product) => {
@@ -267,59 +278,86 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           </button>
         </form>
 
-        {/* Filter Chips for Stock Status */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100 text-xs">
-          <span className="font-semibold text-slate-500 mr-1.5 flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <span>{t.prodFilterStock}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => { setStockStatus('all'); setPage(0); }}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              stockStatus === 'all'
-                ? 'bg-[#0B192C] text-white shadow-sm'
-                : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-            }`}
-          >
-            {t.prodFilterAll}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setStockStatus('normal'); setPage(0); }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              stockStatus === 'normal'
-                ? 'bg-[#0B192C] text-white shadow-sm'
-                : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span>{t.prodFilterNormal}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => { setStockStatus('low_stock'); setPage(0); }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              stockStatus === 'low_stock'
-                ? 'bg-[#0B192C] text-white shadow-sm'
-                : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-            <span>{t.prodFilterLow}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => { setStockStatus('out_of_stock'); setPage(0); }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
-              stockStatus === 'out_of_stock'
-                ? 'bg-[#0B192C] text-white shadow-sm'
-                : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-            <span>{t.prodFilterEmpty}</span>
-          </button>
+        {/* Filter Chips for Stock Status & Company */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-slate-500 mr-1.5 flex items-center gap-1.5">
+              <Filter className="w-3.5 h-3.5 text-slate-400" />
+              <span>{t.prodFilterStock}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => { setStockStatus('all'); setPage(0); }}
+              className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+                stockStatus === 'all'
+                  ? 'bg-[#0B192C] text-white shadow-sm'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
+              }`}
+            >
+              {t.prodFilterAll}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStockStatus('normal'); setPage(0); }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+                stockStatus === 'normal'
+                  ? 'bg-[#0B192C] text-white shadow-sm'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>{t.prodFilterNormal}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStockStatus('low_stock'); setPage(0); }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+                stockStatus === 'low_stock'
+                  ? 'bg-[#0B192C] text-white shadow-sm'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              <span>{t.prodFilterLow}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStockStatus('out_of_stock'); setPage(0); }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${
+                stockStatus === 'out_of_stock'
+                  ? 'bg-[#0B192C] text-white shadow-sm'
+                  : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+              <span>{t.prodFilterEmpty}</span>
+            </button>
+          </div>
+
+          {/* Company Filter Dropdown */}
+          {companies.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-500 flex items-center gap-1">
+                <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                <span>บริษัท:</span>
+              </span>
+              <select
+                value={selectedCompanyId}
+                onChange={(e) => {
+                  setSelectedCompanyId(e.target.value);
+                  setPage(0);
+                }}
+                className="h-8 px-2.5 bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all cursor-pointer"
+              >
+                <option value="all">ทุกบริษัท (All)</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} - {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </div>
 
@@ -371,13 +409,29 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-5 py-3.5 whitespace-nowrap">
-                        {p.partNo ? (
-                          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/60 tabular-nums">
-                            {p.partNo}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {p.companyCode && (
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tracking-wider ${
+                                p.companyCode === 'CM'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                  : p.companyCode === 'CA'
+                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                              title={p.companyName || p.companyCode}
+                            >
+                              {p.companyCode}
+                            </span>
+                          )}
+                          {p.partNo ? (
+                            <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/60 tabular-nums">
+                              {p.partNo}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-slate-800">
                         <div className="flex flex-wrap items-center gap-2">

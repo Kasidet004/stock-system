@@ -39,6 +39,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     partNo: '',
     itemType: 'part',
     returnPolicy: 'none' as 'none' | 'partial' | 'full',
+    companyId: '',
     categoryId: '',
     unitId: '',
     brandId: '',
@@ -88,6 +89,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           partNo: current.partNo || '',
           itemType: current.itemType || 'part',
           returnPolicy: (current.returnPolicy as 'none' | 'partial' | 'full') || 'none',
+          companyId: current.companyId || m.companies?.find((comp) => comp.name === current.companyName)?.id || '',
           categoryId: current.categoryId || m.categories.find((c) => c.name === current.categoryName)?.id || m.categories[0]?.id || '',
           unitId: initialUnitId,
           brandId: current.brandId || m.brands.find((b) => b.name === current.brandName)?.id || '',
@@ -188,6 +190,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         partNo: formData.partNo.trim(),
         itemType: formData.itemType as 'part' | 'product' | 'service' | 'tool',
         returnPolicy: formData.returnPolicy,
+        companyId: formData.companyId || undefined,
         categoryId: formData.categoryId,
         unitId: formData.unitId,
         brandId: formData.brandId || null,
@@ -491,6 +494,25 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       <option value="full">{t.prodReturnPolicyOptFull}</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Company Selection */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    สังกัดบริษัท (Company)
+                  </label>
+                  <select
+                    value={formData.companyId}
+                    onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
+                    className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
+                  >
+                    <option value="">-- ไม่ระบุบริษัท --</option>
+                    {meta?.companies?.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.code} - {c.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Category & Brand */}

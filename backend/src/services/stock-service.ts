@@ -13,6 +13,7 @@ export const createProductSchema = z.object({
   barcode: z.string().trim().max(100).nullable().optional(),
   itemType: z.enum(['part', 'product', 'service', 'tool']).default('part'),
   returnPolicy: z.enum(['full', 'partial', 'none']).optional(),
+  companyId: z.uuid('กรุณาเลือกบริษัท').optional(),
   categoryId: z.uuid('กรุณาเลือกหมวดหมู่สินค้า'),
   unitId: z.uuid('กรุณาเลือกหน่วยนับ'),
   brandId: z.uuid().nullable().optional(),
@@ -38,6 +39,7 @@ export const updateProductSchema = z.object({
   partNo: z.string().trim().min(1, 'กรุณาระบุรหัสสินค้า').max(100).optional(),
   itemType: z.enum(['part', 'product', 'service', 'tool']).optional(),
   returnPolicy: z.enum(['full', 'partial', 'none']).optional(),
+  companyId: z.uuid('กรุณาเลือกบริษัท').optional(),
   categoryId: z.uuid('กรุณาเลือกหมวดหมู่สินค้า').optional(),
   unitId: z.uuid('กรุณาเลือกหน่วยนับ').optional(),
   brandId: z.uuid().nullable().optional(),
@@ -59,6 +61,7 @@ export type CreateUnitInputSchema = z.infer<typeof createUnitSchema>;
 /** Validates and bounds product search filters from untrusted HTTP query input. */
 export const productSearchSchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
+  companyId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
   brandId: z.uuid().optional(),
   equivalentGroupId: z.uuid().optional(),
