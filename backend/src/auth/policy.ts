@@ -1,4 +1,4 @@
-﻿
+
 import { createHmac } from 'node:crypto';
 
 export interface AuthorizationContext {

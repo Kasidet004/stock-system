@@ -1,4 +1,4 @@
-﻿import argon2 from 'argon2';
+import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
 
 /** Hashes a password with Argon2id before it is persisted. */
