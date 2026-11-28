@@ -1011,8 +1011,8 @@ export const translations: Record<Language, Translations> = {
     // Login Page
     loginWelcome: 'ยินดีต้อนรับสู่ระบบสต็อก',
     loginSubtitle: 'กรุณาเข้าสู่ระบบด้วยบัญชีองค์กร Cirrus Marine',
-    loginEmailLabel: 'อีเมลองค์กร',
-    loginEmailPlaceholder: 'เช่น staff@cirrusmarine.com',
+    loginEmailLabel: 'ชื่อผู้ใช้ หรือ อีเมล',
+    loginEmailPlaceholder: 'เช่น admin, Meow หรือ user@cirrusmarine.com',
     loginPasswordLabel: 'รหัสผ่าน',
     loginPasswordPlaceholder: 'ระบุรหัสผ่านของคุณ',
     loginBtnSubmit: 'เข้าสู่ระบบ',
@@ -1682,8 +1682,8 @@ export const translations: Record<Language, Translations> = {
     // Login Page
     loginWelcome: 'Welcome to Cirrus Marine Stock',
     loginSubtitle: 'Please authenticate with your Cirrus Marine corporate account.',
-    loginEmailLabel: 'Corporate Email',
-    loginEmailPlaceholder: 'e.g. staff@cirrusmarine.com',
+    loginEmailLabel: 'Username or Email',
+    loginEmailPlaceholder: 'e.g. admin, Meow, or user@cirrusmarine.com',
     loginPasswordLabel: 'Password',
     loginPasswordPlaceholder: 'Enter your password',
     loginBtnSubmit: 'Sign In',

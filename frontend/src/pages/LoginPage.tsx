@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import {
   Anchor,
   Lock,
-  Mail,
+  User,
   ArrowRight,
   AlertCircle,
   ShieldCheck,
@@ -135,10 +135,10 @@ export const LoginPage: React.FC = () => {
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Mail className="w-4 h-4" />
+                    <User className="w-4 h-4" />
                   </div>
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

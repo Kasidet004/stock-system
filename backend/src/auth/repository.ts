@@ -78,11 +78,13 @@ export class PostgresAuthRepository implements AuthRepository {
 
   async findLoginCandidate(email: string): Promise<LoginCandidate | null> {
     const result = await this.pool.query<LoginCandidate>(
-      `SELECT u.id AS "userId", u.name, u.email, u.department_id AS "departmentId",
+      `SELECT u.id AS "userId", u.name, COALESCE(u.email, account.username) AS email,
+              u.department_id AS "departmentId",
               u.is_active AS active, account.password_hash AS "passwordHash"
        FROM core.users AS u
        JOIN core.user_accounts AS account ON account.user_id = u.id
-       WHERE lower(u.email) = $1
+       WHERE lower(account.username) = lower($1)
+          OR (u.email IS NOT NULL AND lower(u.email) = lower($1))
        LIMIT 1`,
       [email],
     );
@@ -149,8 +151,11 @@ export class PostgresAuthRepository implements AuthRepository {
 
   async loadPrincipal(userId: string): Promise<SessionPrincipal | null> {
     const userResult = await this.pool.query<Omit<SessionPrincipal, 'roles' | 'permissions'>>(
-      `SELECT id AS "userId", name, email, department_id AS "departmentId"
-       FROM core.users WHERE id = $1 AND is_active = true`,
+      `SELECT u.id AS "userId", u.name, COALESCE(u.email, account.username, '') AS email,
+              u.department_id AS "departmentId"
+       FROM core.users u
+       LEFT JOIN core.user_accounts account ON account.user_id = u.id
+       WHERE u.id = $1 AND u.is_active = true`,
       [userId],
     );
     const user = userResult.rows[0];

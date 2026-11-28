@@ -17,8 +17,9 @@ export function hashLoginIdentifier(email: string, pepper: string): string {
   return createHmac('sha256', pepper).update(normalizeEmail(email)).digest('hex');
 }
 
-/** Requires an exact domain match; an empty allowlist denies access. */
+/** Requires an exact domain match; an empty allowlist denies access unless '*' is present. */
 export function isAllowedEmailDomain(email: string, allowedDomains: readonly string[]): boolean {
+  if (allowedDomains.includes('*')) return true;
   const normalizedEmail = normalizeEmail(email);
   const separator = normalizedEmail.lastIndexOf('@');
   if (separator <= 0 || separator === normalizedEmail.length - 1) return false;

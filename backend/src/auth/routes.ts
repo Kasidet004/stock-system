@@ -13,9 +13,12 @@ const accessCookieName = 'stock_access';
 const refreshCookieName = 'stock_refresh';
 
 const loginSchema = z.object({
-  email: z.string().trim().email().max(254),
+  email: z.string().trim().min(1).max(254).optional(),
+  username: z.string().trim().min(1).max(254).optional(),
   password: z.string().min(1).max(1024),
-}).strict();
+}).strict().refine((data) => data.email || data.username, {
+  message: 'กรุณากรอกชื่อผู้ใช้หรืออีเมล',
+});
 
 export interface AuthRouteOptions {
   repository: AuthRepository;
@@ -71,14 +74,16 @@ export async function registerAuthRoutes(app: FastifyInstance, options: AuthRout
   const loginHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: 'กรุณาตรวจสอบข้อมูลเข้าสู่ระบบ' });
-    const email = normalizeEmail(parsed.data.email);
+    const identifier = (parsed.data.username || parsed.data.email)!;
+    const email = normalizeEmail(identifier);
     const emailHash = hashLoginIdentifier(email, options.lockoutPepper);
     if (await options.repository.isLoginLocked(emailHash)) {
       await options.repository.recordLogin(null, false, requestIp(request));
       return reply.code(401).send({ message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' });
     }
     const candidate = await options.repository.findLoginCandidate(email);
-    const allowed = isAllowedEmailDomain(email, options.allowedEmailDomains);
+    const isEmail = identifier.includes('@');
+    const allowed = !isEmail || isAllowedEmailDomain(email, options.allowedEmailDomains);
     const valid = candidate?.active === true && candidate.passwordHash !== null && allowed
       ? await verify(candidate.passwordHash, parsed.data.password)
       : false;

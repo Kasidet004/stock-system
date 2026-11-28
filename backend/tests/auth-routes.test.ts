@@ -113,3 +113,43 @@ test('locked login identifier receives the same generic failure response', async
   assert.equal(response.json().message, 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
   await app.close();
 });
+
+test('login with username without @ succeeds and bypasses email domain check', async () => {
+  const repository = createRepository();
+  const app = Fastify();
+  await registerAuthRoutes(app, {
+    repository,
+    allowedEmailDomains: ['example.com'], // domain allowlist only applies to emails with @
+    lockoutPepper: 'test-pepper',
+    verifyPassword: async () => true,
+    secureCookies: false,
+  });
+  const response = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'Meow', password: 'A-long-password!' },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().user.name, 'Fake Staff');
+  await app.close();
+});
+
+test('login accepts username field in body', async () => {
+  const repository = createRepository();
+  const app = Fastify();
+  await registerAuthRoutes(app, {
+    repository,
+    allowedEmailDomains: ['example.com'],
+    lockoutPepper: 'test-pepper',
+    verifyPassword: async () => true,
+    secureCookies: false,
+  });
+  const response = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { username: 'Bom V.2', password: 'A-long-password!' },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().user.name, 'Fake Staff');
+  await app.close();
+});
