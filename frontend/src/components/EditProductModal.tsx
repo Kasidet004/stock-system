@@ -1,0 +1,546 @@
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useLanguage } from '../context/LanguageContext';
+import { api } from '../lib/api';
+import type { Product, InventoryMetadata, InventoryUnitItem } from '../types';
+import {
+  X,
+  Pencil,
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  Plus,
+  Scale,
+} from 'lucide-react';
+
+export interface EditProductModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  product: Product | null;
+}
+
+export const EditProductModal: React.FC<EditProductModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  product,
+}) => {
+  const { t } = useLanguage();
+
+  const [meta, setMeta] = useState<InventoryMetadata | null>(null);
+  const [loadingMeta, setLoadingMeta] = useState(false);
+
+  const [formData, setFormData] = useState({
+    partName: '',
+    partNo: '',
+    itemType: 'part',
+    returnPolicy: 'none' as 'none' | 'partial' | 'full',
+    categoryId: '',
+    unitId: '',
+    brandId: '',
+    unitCost: '0',
+    unitSellPrice: '0',
+    reorderPoint: '',
+  });
+
+  const [originalUnitId, setOriginalUnitId] = useState<string>('');
+
+  // Inline "Add New Unit" state
+  const [showNewUnitForm, setShowNewUnitForm] = useState(false);
+  const [newUnitName, setNewUnitName] = useState('');
+  const [newUnitAbbr, setNewUnitAbbr] = useState('');
+  const [creatingUnit, setCreatingUnit] = useState(false);
+  const [unitError, setUnitError] = useState<string | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Load metadata and populate form when modal opens
+  useEffect(() => {
+    if (!isOpen || !product) return;
+
+    setError(null);
+    setSuccessMessage(null);
+    setShowNewUnitForm(false);
+    setNewUnitName('');
+    setNewUnitAbbr('');
+    setUnitError(null);
+    setLoadingMeta(true);
+
+    Promise.all([
+      api.getInventoryMeta(),
+      api.getProductById(product.id).catch(() => null),
+    ])
+      .then(([m, detailedRes]) => {
+        setMeta(m);
+
+        const current = detailedRes?.product || product;
+        const initialUnitId = current.unitId || m.units.find((u) => u.abbreviation === current.unitAbbreviation)?.id || m.units[0]?.id || '';
+        setOriginalUnitId(initialUnitId);
+
+        setFormData({
+          partName: current.partName || '',
+          partNo: current.partNo || '',
+          itemType: current.itemType || 'part',
+          returnPolicy: (current.returnPolicy as 'none' | 'partial' | 'full') || 'none',
+          categoryId: current.categoryId || m.categories.find((c) => c.name === current.categoryName)?.id || m.categories[0]?.id || '',
+          unitId: initialUnitId,
+          brandId: current.brandId || m.brands.find((b) => b.name === current.brandName)?.id || '',
+          unitCost: current.unitCost !== undefined && current.unitCost !== null ? String(current.unitCost) : '0',
+          unitSellPrice: current.unitSellPrice !== undefined && current.unitSellPrice !== null ? String(current.unitSellPrice) : '0',
+          reorderPoint: current.reorderPoint !== null && current.reorderPoint !== undefined ? String(current.reorderPoint) : '',
+        });
+      })
+      .catch((err) => {
+        console.error('Failed to load product details or metadata', err);
+        setError(err instanceof Error ? err.message : t.prodErrLoadMeta);
+      })
+      .finally(() => setLoadingMeta(false));
+  }, [isOpen, product]);
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !product) return null;
+
+  // Handle inline creation of a new Unit
+  const handleCreateNewUnit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUnitError(null);
+    const trimmedName = newUnitName.trim();
+    const trimmedAbbr = newUnitAbbr.trim() || trimmedName;
+
+    if (!trimmedName) {
+      setUnitError('กรุณาระบุชื่อหน่วยนับ');
+      return;
+    }
+
+    try {
+      setCreatingUnit(true);
+      const res = await api.createUnit({
+        name: trimmedName,
+        abbreviation: trimmedAbbr,
+      });
+
+      const createdUnit: InventoryUnitItem = res.unit;
+
+      // Update meta list with new unit
+      setMeta((prev) => {
+        if (!prev) return prev;
+        const exists = prev.units.some((u) => u.id === createdUnit.id || u.name.toLowerCase() === createdUnit.name.toLowerCase());
+        return {
+          ...prev,
+          units: exists ? prev.units : [...prev.units, createdUnit],
+        };
+      });
+
+      // Auto-select newly created unit
+      setFormData((prev) => ({ ...prev, unitId: createdUnit.id }));
+      setShowNewUnitForm(false);
+      setNewUnitName('');
+      setNewUnitAbbr('');
+    } catch (err) {
+      setUnitError(err instanceof Error ? err.message : 'ไม่สามารถสร้างหน่วยนับได้');
+    } finally {
+      setCreatingUnit(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMessage(null);
+
+    if (!formData.partName.trim()) {
+      setError(t.prodAddErrPartName);
+      return;
+    }
+    if (!formData.partNo.trim()) {
+      setError(t.prodAddErrPartNo);
+      return;
+    }
+    if (!formData.categoryId) {
+      setError(t.prodAddErrCategory);
+      return;
+    }
+    if (!formData.unitId) {
+      setError(t.prodAddErrUnit);
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+
+      await api.updateProduct(product.id, {
+        partName: formData.partName.trim(),
+        partNo: formData.partNo.trim(),
+        itemType: formData.itemType as 'part' | 'product' | 'service' | 'tool',
+        returnPolicy: formData.returnPolicy,
+        categoryId: formData.categoryId,
+        unitId: formData.unitId,
+        brandId: formData.brandId || null,
+        unitCost: Number(formData.unitCost) || 0,
+        unitSellPrice: Number(formData.unitSellPrice) || 0,
+        reorderPoint: formData.reorderPoint !== '' ? Number(formData.reorderPoint) : null,
+      });
+
+      setSuccessMessage(t.prodEditSuccess);
+      setTimeout(() => {
+        onSuccess();
+        onClose();
+      }, 700);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการแก้ไขพัสดุ');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const isUnitChanged = Boolean(originalUnitId && formData.unitId && formData.unitId !== originalUnitId);
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+      <div
+        className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden animate-scaleUp"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 py-4.5 border-b border-slate-200/80 flex items-center justify-between bg-slate-50/50">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shadow-sm">
+              <Pencil className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 font-display">
+                {t.prodEditModalTitle}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {t.prodEditModalSubtitle}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            disabled={submitting}
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs sm:text-sm">
+          {error && (
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs sm:text-sm flex items-center gap-2.5 animate-fadeIn">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {successMessage && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs sm:text-sm flex items-center gap-2.5 animate-fadeIn">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span>{successMessage}</span>
+            </div>
+          )}
+
+          {/* Unit Change Warning */}
+          {isUnitChanged && (
+            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs flex items-start gap-2.5 animate-fadeIn">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+              <div>{t.prodUnitChangeWarning}</div>
+            </div>
+          )}
+
+          {/* Product Name */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              {t.prodAddPartName} <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.partName}
+              onChange={(e) => setFormData({ ...formData, partName: e.target.value })}
+              placeholder={t.prodAddPartNamePlaceholder}
+              className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+            />
+          </div>
+
+          {/* Part No (SKU) & Unit of Measurement */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddPartNo} <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.partNo}
+                onChange={(e) => setFormData({ ...formData, partNo: e.target.value })}
+                placeholder="SKU-1002"
+                className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all uppercase"
+              />
+            </div>
+
+            {/* Unit of Measurement Selection */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                  <Scale className="w-3.5 h-3.5 text-sky-600" />
+                  <span>{t.prodAddUnit}</span> <span className="text-rose-500">*</span>
+                </label>
+                {!showNewUnitForm && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNewUnitForm(true)}
+                    className="text-[11px] font-semibold text-sky-600 hover:text-sky-700 transition-colors flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{t.prodAddNewUnit}</span>
+                  </button>
+                )}
+              </div>
+
+              <select
+                required
+                value={formData.unitId}
+                onChange={(e) => setFormData({ ...formData, unitId: e.target.value })}
+                className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              >
+                {meta?.units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.abbreviation})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Inline Add New Unit Form */}
+          {showNewUnitForm && (
+            <div className="p-3.5 bg-sky-50/70 border border-sky-200/90 rounded-xl space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+                  <Scale className="w-3.5 h-3.5 text-sky-600" />
+                  <span>{t.prodModalNewUnitTitle}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowNewUnitForm(false)}
+                  className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  ✕ ยกเลิก
+                </button>
+              </div>
+
+              {unitError && (
+                <div className="text-xs text-rose-600 bg-rose-50 p-2 rounded border border-rose-200">
+                  {unitError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <input
+                    type="text"
+                    value={newUnitName}
+                    onChange={(e) => setNewUnitName(e.target.value)}
+                    placeholder={t.prodModalNewUnitName}
+                    className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newUnitAbbr}
+                    onChange={(e) => setNewUnitAbbr(e.target.value)}
+                    placeholder={t.prodModalNewUnitAbbr}
+                    className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateNewUnit}
+                    disabled={creatingUnit || !newUnitName.trim()}
+                    className="px-3 h-9 bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs rounded-lg transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
+                  >
+                    {creatingUnit ? '...' : t.prodModalNewUnitBtn}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Item Type & Return Policy */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddItemTypeLabel}
+              </label>
+              <select
+                value={formData.itemType}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const newPolicy = val === 'tool' ? 'full' : val === 'part' ? 'none' : formData.returnPolicy;
+                  setFormData({
+                    ...formData,
+                    itemType: val,
+                    returnPolicy: newPolicy,
+                  });
+                }}
+                className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
+              >
+                <option value="part">{t.prodItemTypePart}</option>
+                <option value="tool">{t.prodItemTypeTool}</option>
+                <option value="product">{t.prodItemTypeProduct}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddReturnPolicyLabel}
+              </label>
+              <select
+                value={formData.returnPolicy}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    returnPolicy: e.target.value as 'none' | 'partial' | 'full',
+                  })
+                }
+                className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
+              >
+                <option value="none">{t.prodReturnPolicyOptNone}</option>
+                <option value="partial">{t.prodReturnPolicyOptPartial}</option>
+                <option value="full">{t.prodReturnPolicyOptFull}</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Category & Brand */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddCategory} <span className="text-rose-500">*</span>
+              </label>
+              <select
+                required
+                value={formData.categoryId}
+                onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+                className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              >
+                {meta?.categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddBrand}
+              </label>
+              <select
+                value={formData.brandId}
+                onChange={(e) => setFormData({ ...formData, brandId: e.target.value })}
+                className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              >
+                <option value="">{t.prodAddUnspecified}</option>
+                {meta?.brands.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Prices & Reorder Point */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddCost}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={formData.unitCost}
+                onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
+                className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddPrice}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={formData.unitSellPrice}
+                onChange={(e) => setFormData({ ...formData, unitSellPrice: e.target.value })}
+                className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                {t.prodAddReorder}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={formData.reorderPoint}
+                onChange={(e) => setFormData({ ...formData, reorderPoint: e.target.value })}
+                placeholder="10"
+                className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              />
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="pt-4 border-t border-slate-200/80 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 rounded-xl font-medium text-xs sm:text-sm transition-colors cursor-pointer"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || loadingMeta}
+              className="px-5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white rounded-xl font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin text-sky-400" />
+                  <span>{t.loading}</span>
+                </>
+              ) : (
+                <span>{t.save}</span>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
+  );
+};

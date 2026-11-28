@@ -10,6 +10,9 @@ import type {
   InventoryMetadata,
   CreateProductPayload,
   CreateProductResponse,
+  UpdateProductPayload,
+  UpdateProductResponse,
+  InventoryUnitItem,
   StockIssuePayload,
   StockIssueResponse,
   StockIssueBatchPayload,
@@ -151,6 +154,24 @@ export const api = {
     });
   },
 
+  async getProductById(id: string): Promise<{ product: Product }> {
+    return request<{ product: Product }>(`/products/${id}`);
+  },
+
+  async updateProduct(id: string, payload: UpdateProductPayload): Promise<UpdateProductResponse> {
+    return request<UpdateProductResponse>(`/products/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async createUnit(payload: { name: string; abbreviation: string }): Promise<{ unit: InventoryUnitItem }> {
+    return request<{ unit: InventoryUnitItem }>('/inventory/units', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async issueStock(payload: StockIssuePayload): Promise<StockIssueResponse> {
     return request<StockIssueResponse>('/stock/issue', {
       method: 'POST',
@@ -261,7 +282,8 @@ export const api = {
     });
 
     if (!response.ok) {
-      throw new Error(`ดาวน์โหลดไม่สำเร็จ: HTTP ${response.status}`);
+      const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+      throw new Error(isEn ? `Download failed: HTTP ${response.status}` : `ดาวน์โหลดไม่สำเร็จ: HTTP ${response.status}`);
     }
 
     const blob = await response.blob();

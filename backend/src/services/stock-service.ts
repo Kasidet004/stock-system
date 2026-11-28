@@ -33,6 +33,29 @@ export const createProductSchema = z.object({
 
 export type CreateProductInputSchema = z.infer<typeof createProductSchema>;
 
+export const updateProductSchema = z.object({
+  partName: z.string().trim().min(1, 'กรุณาระบุชื่อสินค้า').max(255).optional(),
+  partNo: z.string().trim().min(1, 'กรุณาระบุรหัสสินค้า').max(100).optional(),
+  itemType: z.enum(['part', 'product', 'service', 'tool']).optional(),
+  returnPolicy: z.enum(['full', 'partial', 'none']).optional(),
+  categoryId: z.uuid('กรุณาเลือกหมวดหมู่สินค้า').optional(),
+  unitId: z.uuid('กรุณาเลือกหน่วยนับ').optional(),
+  brandId: z.uuid().nullable().optional(),
+  unitCost: z.coerce.number().min(0, 'ต้นทุนต้องไม่ติดลบ').optional(),
+  unitSellPrice: z.coerce.number().min(0, 'ราคาขายต้องไม่ติดลบ').optional(),
+  reorderPoint: z.coerce.number().min(0, 'จุดสั่งซื้อต้องไม่ติดลบ').nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export type UpdateProductInputSchema = z.infer<typeof updateProductSchema>;
+
+export const createUnitSchema = z.object({
+  name: z.string().trim().min(1, 'กรุณาระบุชื่อหน่วยนับ').max(50),
+  abbreviation: z.string().trim().min(1, 'กรุณาระบุตัวย่อหน่วยนับ').max(20),
+});
+
+export type CreateUnitInputSchema = z.infer<typeof createUnitSchema>;
+
 /** Validates and bounds product search filters from untrusted HTTP query input. */
 export const productSearchSchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
@@ -302,5 +325,17 @@ export class StockService {
       ...input,
       soldBy,
     });
+  }
+
+  getProductById(itemId: string) {
+    return this.repository.getProductById(itemId);
+  }
+
+  updateProduct(editorId: string, itemId: string, input: UpdateProductInputSchema) {
+    return this.repository.updateProduct(editorId, itemId, input);
+  }
+
+  createUnit(input: CreateUnitInputSchema) {
+    return this.repository.createUnit(input);
   }
 }

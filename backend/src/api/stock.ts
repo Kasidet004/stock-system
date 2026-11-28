@@ -9,9 +9,12 @@ import type {
   ProductSummary,
   StockMovementItem,
   InventoryMetadata,
+  InventoryUnitItem,
   CreateProductResult,
   StockIssueResult,
   StockReceiptResult,
+  ProductDetailResult,
+  UpdateProductResult,
 } from '../repositories/stock-repository.js';
 import { StockOperationError } from '../repositories/stock-repository.js';
 import { StockAdjustmentError } from '../repositories/stock-adjustment-repository.js';
@@ -22,6 +25,8 @@ import {
   productSearchSchema,
   stockMovementQuerySchema,
   createProductSchema,
+  updateProductSchema,
+  createUnitSchema,
   stockIssueSchema,
   stockReceiptSchema,
   stockIssueBatchSchema,
@@ -32,6 +37,8 @@ import {
   type ProductSearchInput,
   type StockMovementQueryInput,
   type CreateProductInputSchema,
+  type UpdateProductInputSchema,
+  type CreateUnitInputSchema,
   type StockIssueInputSchema,
   type StockReceiptInputSchema,
   type StockIssueBatchInputSchema,
@@ -66,6 +73,9 @@ export interface StockReadService {
   getPendingRequisitions(search?: string): Promise<PendingRequisitionSummary[]>;
   recordReturn(receivedBy: string, input: RecordReturnInputSchema): Promise<RecordReturnResult>;
   recordSale(soldBy: string, input: RecordSaleInputSchema): Promise<RecordSaleResult>;
+  getProductById(itemId: string): Promise<ProductDetailResult | null>;
+  updateProduct(editorId: string, itemId: string, input: UpdateProductInputSchema): Promise<UpdateProductResult>;
+  createUnit(input: CreateUnitInputSchema): Promise<InventoryUnitItem>;
 }
 
 export interface StockRouteOptions {
@@ -222,6 +232,55 @@ export async function registerStockRoutes(app: FastifyInstance, options: StockRo
         return reply.code(409).send({ message: 'รหัสสินค้า (Part No.) นี้มีอยู่ในระบบแล้ว' });
       }
       const message = error instanceof Error ? error.message : 'ไม่สามารถเพิ่มสินค้าได้';
+      return reply.code(500).send({ message });
+    }
+  });
+
+  app.get('/api/products/:id', { preHandler: readPermission }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const product = await options.stockService.getProductById(id);
+    if (!product) return reply.code(404).send({ message: 'ไม่พบสินค้าที่ต้องการ' });
+    return reply.send({ product });
+  });
+
+  app.put('/api/products/:id', { preHandler: updatePermission }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = updateProductSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลสินค้าไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const product = await options.stockService.updateProduct(principal.userId, id, parsed.data);
+      return reply.send({ product });
+    } catch (error: unknown) {
+      if (error instanceof StockOperationError) {
+        return reply.code(error.statusCode).send({ message: error.message });
+      }
+      const code = typeof error === 'object' && error !== null && 'code' in error
+        ? (error as { code: unknown }).code
+        : undefined;
+      if (code === '23505') {
+        return reply.code(409).send({ message: 'รหัสสินค้า (Part No.) นี้มีอยู่ในระบบแล้ว' });
+      }
+      const message = error instanceof Error ? error.message : 'ไม่สามารถแก้ไขสินค้าได้';
+      return reply.code(500).send({ message });
+    }
+  });
+
+  app.post('/api/inventory/units', { preHandler: createPermission }, async (request, reply) => {
+    const parsed = createUnitSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      return reply.code(400).send({ message: firstIssue?.message || 'ข้อมูลหน่วยนับไม่ถูกต้อง' });
+    }
+    try {
+      const unit = await options.stockService.createUnit(parsed.data);
+      return reply.code(201).send({ unit });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'ไม่สามารถเพิ่มหน่วยนับได้';
       return reply.code(500).send({ message });
     }
   });

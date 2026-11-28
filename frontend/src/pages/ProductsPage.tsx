@@ -23,12 +23,14 @@ import {
   XCircle,
   RotateCcw,
   ShoppingBag,
+  Pencil,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
 import { ReturnStockModal } from '../components/ReturnStockModal';
 import { SaleStockModal } from '../components/SaleStockModal';
 import { AddProductModal } from '../components/AddProductModal';
+import { EditProductModal } from '../components/EditProductModal';
 
 export interface ProductsPageProps {
   initialSearch?: string;
@@ -51,6 +53,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
   // Add Product Modal
   const [showAddModal, setShowAddModal] = useState(false);
+
+  // Edit Product Modal
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editTargetProduct, setEditTargetProduct] = useState<Product | null>(null);
 
   // Stock Detail Modal
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -483,6 +489,20 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           >
                             {t.prodViewStock}
                           </button>
+                          {hasPermission('inventory.update') && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditTargetProduct(p);
+                                setShowEditModal(true);
+                              }}
+                              title={t.prodBtnEdit}
+                              className="px-2.5 py-1.5 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                            >
+                              <Pencil className="w-3.5 h-3.5 text-sky-600" />
+                              <span>{t.prodBtnEdit}</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -838,6 +858,22 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         }}
         preselectedProduct={saleTargetProduct}
         products={products}
+      />
+
+      {/* Edit Product Modal */}
+      <EditProductModal
+        isOpen={showEditModal}
+        onClose={() => {
+          setShowEditModal(false);
+          setEditTargetProduct(null);
+        }}
+        onSuccess={() => {
+          loadProducts(searchTerm, page, stockStatus);
+          if (selectedProduct) {
+            handleOpenStockDetail(selectedProduct);
+          }
+        }}
+        product={editTargetProduct}
       />
     </div>
   );

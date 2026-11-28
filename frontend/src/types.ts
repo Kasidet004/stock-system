@@ -14,17 +14,55 @@ export interface Product {
   barcode: string | null;
   itemType: string;
   returnPolicy?: 'full' | 'partial' | 'none' | string | null;
+  categoryId?: string | null;
   categoryName: string | null;
+  brandId?: string | null;
   brandName: string | null;
   equivalentGroupId: string | null;
+  unitId?: string | null;
+  unitName?: string | null;
   unitAbbreviation: string | null;
   trackingType: string;
   reorderPoint: string | null;
-  unitCost?: string | null;
-  unitSellPrice?: string | null;
+  unitCost?: string | number | null;
+  unitSellPrice?: string | number | null;
   quantityOnHand: string;
   quantityReserved: string;
   quantityAvailable: string;
+}
+
+export interface UpdateProductPayload {
+  partName?: string;
+  partNo?: string;
+  itemType?: 'part' | 'product' | 'service' | 'tool';
+  returnPolicy?: 'full' | 'partial' | 'none';
+  categoryId?: string;
+  unitId?: string;
+  brandId?: string | null;
+  unitCost?: number;
+  unitSellPrice?: number;
+  reorderPoint?: number | null;
+  isActive?: boolean;
+}
+
+export interface UpdateProductResponse {
+  product: {
+    id: string;
+    partName: string;
+    partNo: string;
+    itemType: string;
+    returnPolicy: string;
+    categoryId: string;
+    unitId: string;
+    unitName: string;
+    unitAbbreviation: string;
+    brandId: string | null;
+    unitCost: number;
+    unitSellPrice: number;
+    reorderPoint: number | null;
+    isActive: boolean;
+    updatedAt: string;
+  };
 }
 
 export interface WarehouseLotStock {
@@ -69,6 +107,7 @@ export interface StockAdjustmentDetail {
   reason: string;
   adjustedBy: string;
   approvedBy: string | null;
+  createdAt?: string;
   lines: StockAdjustmentLine[];
 }
 
@@ -143,6 +182,14 @@ export interface DailyMovementStat {
   adjustments: number;
 }
 
+export interface MonthlyMovementStat {
+  month: string;
+  label: string;
+  receipts: number;
+  issues: number;
+  adjustments: number;
+}
+
 export interface TopMovingItemStat {
   id: string;
   partName: string;
@@ -174,6 +221,7 @@ export interface DashboardStats {
   normalStockItems?: number;
   recentMovements: StockMovementItem[];
   dailyMovements?: DailyMovementStat[];
+  monthlyMovements?: MonthlyMovementStat[];
   topFastMovingItems?: TopMovingItemStat[];
   warehouseDistribution?: WarehouseDistributionStat[];
   categoryDistribution?: CategoryDistributionStat[];

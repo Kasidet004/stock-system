@@ -316,15 +316,74 @@ export interface ProductSummary {
   barcode: string | null;
   itemType: string;
   returnPolicy?: string | null;
+  categoryId?: string | null;
   categoryName: string | null;
+  brandId?: string | null;
   brandName: string | null;
   equivalentGroupId: string | null;
+  unitId?: string | null;
+  unitName?: string | null;
   unitAbbreviation: string | null;
   trackingType: string;
   reorderPoint: string | null;
   quantityOnHand: string;
   quantityReserved: string;
   quantityAvailable: string;
+}
+
+export interface UpdateProductInput {
+  partName?: string | undefined;
+  partNo?: string | undefined;
+  itemType?: 'part' | 'product' | 'service' | 'tool' | undefined;
+  returnPolicy?: 'full' | 'partial' | 'none' | undefined;
+  categoryId?: string | undefined;
+  unitId?: string | undefined;
+  brandId?: string | null | undefined;
+  unitCost?: number | undefined;
+  unitSellPrice?: number | undefined;
+  reorderPoint?: number | null | undefined;
+  isActive?: boolean | undefined;
+}
+
+export interface ProductDetailResult {
+  id: string;
+  partName: string;
+  partNo: string | null;
+  barcode: string | null;
+  itemType: string;
+  returnPolicy: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  brandId: string | null;
+  brandName: string | null;
+  unitId: string;
+  unitName: string;
+  unitAbbreviation: string;
+  unitCost: number;
+  unitSellPrice: number;
+  reorderPoint: string | null;
+  isActive: boolean;
+  quantityOnHand: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+}
+
+export interface UpdateProductResult {
+  id: string;
+  partName: string;
+  partNo: string;
+  itemType: string;
+  returnPolicy: string;
+  categoryId: string;
+  unitId: string;
+  unitName: string;
+  unitAbbreviation: string;
+  brandId: string | null;
+  unitCost: number;
+  unitSellPrice: number;
+  reorderPoint: number | null;
+  isActive: boolean;
+  updatedAt: string;
 }
 
 export interface WarehouseStockSummary {
@@ -521,9 +580,13 @@ export class PostgresStockRepository {
               item.barcode,
               item.item_type AS "itemType",
               item.return_policy::text AS "returnPolicy",
+              item.category_id AS "categoryId",
               category.name AS "categoryName",
+              item.brand_id AS "brandId",
               brand.name AS "brandName",
               item.equivalent_group_id AS "equivalentGroupId",
+              item.unit_id AS "unitId",
+              unit.name AS "unitName",
               unit.abbreviation AS "unitAbbreviation",
               item.tracking_type AS "trackingType",
               item.reorder_point::text AS "reorderPoint",
@@ -547,7 +610,7 @@ export class PostgresStockRepository {
            OR COALESCE(category.name, '') ILIKE $1 ESCAPE '!'
            OR COALESCE(brand.name, '') ILIKE $1 ESCAPE '!'
            OR item.equivalent_group_id IN (SELECT equivalent_group_id FROM matched_groups))
-       GROUP BY item.id, item.return_policy, category.name, brand.name, unit.abbreviation
+       GROUP BY item.id, item.return_policy, category.name, brand.name, unit.abbreviation, unit.name
        ${havingClause}
        ORDER BY item.part_name, item.part_no NULLS LAST, item.id
        LIMIT $6 OFFSET $7`,
@@ -1036,6 +1099,214 @@ export class PostgresStockRepository {
     } finally {
       client.release();
     }
+  }
+
+  async getProductById(itemId: string): Promise<ProductDetailResult | null> {
+    const res = await this.pool.query<ProductDetailResult>(
+      `SELECT item.id,
+              item.part_name AS "partName",
+              item.part_no AS "partNo",
+              item.barcode,
+              item.item_type AS "itemType",
+              item.return_policy::text AS "returnPolicy",
+              item.category_id AS "categoryId",
+              category.name AS "categoryName",
+              item.brand_id AS "brandId",
+              brand.name AS "brandName",
+              item.unit_id AS "unitId",
+              unit.name AS "unitName",
+              unit.abbreviation AS "unitAbbreviation",
+              item.unit_cost::float AS "unitCost",
+              item.unit_sell_price::float AS "unitSellPrice",
+              item.reorder_point::text AS "reorderPoint",
+              item.is_active AS "isActive",
+              COALESCE(SUM(balance.quantity_on_hand), 0.000)::text AS "quantityOnHand",
+              COALESCE(SUM(balance.quantity_reserved), 0.000)::text AS "quantityReserved",
+              COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000)::text AS "quantityAvailable"
+       FROM inventory.items item
+       LEFT JOIN inventory.item_categories category ON category.id = item.category_id
+       LEFT JOIN inventory.brands brand ON brand.id = item.brand_id
+       LEFT JOIN inventory.units unit ON unit.id = item.unit_id
+       LEFT JOIN inventory.stock_balances balance ON balance.item_id = item.id
+       WHERE item.id = $1
+       GROUP BY item.id, item.return_policy, category.name, brand.name, unit.id, unit.name, unit.abbreviation`,
+      [itemId],
+    );
+    return res.rows[0] || null;
+  }
+
+  async updateProduct(editorId: string, itemId: string, input: UpdateProductInput): Promise<UpdateProductResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      // 1. Check existing item
+      const itemRes = await client.query<{ id: string; part_no: string; is_active: boolean }>(
+        'SELECT id, part_no, is_active FROM inventory.items WHERE id = $1 FOR UPDATE',
+        [itemId],
+      );
+      const existing = itemRes.rows[0];
+      if (!existing) {
+        throw new StockOperationError(404, 'ไม่พบสินค้าที่ต้องการแก้ไข');
+      }
+
+      // 2. If partNo is being changed, check unique conflict
+      if (input.partNo && input.partNo.trim() !== existing.part_no) {
+        const conflictRes = await client.query<{ id: string }>(
+          'SELECT id FROM inventory.items WHERE part_no = $1 AND id != $2 LIMIT 1',
+          [input.partNo.trim(), itemId],
+        );
+        if (conflictRes.rows.length > 0) {
+          throw new StockOperationError(409, `รหัสสินค้า ${input.partNo} มีอยู่ในระบบแล้ว`);
+        }
+      }
+
+      // 3. If unitId is provided, verify it exists in inventory.units
+      if (input.unitId) {
+        const unitRes = await client.query<{ id: string }>(
+          'SELECT id FROM inventory.units WHERE id = $1',
+          [input.unitId],
+        );
+        if (unitRes.rows.length === 0) {
+          throw new StockOperationError(400, 'ไม่พบหน่วยนับที่ระบุในระบบ');
+        }
+      }
+
+      // 4. If categoryId is provided, verify it exists
+      if (input.categoryId) {
+        const catRes = await client.query<{ id: string }>(
+          'SELECT id FROM inventory.item_categories WHERE id = $1',
+          [input.categoryId],
+        );
+        if (catRes.rows.length === 0) {
+          throw new StockOperationError(400, 'ไม่พบหมวดหมู่สินค้าที่ระบุ');
+        }
+      }
+
+      // Build dynamic update
+      const updates: string[] = ['updated_at = NOW()'];
+      const values: unknown[] = [itemId];
+      let pIdx = 2;
+
+      if (input.partName !== undefined) {
+        updates.push(`part_name = $${pIdx++}`);
+        values.push(input.partName.trim());
+      }
+      if (input.partNo !== undefined) {
+        updates.push(`part_no = $${pIdx}`);
+        updates.push(`part_code = $${pIdx++}`);
+        values.push(input.partNo.trim());
+      }
+      if (input.itemType !== undefined) {
+        updates.push(`item_type = $${pIdx++}`);
+        values.push(input.itemType);
+      }
+      if (input.returnPolicy !== undefined) {
+        updates.push(`return_policy = $${pIdx++}::inventory.return_policy`);
+        values.push(input.returnPolicy);
+      }
+      if (input.unitId !== undefined) {
+        updates.push(`unit_id = $${pIdx++}`);
+        values.push(input.unitId);
+      }
+      if (input.categoryId !== undefined) {
+        updates.push(`category_id = $${pIdx++}`);
+        values.push(input.categoryId);
+      }
+      if (input.brandId !== undefined) {
+        updates.push(`brand_id = $${pIdx++}`);
+        values.push(input.brandId);
+      }
+      if (input.unitCost !== undefined) {
+        updates.push(`unit_cost = $${pIdx++}`);
+        values.push(input.unitCost);
+      }
+      if (input.unitSellPrice !== undefined) {
+        updates.push(`unit_sell_price = $${pIdx++}`);
+        values.push(input.unitSellPrice);
+      }
+      if (input.reorderPoint !== undefined) {
+        updates.push(`reorder_point = $${pIdx++}`);
+        values.push(input.reorderPoint);
+      }
+      if (input.isActive !== undefined) {
+        updates.push(`is_active = $${pIdx++}`);
+        values.push(input.isActive);
+      }
+
+      const updateSql = `
+        UPDATE inventory.items
+        SET ${updates.join(', ')}
+        WHERE id = $1
+        RETURNING id, part_name, part_no, item_type, return_policy::text AS return_policy,
+                  category_id, unit_id, brand_id, unit_cost::float AS unit_cost,
+                  unit_sell_price::float AS unit_sell_price, reorder_point::float AS reorder_point,
+                  is_active, updated_at
+      `;
+      const updateRes = await client.query(updateSql, values);
+      const updatedRow = updateRes.rows[0];
+
+      // Fetch unit & category info
+      const unitInfo = await client.query<{ name: string; abbreviation: string }>(
+        'SELECT name, abbreviation FROM inventory.units WHERE id = $1',
+        [updatedRow.unit_id],
+      );
+
+      // Audit log
+      await client.query(
+        `INSERT INTO core.audit_logs (actor_user_id, action, entity_type, entity_id, description, severity)
+         VALUES ($1, 'stock.item.update', 'items', $2, $3, 'info'::core.audit_severity)`,
+        [editorId, itemId, `แก้ไขข้อมูลพัสดุ ${updatedRow.part_name} (${updatedRow.part_no})`],
+      );
+
+      await client.query('COMMIT');
+
+      return {
+        id: updatedRow.id,
+        partName: updatedRow.part_name,
+        partNo: updatedRow.part_no,
+        itemType: updatedRow.item_type,
+        returnPolicy: updatedRow.return_policy,
+        categoryId: updatedRow.category_id,
+        unitId: updatedRow.unit_id,
+        unitName: unitInfo.rows[0]?.name || '',
+        unitAbbreviation: unitInfo.rows[0]?.abbreviation || '',
+        brandId: updatedRow.brand_id,
+        unitCost: updatedRow.unit_cost,
+        unitSellPrice: updatedRow.unit_sell_price,
+        reorderPoint: updatedRow.reorder_point,
+        isActive: updatedRow.is_active,
+        updatedAt: updatedRow.updated_at.toISOString(),
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async createUnit(input: { name: string; abbreviation: string }): Promise<InventoryUnitItem> {
+    const name = input.name.trim();
+    const abbreviation = input.abbreviation.trim();
+    const existing = await this.pool.query<InventoryUnitItem>(
+      'SELECT id, name, abbreviation FROM inventory.units WHERE LOWER(name) = LOWER($1) LIMIT 1',
+      [name],
+    );
+    if (existing.rows[0]) {
+      return existing.rows[0];
+    }
+    const res = await this.pool.query<InventoryUnitItem>(
+      `INSERT INTO inventory.units (id, name, abbreviation, is_active)
+       VALUES (gen_random_uuid(), $1, $2, true)
+       RETURNING id, name, abbreviation`,
+      [name, abbreviation],
+    );
+    const created = res.rows[0];
+    if (!created) {
+      throw new StockOperationError(500, 'ไม่สามารถสร้างหน่วยนับใหม่ได้');
+    }
+    return created;
   }
 
   async recordStockIssueBatch(input: StockIssueBatchInput): Promise<StockIssueBatchResult> {
