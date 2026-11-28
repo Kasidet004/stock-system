@@ -116,6 +116,18 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     }
   }, [isOpen, preselectedProduct]);
 
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, submitting, onClose]);
+
   if (!isOpen) return null;
 
   const handleAddItem = () => {
@@ -203,30 +215,30 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     setSuccessMessage(null);
 
     if (!recipientName.trim()) {
-      setError('กรุณาระบุชื่อผู้ขอเบิก แผนก หรือช่างผู้รับผิดชอบ');
+      setError(t.issueErrBorrowerRequired);
       return;
     }
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       if (!it.productId) {
-        setError(`กรุณาเลือกสินค้าในรายการที่ ${i + 1}`);
+        setError(`${t.issueErrSelectProduct} ${i + 1}`);
         return;
       }
       if (!it.warehouseId) {
-        setError(`รายการที่ ${i + 1}: กรุณาเลือกคลังสินค้าที่ต้องการเบิก`);
+        setError(`${t.issueItemNo} ${i + 1}: ${t.issueErrSelectWarehouse}`);
         return;
       }
       const qtyNum = Number(it.quantity);
       if (isNaN(qtyNum) || qtyNum <= 0) {
-        setError(`รายการที่ ${i + 1}: กรุณาระบุจำนวนที่เบิกเป็นตัวเลขมากกว่า 0`);
+        setError(`${t.issueItemNo} ${i + 1}: ${t.issueErrInvalidQty}`);
         return;
       }
       const whStock = it.productDetail?.warehouses.find((w) => w.warehouseId === it.warehouseId);
       const available = whStock ? Number(whStock.quantityAvailable) : 0;
       if (qtyNum > available) {
         setError(
-          `รายการที่ ${i + 1} (${it.product?.partName}): จำนวนที่ต้องการเบิก (${qtyNum}) เกินจำนวนคงเหลือที่ใช้ได้ในคลังนี้ (${available})`,
+          `${t.issueItemNo} ${i + 1} (${it.product?.partName}): ${t.issueErrOverStock} (${qtyNum} / ${available})`,
         );
         return;
       }
@@ -249,11 +261,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       const res = await api.createRequisition(payload);
 
       setSuccessMessage(
-        `ออกใบเบิกพัสดุสำเร็จ เลขที่ ${res.result.requisitionNo} ทั้งหมด ${res.result.itemsCount} รายการ! (ตัดยอดรวม ${totalPieces} ชิ้น)`,
+        `${t.issueSuccessPrefix} ${res.result.requisitionNo} (${res.result.itemsCount} ${t.itemsUnit} | ${t.issueSuccessTotalDeducted}: ${totalPieces} ${t.unitPieces})`,
       );
       onSuccess();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการเบิกจ่ายพัสดุ');
+      setError(err instanceof Error ? err.message : t.issueErrFallback);
     } finally {
       setSubmitting(false);
     }
@@ -267,8 +279,8 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         }}
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
-          <div className="h-1 w-full bg-rose-600 shrink-0" />
+        <div className="bg-white rounded-xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
+          <div className="h-0.5 w-full bg-rose-600 shrink-0" />
           {/* Header */}
           <div className="px-6 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
@@ -314,7 +326,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       onClick={onClose}
                       className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium transition-colors cursor-pointer text-xs ml-auto"
                     >
-                      เสร็จสิ้น / ปิดหน้าต่าง
+                      {t.btnDoneClose}
                     </button>
                   </div>
                 </div>
@@ -330,7 +342,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   {/* Recipient Name */}
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <User className="w-3.5 h-3.5 text-slate-400" />
                       <span>{t.issueBorrowerName}</span>
                       <span className="text-rose-500">*</span>
@@ -341,15 +353,15 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                       disabled={submitting}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                     />
                   </div>
 
                   {/* Default Warehouse */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>คลังสินค้าหลัก</span>
+                      <span>{t.issueMainWarehouse}</span>
                     </label>
                     <select
                       value={defaultWarehouseId}
@@ -361,7 +373,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                         );
                       }}
                       disabled={submitting}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800"
                     >
                       {meta?.warehouses ? (
                         meta.warehouses.map((w) => (
@@ -378,7 +390,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
 
                 {/* Reason / Work Order */}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                  <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                     <FileText className="w-3.5 h-3.5 text-slate-400" />
                     <span>{t.issueWorkOrder}</span>
                   </label>
@@ -388,14 +400,14 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     disabled={submitting}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                    className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                   />
                 </div>
 
                 {/* Expected Return Date & Photo Proof */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <span>{t.returnExpectedDate}</span>
                     </label>
                     <input
@@ -403,12 +415,12 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       value={expectedReturnDate}
                       onChange={(e) => setExpectedReturnDate(e.target.value)}
                       disabled={submitting}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 tabular-nums"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 tabular-nums"
                     />
                     <p className="text-[11px] text-slate-400 mt-1">{t.returnConsumedHint}</p>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <span>{t.issuePhotoUrl}</span>
                     </label>
                     <input
@@ -417,7 +429,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       value={evidencePhotoUrl}
                       onChange={(e) => setEvidencePhotoUrl(e.target.value)}
                       disabled={submitting}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                     />
                   </div>
                 </div>
@@ -468,7 +480,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                               {idx + 1}
                             </span>
                             <span className="text-xs font-semibold text-slate-800">
-                              {item.product?.partName || 'เลือกสินค้าที่ต้องการเบิก'}
+                              {item.product?.partName || t.issueSelectProductPlaceholder}
                             </span>
                             {item.product?.partNo && (
                               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
@@ -479,17 +491,17 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                               item.product.returnPolicy === 'none' ? (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center gap-1">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                  ของสิ้นเปลือง (ไม่ต้องคืน)
+                                  {t.returnPolicyNoneLong}
                                 </span>
                               ) : item.product.returnPolicy === 'partial' ? (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 flex items-center gap-1">
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                  วัสดุ (เหลือคืนได้)
+                                  {t.returnPolicyPartialLong}
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 flex items-center gap-1">
                                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                                  เครื่องมือ (ต้องคืนครบ)
+                                  {t.returnPolicyFullLong}
                                 </span>
                               )
                             )}
@@ -499,7 +511,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                               type="button"
                               onClick={() => handleRemoveItem(idx)}
                               disabled={submitting}
-                              title="ลบรายการนี้"
+                              title={t.btnRemoveItem}
                               className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -523,10 +535,10 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                           {/* Warehouse Select */}
                           <div className="sm:col-span-6">
                             <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center justify-between">
-                              <span>คลังสินค้าที่เบิกออก</span>
+                              <span>{t.issueWhSelect}</span>
                               {item.loadingStock && (
                                 <span className="text-[10px] text-sky-600 flex items-center gap-1">
-                                  <RefreshCw className="w-2.5 h-2.5 animate-spin" /> เช็กสต็อก...
+                                  <RefreshCw className="w-2.5 h-2.5 animate-spin" /> {t.issueCheckingStock}
                                 </span>
                               )}
                             </label>
@@ -539,7 +551,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                               {item.productDetail && item.productDetail.warehouses.length > 0 ? (
                                 item.productDetail.warehouses.map((w) => (
                                   <option key={w.warehouseId} value={w.warehouseId}>
-                                    {w.warehouseName} (ใช้ได้: {w.quantityAvailable})
+                                    {w.warehouseName} ({t.issueAvailableLabel}: {w.quantityAvailable})
                                   </option>
                                 ))
                               ) : meta?.warehouses ? (
@@ -557,7 +569,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                           {/* Available Stock Indicator */}
                           <div className="sm:col-span-3">
                             <div className="p-2 bg-slate-50/80 border border-slate-200/80 rounded-xl text-center">
-                              <span className="text-[10px] text-slate-500 block">คงเหลือในคลังนี้:</span>
+                              <span className="text-[10px] text-slate-500 block">{t.issueRemainingInWh}:</span>
                               <span
                                 className={`font-mono text-xs font-bold tabular-nums ${
                                   availableInWh <= 0 ? 'text-rose-600' : 'text-emerald-700'
@@ -571,7 +583,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                           {/* Quantity */}
                           <div className="sm:col-span-3">
                             <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                              จำนวนที่เบิก *
+                              {t.issueQtyHeader} *
                             </label>
                             <div className="relative">
                               <input
@@ -598,7 +610,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                         {isItemOver && (
                           <p className="text-[11px] text-rose-600 font-medium pt-1 flex items-center gap-1.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            <span>จำนวนที่เบิก ({itemQtyNum}) เกินสต็อกที่มีอยู่ในคลังนี้ ({availableInWh})</span>
+                            <span>{t.issueOverStockWarning} ({itemQtyNum} / {availableInWh})</span>
                           </p>
                         )}
                       </div>
@@ -612,7 +624,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 <div className="p-3 bg-emerald-50 border border-emerald-200/80 rounded-xl flex items-center gap-2.5 text-xs text-emerald-800">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>
-                    รายการพัสดุที่เลือกทั้งหมดเป็น<strong>ของสิ้นเปลือง (ใช้แล้วหมดไป)</strong> ระบบจะตัดสต็อกและบันทึกปิดใบเบิกให้อัตโนมัติทันที โดยไม่ต้องทำเรื่องคืนในภายหลัง
+                    {t.issueAllConsumableNotice}
                   </span>
                 </div>
               )}
@@ -622,17 +634,17 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 <div className="flex items-center gap-4 text-rose-900 tabular-nums">
                   <span className="flex items-center gap-1.5 font-medium">
                     <Hash className="w-3.5 h-3.5 text-rose-600" />
-                    จำนวนรายการ: <b>{items.length} รายการ</b>
+                    {t.summaryItemCount}: <b>{items.length} {t.itemsUnit}</b>
                   </span>
                   <span className="flex items-center gap-1.5 font-medium">
                     <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
-                    ยอดตัดพัสดุรวม: <b>{totalPieces} หน่วย</b>
+                    {t.issueTotalDeductUnits}: <b>{totalPieces} {t.unitUnits}</b>
                   </span>
                 </div>
                 {hasInvalidStock && (
                   <span className="text-rose-600 font-semibold text-[11px] flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>มีบางรายการที่ระบุจำนวนเกินสต็อกคงเหลือ</span>
+                    <span>{t.issueSomeOverStock}</span>
                   </span>
                 )}
               </div>

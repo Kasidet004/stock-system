@@ -108,17 +108,17 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     }
   }, [isOpen, preselectedProduct]);
 
-  // Close on Escape key
+  // Close on Escape key (only when child AddProductModal is closed)
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) {
+      if (e.key === 'Escape' && !submitting && !showAddProductModal) {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, submitting, onClose]);
+  }, [isOpen, submitting, showAddProductModal, onClose]);
 
   if (!isOpen) return null;
 

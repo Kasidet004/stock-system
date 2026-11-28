@@ -37,6 +37,14 @@ function generateTempId(): string {
   return 'draft_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now();
 }
 
+const ADJUSTMENT_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+function isDraftExpired(status: string, createdAt?: string): boolean {
+  if (!createdAt || (status !== 'draft' && status !== 'pending')) return false;
+  const createdMs = Date.parse(createdAt);
+  return !Number.isNaN(createdMs) && Date.now() - createdMs > ADJUSTMENT_EXPIRY_MS;
+}
+
 export const AdjustmentsPage: React.FC = () => {
   const { isAdmin, hasPermission } = useAuth();
   const { t, locale } = useLanguage();
@@ -116,14 +124,14 @@ export const AdjustmentsPage: React.FC = () => {
         return (
           <span className={`${baseClass} bg-sky-100 text-sky-800 border border-sky-200`}>
             <Clock className={iconClass} />
-            <span>รอการอนุมัติ (Pending)</span>
+            <span>{t.statusPendingApproval}</span>
           </span>
         );
       case 'rejected':
         return (
           <span className={`${baseClass} bg-rose-100 text-rose-800 border border-rose-200`}>
             <X className={iconClass} />
-            <span>ปฏิเสธ (Rejected)</span>
+            <span>{t.statusRejected}</span>
           </span>
         );
       case 'cancelled':
@@ -167,7 +175,7 @@ export const AdjustmentsPage: React.FC = () => {
         setWarehouses(currentWhs);
       } catch (err) {
         console.error('Failed to load dropdown data', err);
-        setCreateError('ไม่สามารถโหลดข้อมูลสินค้าหรือคลังสินค้าได้');
+        setCreateError(t.adjErrLoadMeta);
       } finally {
         setLoadingDropdowns(false);
       }
@@ -222,7 +230,7 @@ export const AdjustmentsPage: React.FC = () => {
       setAdjustment(detail);
     } catch (err) {
       setAdjustment(null);
-      setLookupError(err instanceof Error ? err.message : 'ไม่พบเอกสารปรับปรุงสต็อก');
+      setLookupError(err instanceof Error ? err.message : t.adjErrNotFound);
     } finally {
       setLoadingLookup(false);
     }
@@ -245,12 +253,12 @@ export const AdjustmentsPage: React.FC = () => {
     setCreateSuccess(null);
 
     if (!reason.trim()) {
-      setCreateError('กรุณาระบุเหตุผลการปรับสต็อก');
+      setCreateError(t.adjErrReasonRequired);
       return;
     }
 
     if (draftLines.length === 0) {
-      setCreateError('กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ');
+      setCreateError(t.adjErrLinesRequired);
       return;
     }
 
@@ -260,17 +268,15 @@ export const AdjustmentsPage: React.FC = () => {
     for (let i = 0; i < draftLines.length; i++) {
       const line = draftLines[i];
       if (!line.itemId) {
-        setCreateError(`รายการที่ ${i + 1}: กรุณาเลือกสินค้า`);
+        setCreateError(`${t.issueItemNo} ${i + 1}: ${t.adjErrSelectProduct}`);
         return;
       }
       if (!line.warehouseId) {
-        setCreateError(`รายการที่ ${i + 1}: กรุณาเลือกคลังสินค้า`);
+        setCreateError(`${t.issueItemNo} ${i + 1}: ${t.adjErrSelectWarehouse}`);
         return;
       }
       if (!line.quantityAfter || !decimalRegex.test(line.quantityAfter.trim())) {
-        setCreateError(
-          `รายการที่ ${i + 1}: กรุณาระบุจำนวนใหม่ที่นับได้จริงเป็นตัวเลขมากกว่าหรือเท่ากับ 0 (ทศนิยมไม่เกิน 3 ตำแหน่ง)`,
-        );
+        setCreateError(`${t.issueItemNo} ${i + 1}: ${t.adjErrInvalidQty}`);
         return;
       }
 
@@ -278,7 +284,7 @@ export const AdjustmentsPage: React.FC = () => {
       if (targetSet.has(targetKey)) {
         const prod = products.find((p) => p.id === line.itemId);
         setCreateError(
-          `พบรายการซ้ำ: สินค้า "${prod?.partName || line.itemId}" มีการปรับยอดในคลังเดียวกันซ้ำกันในแบบร่าง`,
+          `${t.adjErrDuplicateLine} ("${prod?.partName || line.itemId}")`,
         );
         return;
       }
@@ -296,7 +302,7 @@ export const AdjustmentsPage: React.FC = () => {
         })),
       );
 
-      setCreateSuccess(`สร้างเอกสารแบบร่างสำเร็จ: ${result.adjustmentNo} (${draftLines.length} รายการ)`);
+      setCreateSuccess(`${t.adjCreateSuccessPrefix}: ${result.adjustmentNo} (${draftLines.length} ${t.itemsUnit})`);
       // Auto-load created draft
       const detail = await api.getAdjustmentDetail(result.id);
       setAdjustment(detail);
@@ -316,7 +322,7 @@ export const AdjustmentsPage: React.FC = () => {
       ]);
       setShowCreateModal(false);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการสร้างแบบร่าง');
+      setCreateError(err instanceof Error ? err.message : t.adjErrCreateFallback);
     } finally {
       setCreating(false);
     }
@@ -332,7 +338,7 @@ export const AdjustmentsPage: React.FC = () => {
       setEditingLineId(null);
       loadAdjustmentsList();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'อัปเดตจำนวนไม่สำเร็จ');
+      alert(err instanceof Error ? err.message : t.adjErrUpdateQty);
     } finally {
       setUpdatingLine(false);
     }
@@ -340,7 +346,7 @@ export const AdjustmentsPage: React.FC = () => {
 
   const handleApprove = async () => {
     if (!adjustment) return;
-    if (!window.confirm(`ยืนยันการอนุมัติเอกสารปรับสต็อก ${adjustment.adjustmentNo} หรือไม่? ระบบจะตัดยอดและบันทึกลง Stock Ledger โดยอัตโนมัติ`)) {
+    if (!window.confirm(`${t.adjConfirmApprove} (${adjustment.adjustmentNo})`)) {
       return;
     }
 
@@ -352,7 +358,7 @@ export const AdjustmentsPage: React.FC = () => {
       if (success) {
         setApproveMessage({
           type: 'success',
-          text: `อนุมัติเอกสาร ${adjustment.adjustmentNo} เรียบร้อยแล้ว สต็อกถูกปรับตามจำนวนใหม่`,
+          text: `${t.adjApproveSuccessPrefix} (${adjustment.adjustmentNo})`,
         });
         const updated = await api.getAdjustmentDetail(adjustment.id);
         setAdjustment(updated);
@@ -361,7 +367,7 @@ export const AdjustmentsPage: React.FC = () => {
     } catch (err) {
       setApproveMessage({
         type: 'error',
-        text: err instanceof Error ? err.message : 'การอนุมัติล้มเหลว',
+        text: err instanceof Error ? err.message : t.adjErrApproveFallback,
       });
     } finally {
       setApproving(false);
@@ -369,43 +375,47 @@ export const AdjustmentsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fadeIn">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <ClipboardList className="w-7 h-7 text-sky-600" />
-            <span>{t.adjTitle}</span>
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {t.adjSubtitle}
-          </p>
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 text-sky-600 shadow-sm flex items-center justify-center shrink-0">
+            <ClipboardList className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
+              {t.adjTitle}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              {t.adjSubtitle}
+            </p>
+          </div>
         </div>
 
         {hasPermission('inventory.create') && (
           <button
             onClick={handleOpenCreateModal}
-            className="flex items-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium rounded-xl shadow-md shadow-sky-600/20 transition-all self-start sm:self-auto cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all self-start sm:self-auto cursor-pointer"
           >
-            <PlusCircle className="w-4 h-4" />
+            <PlusCircle className="w-4 h-4 text-sky-400" />
             <span>{t.adjBtnCreate}</span>
           </button>
         )}
       </div>
 
       {createSuccess && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center gap-3 text-sm animate-in fade-in">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center gap-3 text-sm animate-fadeIn">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
           <span>{createSuccess}</span>
         </div>
       )}
 
       {/* Adjustments History / Drafts Table Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-sky-600" />
-            <h3 className="text-sm font-bold text-slate-800">
+            <FileText className="w-4 h-4 text-sky-600" />
+            <h3 className="text-sm font-bold text-slate-900">
               {t.adjRecentTableTitle}
             </h3>
           </div>
@@ -428,7 +438,7 @@ export const AdjustmentsPage: React.FC = () => {
               value={filterSearch}
               onChange={(e) => setFilterSearch(e.target.value)}
               placeholder={t.adjSearchTablePlaceholder}
-              className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
+              className="w-full h-9 pl-9 pr-8 text-xs sm:text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono transition-all"
             />
             {loadingLookup ? (
               <RefreshCw className="w-3.5 h-3.5 text-sky-600 absolute right-3 top-1/2 -translate-y-1/2 animate-spin pointer-events-none" />
@@ -437,7 +447,7 @@ export const AdjustmentsPage: React.FC = () => {
                 type="button"
                 onClick={() => setFilterSearch('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                title="ล้างคำค้นหา"
+                title={t.adjClearSearchTitle}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -448,13 +458,13 @@ export const AdjustmentsPage: React.FC = () => {
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
+              className="h-9 text-xs sm:text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg px-3 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 cursor-pointer transition-all"
             >
               <option value="all">{t.adjFilterStatusAll}</option>
               <option value="draft">{t.statusDraft}</option>
-              <option value="pending">รอการอนุมัติ (Pending)</option>
+              <option value="pending">{t.statusPendingApproval}</option>
               <option value="approved">{t.statusApproved}</option>
-              <option value="rejected">ปฏิเสธ (Rejected)</option>
+              <option value="rejected">{t.statusRejected}</option>
               <option value="cancelled">{t.statusCancelled}</option>
             </select>
           </div>
@@ -462,7 +472,7 @@ export const AdjustmentsPage: React.FC = () => {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-slate-600">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-500">
+            <thead className="bg-slate-50/90 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
               <tr>
                 <th className="px-5 py-3.5 whitespace-nowrap min-w-[150px]">{t.adjTableDocNo}</th>
                 <th className="px-5 py-3.5 min-w-[200px]">{t.adjTableReason}</th>
@@ -474,18 +484,20 @@ export const AdjustmentsPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {loadingList && adjustmentsList.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                    <div className="flex flex-col items-center gap-2">
-                      <RefreshCw className="w-5 h-5 animate-spin text-sky-500" />
-                      <span>{t.loading}</span>
-                    </div>
-                  </td>
-                </tr>
+                [0, 1, 2, 3, 4].map((row) => (
+                  <tr key={row}>
+                    <td className="px-5 py-4"><div className="h-4 w-28 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-48 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-24 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-28 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-5 w-20 mx-auto rounded-full skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-7 w-24 mx-auto skeleton" /></td>
+                  </tr>
+                ))
               ) : filteredList.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                    {adjustmentsList.length === 0 ? t.adjNoData : 'ไม่พบเอกสารปรับปรุงสต็อกที่ตรงกับเงื่อนไขค้นหา'}
+                    {adjustmentsList.length === 0 ? t.adjNoData : t.adjNoMatchSearch}
                   </td>
                 </tr>
               ) : (
@@ -494,10 +506,10 @@ export const AdjustmentsPage: React.FC = () => {
                   return (
                     <tr
                       key={item.id}
-                      className={`hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-sky-50/60 font-medium' : ''
+                      className={`hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-sky-50/60 border-l-2 border-l-sky-600 font-medium' : ''
                         }`}
                     >
-                      <td className="px-5 py-3.5 font-mono font-bold text-slate-800 whitespace-nowrap">
+                      <td className="px-5 py-3.5 font-mono font-bold text-slate-800 whitespace-nowrap tabular-nums">
                         {item.adjustmentNo}
                       </td>
                       <td className="px-5 py-3.5 text-slate-700">
@@ -506,21 +518,29 @@ export const AdjustmentsPage: React.FC = () => {
                       <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
                         {item.creatorName || t.userDefaultRole}
                       </td>
-                      <td className="px-5 py-3.5 text-slate-500 whitespace-nowrap font-mono">
+                      <td className="px-5 py-3.5 text-slate-500 whitespace-nowrap font-mono tabular-nums">
                         {new Date(item.createdAt).toLocaleString(locale, {
                           dateStyle: 'short',
                           timeStyle: 'short',
                         })}
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                        {renderStatusBadge(item.status, 'sm')}
+                        <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                          {renderStatusBadge(item.status, 'sm')}
+                          {isDraftExpired(item.status, item.createdAt) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                              <AlertCircle className="w-3 h-3 text-rose-500" />
+                              <span>{t.adjStatusExpired}</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <button
                           onClick={() => handleSelectAdjustment(item.id)}
-                          className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg transition-colors shadow-sm cursor-pointer ${isSelected
-                              ? 'bg-sky-600 text-white'
-                              : 'bg-white hover:bg-sky-50 text-sky-600 border border-slate-200'
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors shadow-sm cursor-pointer ${isSelected
+                              ? 'bg-[#0B192C] text-white'
+                              : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
                             }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -538,26 +558,37 @@ export const AdjustmentsPage: React.FC = () => {
 
       {/* Lookup / Detail Error Alert */}
       {lookupError && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm rounded-2xl flex items-center gap-2 animate-in fade-in">
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm rounded-xl flex items-center gap-2 animate-fadeIn">
           <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
           <span>{lookupError}</span>
         </div>
       )}
 
       {/* Adjustment Detail View */}
-      {adjustment && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in">
+      {adjustment && (() => {
+        const isSelectedExpired = isDraftExpired(
+          adjustment.status,
+          adjustment.createdAt ?? adjustmentsList.find((a) => a.id === adjustment.id)?.createdAt,
+        );
+        return (
+        <div className="bg-white rounded-xl border border-slate-200/90 ring-1 ring-sky-500/10 shadow-md overflow-hidden animate-fadeIn">
           {/* Status banner */}
-          <div className="p-6 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-6 bg-slate-50/70 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-3">
-                <span className="text-xl font-bold font-mono text-slate-800">
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="text-lg sm:text-xl font-bold font-mono text-slate-900 tabular-nums">
                   {adjustment.adjustmentNo}
                 </span>
                 {renderStatusBadge(adjustment.status, 'md')}
+                {isSelectedExpired && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                    <span>{t.adjStatusExpired}</span>
+                  </span>
+                )}
               </div>
               <p className="text-sm text-slate-600 mt-2">
-                <strong>{t.adjReasonHeader}</strong> {adjustment.reason}
+                <strong className="text-slate-700">{t.adjReasonHeader}</strong> {adjustment.reason}
               </p>
             </div>
 
@@ -567,8 +598,9 @@ export const AdjustmentsPage: React.FC = () => {
                 {isAdmin ? (
                   <button
                     onClick={handleApprove}
-                    disabled={approving}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-600/20 transition-all disabled:opacity-60"
+                    disabled={approving || isSelectedExpired}
+                    title={isSelectedExpired ? t.adjExpiredNoticeTitle : undefined}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {approving ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
@@ -587,6 +619,16 @@ export const AdjustmentsPage: React.FC = () => {
             )}
           </div>
 
+          {isSelectedExpired && (
+            <div className="p-4 bg-rose-50 border-b border-rose-200 flex items-start gap-2.5 text-rose-800">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="text-xs sm:text-sm space-y-0.5">
+                <div className="font-semibold">{t.adjExpiredNoticeTitle}</div>
+                <div className="text-rose-700">{t.adjExpiredNoticeDesc}</div>
+              </div>
+            </div>
+          )}
+
           {approveMessage && (
             <div
               className={`p-4 text-sm border-b ${approveMessage.type === 'success'
@@ -601,15 +643,15 @@ export const AdjustmentsPage: React.FC = () => {
           {/* Lines Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-500">
+              <thead className="bg-slate-50/90 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
                 <tr>
-                  <th className="px-6 py-4">{t.adjTablePartHeader}</th>
-                  <th className="px-6 py-4">{t.adjTableWarehouseHeader}</th>
-                  <th className="px-6 py-4 text-right">{t.adjTableColBefore}</th>
-                  <th className="px-6 py-4 text-right">{t.adjTableColAfter}</th>
-                  <th className="px-6 py-4 text-right">{t.adjTableColDiff}</th>
-                  {(adjustment.status === 'draft' || adjustment.status === 'pending') && hasPermission('inventory.update') && (
-                    <th className="px-6 py-4 text-center">{t.actions}</th>
+                  <th className="px-6 py-3.5">{t.adjTablePartHeader}</th>
+                  <th className="px-6 py-3.5">{t.adjTableWarehouseHeader}</th>
+                  <th className="px-6 py-3.5 text-right">{t.adjTableColBefore}</th>
+                  <th className="px-6 py-3.5 text-right">{t.adjTableColAfter}</th>
+                  <th className="px-6 py-3.5 text-right">{t.adjTableColDiff}</th>
+                  {(adjustment.status === 'draft' || adjustment.status === 'pending') && !isSelectedExpired && hasPermission('inventory.update') && (
+                    <th className="px-6 py-3.5 text-center">{t.actions}</th>
                   )}
                 </tr>
               </thead>
@@ -621,54 +663,54 @@ export const AdjustmentsPage: React.FC = () => {
                   const isEditing = editingLineId === line.id;
 
                   return (
-                    <tr key={line.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={line.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-6 py-4">
-                        <div className="font-medium text-slate-800">{line.partName}</div>
+                        <div className="font-semibold text-slate-800">{line.partName}</div>
                         <div className="text-xs font-mono text-slate-400 mt-0.5">{line.partNo}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-slate-700">{line.warehouseName}</div>
+                        <div className="text-slate-700 font-medium">{line.warehouseName}</div>
                         <div className="text-xs text-slate-400 mt-0.5">{t.adjLocationPrefix} {line.locationName}</div>
                       </td>
-                      <td className="px-6 py-4 text-right font-mono font-medium text-slate-600">
+                      <td className="px-6 py-4 text-right font-mono font-medium text-slate-600 tabular-nums">
                         {line.quantityBefore}
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-6 py-4 text-right tabular-nums">
                         {isEditing ? (
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex items-center justify-end gap-1.5">
                             <input
                               type="text"
                               value={editQuantity}
                               onChange={(e) => setEditQuantity(e.target.value)}
-                              className="w-24 px-2 py-1 text-right font-mono text-sm border border-sky-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+                              className="w-24 px-2.5 py-1 text-right font-mono text-sm border border-sky-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                               placeholder="0.000"
                             />
                             <button
                               onClick={() => handleUpdateLine(line.id)}
                               disabled={updatingLine}
-                              className="p-1 bg-emerald-600 text-white rounded-lg hover:bg-emerald-500 transition-colors"
+                              className="p-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer"
                               title={t.save}
                             >
                               <CheckCircle2 className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => setEditingLineId(null)}
-                              className="p-1 bg-slate-200 text-slate-600 rounded-lg hover:bg-slate-300 transition-colors"
+                              className="p-1.5 bg-slate-200 text-slate-600 rounded-lg hover:bg-slate-300 transition-colors cursor-pointer"
                               title={t.cancel}
                             >
                               <X className="w-4 h-4" />
                             </button>
                           </div>
                         ) : (
-                          <span className="font-mono font-bold text-slate-800">{line.quantityAfter}</span>
+                          <span className="font-mono font-bold text-slate-900">{line.quantityAfter}</span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-right font-mono font-bold">
+                      <td className="px-6 py-4 text-right font-mono font-bold tabular-nums">
                         <span className={diffVal > 0 ? 'text-emerald-600' : diffVal < 0 ? 'text-rose-600' : 'text-slate-400'}>
                           {diffVal > 0 ? `+${diffVal.toFixed(3)}` : diffVal.toFixed(3)}
                         </span>
                       </td>
-                      {(adjustment.status === 'draft' || adjustment.status === 'pending') && hasPermission('inventory.update') && (
+                      {(adjustment.status === 'draft' || adjustment.status === 'pending') && !isSelectedExpired && hasPermission('inventory.update') && (
                         <td className="px-6 py-4 text-center">
                           {!isEditing && (
                             <button
@@ -676,7 +718,7 @@ export const AdjustmentsPage: React.FC = () => {
                                 setEditingLineId(line.id);
                                 setEditQuantity(line.quantityAfter);
                               }}
-                              className="text-xs text-sky-600 hover:text-sky-700 font-medium hover:underline"
+                              className="text-xs text-sky-600 hover:text-sky-700 font-semibold hover:underline cursor-pointer"
                             >
                               {t.adjBtnEditQty}
                             </button>
@@ -690,7 +732,8 @@ export const AdjustmentsPage: React.FC = () => {
             </table>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Create Draft Modal */}
       {showCreateModal && typeof document !== 'undefined' && createPortal(
@@ -698,23 +741,24 @@ export const AdjustmentsPage: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowCreateModal(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
         >
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-scale-up">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 flex-shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-sky-100 text-sky-700 rounded-xl">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-scale-up">
+            <div className="h-1 w-full bg-sky-600 shrink-0" />
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 bg-white flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-sky-50 border border-sky-200/70 text-sky-700 rounded-xl flex items-center justify-center shrink-0">
                   <ClipboardList className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-800">{t.adjModalTitle}</h3>
-                  <p className="text-xs text-slate-500">{t.adjModalSubtitle}</p>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900">{t.adjModalTitle}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{t.adjModalSubtitle}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -729,15 +773,15 @@ export const AdjustmentsPage: React.FC = () => {
               <form onSubmit={handleCreateDraft} className="flex-1 flex flex-col overflow-hidden">
                 <div className="p-6 space-y-5 overflow-y-auto flex-1">
                   {createError && (
-                    <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
+                    <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2 animate-shake">
                       <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                      <span>{createError}</span>
+                      <span className="font-medium">{createError}</span>
                     </div>
                   )}
 
                   {/* เหตุผลการปรับสต็อก */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       {t.adjReasonLabel}
                     </label>
                     <input
@@ -746,7 +790,7 @@ export const AdjustmentsPage: React.FC = () => {
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       placeholder={t.adjReasonPlaceholder}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none text-xs text-slate-800"
+                      className="w-full px-3.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-sm text-slate-800 transition-all"
                     />
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {[
@@ -759,7 +803,7 @@ export const AdjustmentsPage: React.FC = () => {
                           key={r}
                           type="button"
                           onClick={() => setReason(r)}
-                          className="px-2.5 py-1 bg-slate-100 hover:bg-sky-50 hover:text-sky-600 text-slate-600 text-[11px] rounded-lg transition-colors border border-slate-200"
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-600 text-[11px] font-medium rounded-lg transition-colors border border-slate-200/80 cursor-pointer"
                         >
                           + {r}
                         </button>
@@ -769,7 +813,7 @@ export const AdjustmentsPage: React.FC = () => {
 
                   {/* รายการสินค้าในใบปรับปรุง */}
                   <div className="space-y-3 pt-2">
-                    <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                       <div className="flex items-center gap-2">
                         <Layers className="w-4 h-4 text-sky-600" />
                         <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
@@ -779,7 +823,7 @@ export const AdjustmentsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleAddLine}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-600 hover:bg-sky-100 rounded-lg text-xs font-medium transition-colors border border-sky-200"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-semibold transition-colors border border-sky-200/80 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>{t.adjBtnAddLine}</span>
@@ -796,11 +840,11 @@ export const AdjustmentsPage: React.FC = () => {
                         return (
                           <div
                             key={line.tempId}
-                            className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl relative space-y-3 hover:border-slate-300 transition-colors"
+                            className="p-4 bg-slate-50/70 border border-slate-200/80 rounded-xl relative space-y-3 hover:border-slate-300 transition-colors"
                           >
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                                <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-mono">
+                              <span className="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-mono tabular-nums">
                                   {idx + 1}
                                 </span>
                                 <span>{t.adjItemNumber} {idx + 1}</span>
@@ -809,7 +853,7 @@ export const AdjustmentsPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveLine(line.tempId)}
-                                  className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition-colors"
+                                  className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
                                   title={t.adjDeleteLine}
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -820,7 +864,7 @@ export const AdjustmentsPage: React.FC = () => {
                             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
                               {/* Product Select */}
                               <div className="md:col-span-5">
-                                <label className="block text-[11px] font-medium text-slate-600 mb-1 flex items-center gap-1">
+                                <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center gap-1">
                                   <Package className="w-3 h-3 text-sky-600" />
                                   <span>{t.adjSelectProduct}</span>
                                 </label>
@@ -828,7 +872,7 @@ export const AdjustmentsPage: React.FC = () => {
                                   required
                                   value={line.itemId}
                                   onChange={(e) => handleUpdateDraftLine(line.tempId, 'itemId', e.target.value)}
-                                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none text-xs text-slate-800"
+                                  className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-xs text-slate-800 transition-all"
                                 >
                                   {products.map((p) => (
                                     <option key={p.id} value={p.id}>
@@ -837,15 +881,15 @@ export const AdjustmentsPage: React.FC = () => {
                                   ))}
                                 </select>
                                 {prod && (
-                                  <div className="mt-1 text-[11px] text-slate-500">
-                                    {t.adjSystemStock} <span className="font-semibold text-slate-700">{prod.quantityOnHand} {prod.unitAbbreviation || t.itemsUnit}</span>
+                                  <div className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
+                                    {t.adjSystemStock} <span className="font-semibold text-slate-700 font-mono">{prod.quantityOnHand} {prod.unitAbbreviation || t.itemsUnit}</span>
                                   </div>
                                 )}
                               </div>
 
                               {/* Warehouse Select */}
                               <div className="md:col-span-4">
-                                <label className="block text-[11px] font-medium text-slate-600 mb-1 flex items-center gap-1">
+                                <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center gap-1">
                                   <Building2 className="w-3 h-3 text-sky-600" />
                                   <span>{t.adjSelectWarehouse}</span>
                                 </label>
@@ -853,7 +897,7 @@ export const AdjustmentsPage: React.FC = () => {
                                   required
                                   value={line.warehouseId}
                                   onChange={(e) => handleUpdateDraftLine(line.tempId, 'warehouseId', e.target.value)}
-                                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none text-xs text-slate-800"
+                                  className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-xs text-slate-800 transition-all"
                                 >
                                   {warehouses.map((w) => (
                                     <option key={w.id} value={w.id}>
@@ -865,7 +909,7 @@ export const AdjustmentsPage: React.FC = () => {
 
                               {/* New Quantity */}
                               <div className="md:col-span-3">
-                                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                                   {t.adjCountedQty}
                                 </label>
                                 <input
@@ -873,12 +917,12 @@ export const AdjustmentsPage: React.FC = () => {
                                   required
                                   value={line.quantityAfter}
                                   onChange={(e) => handleUpdateDraftLine(line.tempId, 'quantityAfter', e.target.value)}
-                                  placeholder="เช่น 48"
-                                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none font-mono text-xs text-slate-800"
+                                  placeholder={t.adjQtyPlaceholder}
+                                  className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none font-mono text-xs text-slate-800 tabular-nums transition-all"
                                 />
                                 {diff !== null && (
-                                  <div className="mt-1 text-[11px]">
-                                    <span className={`font-mono font-bold ${diff > 0 ? 'text-emerald-600' : diff < 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                                  <div className="mt-1.5 text-[11px] tabular-nums">
+                                    <span className={`font-mono font-bold px-1.5 py-0.5 rounded ${diff > 0 ? 'bg-emerald-50 text-emerald-700' : diff < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'}`}>
                                       {diff > 0 ? `+${diff.toFixed(3)}` : diff < 0 ? `${diff.toFixed(3)}` : '±0.000'}
                                     </span>
                                   </div>
@@ -893,7 +937,7 @@ export const AdjustmentsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleAddLine}
-                      className="w-full py-2.5 border-2 border-dashed border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 text-slate-500 hover:text-sky-600 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5"
+                      className="w-full py-2.5 border-2 border-dashed border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 text-slate-500 hover:text-sky-600 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       <span>{t.adjAddLineToDraft}</span>
@@ -902,22 +946,22 @@ export const AdjustmentsPage: React.FC = () => {
                 </div>
 
                 {/* Footer */}
-                <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between flex-shrink-0">
-                  <div className="text-xs text-slate-500">
+                <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-between flex-shrink-0">
+                  <div className="text-xs text-slate-500 tabular-nums">
                     {t.total} <span className="font-bold text-slate-800">{draftLines.length}</span> {t.itemsUnit}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2.5">
                     <button
                       type="button"
                       onClick={() => setShowCreateModal(false)}
-                      className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-medium transition-colors"
+                      className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-sm font-medium transition-colors cursor-pointer"
                     >
                       {t.cancel}
                     </button>
                     <button
                       type="submit"
                       disabled={creating}
-                      className="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-sky-600/20 transition-all flex items-center gap-1.5"
+                      className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       {creating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                       <span>{creating ? t.adjSavingDraft : `${t.adjBtnSaveDraft} (${draftLines.length} ${t.itemsUnit})`}</span>

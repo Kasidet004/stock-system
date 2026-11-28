@@ -59,24 +59,32 @@ export const AlertsPage: React.FC = () => {
     }
   };
 
+  const totalAlerts = history.length;
+  const sentCount = history.filter((item) => item.deliveryStatus === 'sent').length;
+  const pendingOrFailedCount = history.filter((item) => item.deliveryStatus !== 'sent').length;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fadeIn">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <BellRing className="w-7 h-7 text-sky-600" />
-            <span>{t.alertHistoryHeader}</span>
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {t.alertSubtitle}
-          </p>
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 text-sky-600 shadow-sm flex items-center justify-center shrink-0">
+            <BellRing className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
+              {t.alertHistoryHeader}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              {t.alertSubtitle}
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <button
             onClick={() => loadHistory()}
-            className="flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-600 text-sm font-medium rounded-xl border border-slate-200 shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-600 text-xs sm:text-sm font-medium rounded-lg border border-slate-200/90 shadow-sm transition-all cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>{t.refresh}</span>
@@ -86,12 +94,12 @@ export const AlertsPage: React.FC = () => {
             <button
               onClick={() => handleTriggerCheck(true)}
               disabled={triggering}
-              className="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold rounded-xl shadow-md shadow-sky-600/20 transition-all disabled:opacity-60"
+              className="flex items-center gap-2 px-4 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all disabled:opacity-60 cursor-pointer"
             >
               {triggering ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
+                <RefreshCw className="w-4 h-4 animate-spin text-sky-400" />
               ) : (
-                <Play className="w-4 h-4" />
+                <Play className="w-4 h-4 text-sky-400" />
               )}
               <span>{triggering ? t.alertRunningCheck : t.alertBtnRunCheck}</span>
             </button>
@@ -99,9 +107,54 @@ export const AlertsPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Derived Summary Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold text-slate-500">
+              {t.alertTotalLogs}
+            </div>
+            <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+              {totalAlerts}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 flex items-center justify-center shrink-0">
+            <BellRing className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold text-slate-500">
+              {t.alertStatusSent}
+            </div>
+            <div className="text-2xl font-bold text-emerald-600 font-mono tabular-nums mt-1">
+              {sentCount}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold text-slate-500">
+              {`${t.alertStatusPending} / ${t.alertStatusFailed}`}
+            </div>
+            <div className={`text-2xl font-bold font-mono tabular-nums mt-1 ${pendingOrFailedCount > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
+              {pendingOrFailedCount}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-amber-600 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
       {message && (
         <div
-          className={`p-4 rounded-xl text-sm border flex items-center gap-3 ${
+          className={`p-4 rounded-xl text-sm border flex items-center gap-3 animate-fadeIn ${
             message.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
               : 'bg-rose-50 text-rose-800 border-rose-200'
@@ -117,10 +170,10 @@ export const AlertsPage: React.FC = () => {
       )}
 
       {/* History Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-slate-600">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-500 tracking-wider">
+            <thead className="bg-slate-50/90 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
               <tr>
                 <th className="px-5 py-3.5">{t.alertDateCol}</th>
                 <th className="px-5 py-3.5">{t.alertTableProductHeader}</th>
@@ -133,62 +186,68 @@ export const AlertsPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && history.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
-                    <div className="flex flex-col items-center gap-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-sky-500" />
-                      <span>{t.alertLoadingHistory}</span>
-                    </div>
-                  </td>
-                </tr>
+                [0, 1, 2, 3, 4].map((row) => (
+                  <tr key={row}>
+                    <td className="px-5 py-4"><div className="h-4 w-28 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-44 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-28 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-36 skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-12 ml-auto skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-4 w-12 ml-auto skeleton" /></td>
+                    <td className="px-5 py-4"><div className="h-6 w-20 mx-auto rounded-full skeleton" /></td>
+                  </tr>
+                ))
               ) : history.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
-                    {t.alertEmpty}
+                    <div className="flex flex-col items-center gap-2">
+                      <BellRing className="w-8 h-8 text-slate-300" />
+                      <span className="text-sm font-medium text-slate-500">{t.alertEmpty}</span>
+                    </div>
                   </td>
                 </tr>
               ) : (
                 history.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-5 py-4 text-xs font-mono text-slate-500 whitespace-nowrap">
+                  <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-5 py-3.5 text-xs font-mono text-slate-500 whitespace-nowrap tabular-nums">
                       {new Date(item.detectedAt).toLocaleString(locale)}
                     </td>
-                    <td className="px-5 py-4">
-                      <div className="font-semibold text-slate-900 font-mono">{item.partNo}</div>
-                      <div className="text-xs text-slate-500">{item.partName}</div>
+                    <td className="px-5 py-3.5">
+                      <div className="font-semibold text-slate-900 font-mono text-xs">{item.partNo}</div>
+                      <div className="text-xs text-slate-600 mt-0.5">{item.partName}</div>
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-700">
+                    <td className="px-5 py-3.5 text-xs text-slate-700 font-medium">
                       {item.warehouseName}
                     </td>
-                    <td className="px-5 py-4 text-xs">
-                      <div className="font-medium text-slate-800 flex items-center gap-1">
-                        <User className="w-3 h-3 text-slate-400" />
-                        {item.recipientName}
+                    <td className="px-5 py-3.5 text-xs">
+                      <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{item.recipientName}</span>
                       </div>
-                      <div className="text-slate-400 flex items-center gap-1 font-mono text-[11px]">
-                        <Mail className="w-3 h-3" />
-                        {item.recipientEmail}
+                      <div className="text-slate-400 flex items-center gap-1.5 font-mono text-[11px] mt-0.5">
+                        <Mail className="w-3 h-3 shrink-0" />
+                        <span>{item.recipientEmail}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-right font-mono font-bold text-rose-600">
+                    <td className="px-5 py-3.5 text-right font-mono font-bold text-rose-600 tabular-nums">
                       {item.quantityOnHand}
                     </td>
-                    <td className="px-5 py-4 text-right font-mono text-slate-500">
+                    <td className="px-5 py-3.5 text-right font-mono text-slate-500 tabular-nums">
                       {item.reorderPoint}
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td className="px-5 py-3.5 text-center whitespace-nowrap">
                       {item.deliveryStatus === 'sent' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           {t.alertStatusSent}
                         </span>
                       ) : item.deliveryStatus === 'pending' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
                           <Clock className="w-3.5 h-3.5" />
                           {t.alertStatusPending}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
                           <AlertCircle className="w-3.5 h-3.5" />
                           {t.alertStatusFailed}
                         </span>

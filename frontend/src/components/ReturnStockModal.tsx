@@ -71,7 +71,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
             setSelectedReqId('');
           }
         })
-        .catch((err) => setError(err instanceof Error ? err.message : 'ไม่สามารถโหลดรายการใบเบิกได้'))
+        .catch((err) => setError(err instanceof Error ? err.message : t.returnErrLoadReqs))
         .finally(() => setLoadingReqs(false));
     }
   }, [isOpen]);
@@ -152,11 +152,11 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedReq) {
-      setError('กรุณาเลือกใบเบิกที่ต้องการคืน');
+      setError(t.returnErrSelectReq);
       return;
     }
     if (!returnerName.trim()) {
-      setError('กรุณาระบุชื่อผู้นำส่งคืน');
+      setError(t.returnErrReturnerRequired);
       return;
     }
 
@@ -176,7 +176,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       const consumedQty = Number(state.quantityConsumed || 0);
 
       if (returnQty < 0 || consumedQty < 0) {
-        setError(`จำนวนคืนหรือจำนวนที่ใช้ไปต้องไม่ติดลบ (สินค้า: "${item.partName}")`);
+        setError(`${t.returnErrNegativeQty} ("${item.partName}")`);
         return;
       }
 
@@ -184,7 +184,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
         const maxRemaining = Number(item.remainingQuantity);
         if (returnQty + consumedQty > maxRemaining) {
           setError(
-            `ยอดรวม (คืน ${returnQty} + ใช้ไป ${consumedQty}) เกินจำนวนที่ค้างอยู่ (${maxRemaining} ชิ้น) สำหรับสินค้า "${item.partName}"`,
+            `${t.returnErrExceedRemaining} (${returnQty} + ${consumedQty} > ${maxRemaining} ${t.unitPieces}: "${item.partName}")`,
           );
           return;
         }
@@ -200,7 +200,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     }
 
     if (itemsToReturn.length === 0) {
-      setError('กรุณาระบุจำนวนสินค้าที่คืน หรือจำนวนที่ใช้ไปในงาน อย่างน้อย 1 รายการ');
+      setError(t.returnErrNoItemQty);
       return;
     }
 
@@ -226,11 +226,23 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
 
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการบันทึกการรับคืน');
+      setError(err instanceof Error ? err.message : t.returnErrFallback);
     } finally {
       setSubmitting(false);
     }
   };
+
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, submitting, onClose]);
 
   if (!isOpen) return null;
 
@@ -239,10 +251,10 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
-      <div className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
-        <div className="h-1 w-full bg-violet-600 shrink-0" />
+      <div className="relative w-full max-w-[1180px] bg-white rounded-xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
+        <div className="h-0.5 w-full bg-violet-600 shrink-0" />
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 bg-white shrink-0">
           <div className="flex items-center gap-3">
@@ -325,12 +337,12 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                   <select
                     value={selectedReqId}
                     onChange={(e) => handleSelectRequisition(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 transition-all"
+                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 transition-all"
                   >
                     {pendingReqs.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.requisitionNo} — ผู้เบิก: {r.borrowerName} ({r.department || 'ไม่ระบุฝ่าย'}) | ค้าง {r.items.reduce((acc, it) => acc + Number(it.remainingQuantity), 0)} ชิ้น
-                        {r.isOverdue ? ' [เกินกำหนด]' : ''}
+                        {r.requisitionNo} — {t.returnOptBorrower}: {r.borrowerName} ({r.department || t.returnOptNoDept}) | {t.returnOptRemaining} {r.items.reduce((acc, it) => acc + Number(it.remainingQuantity), 0)} {t.unitPieces}
+                        {r.isOverdue ? ` ${t.returnOptOverdueTag}` : ''}
                       </option>
                     ))}
                   </select>
@@ -389,18 +401,18 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                     </span>
                   </div>
                   <div className="border border-slate-200/80 rounded-xl overflow-x-auto">
-                    <table className="w-full text-left text-xs min-w-[700px]">
-                      <thead className="bg-slate-50/90 text-slate-500 font-semibold border-b border-slate-200/80">
+                    <table className="w-full text-left text-xs min-w-[980px]">
+                      <thead className="bg-slate-50/90 text-slate-500 font-semibold border-b border-slate-200/80 leading-snug">
                         <tr>
-                          <th className="p-3">{t.movColItem}</th>
-                          <th className="p-3 text-center">{t.movBadgeIssue}</th>
-                          <th className="p-3 text-center text-emerald-600">{t.movBadgeReturn}</th>
-                          <th className="p-3 text-center text-blue-600">{t.returnConsumedLabel}</th>
-                          <th className="p-3 text-center font-bold text-amber-600">{t.movColBalance}</th>
-                          <th className="p-3 text-center w-28">{t.returnQtyLabel}</th>
-                          <th className="p-3 text-center w-28">{t.returnConsumedLabel}</th>
-                          <th className="p-3 text-center w-28">{t.returnConditionLabel}</th>
-                          <th className="p-3 text-center w-24">{t.actions}</th>
+                          <th className="p-3 min-w-[200px]">{t.movColItem}</th>
+                          <th className="px-2 py-3 text-center w-[84px]">{t.movBadgeIssue}</th>
+                          <th className="px-2 py-3 text-center text-emerald-600 w-[78px]">{t.movBadgeReturn}</th>
+                          <th className="px-2 py-3 text-center text-blue-600 w-[116px]">{t.returnConsumedLabel}</th>
+                          <th className="px-2 py-3 text-center font-bold text-amber-600 w-[106px]">{t.movColBalance}</th>
+                          <th className="px-2 py-3 text-center w-[112px]">{t.returnQtyLabel}</th>
+                          <th className="px-2 py-3 text-center w-[116px]">{t.returnConsumedLabel}</th>
+                          <th className="px-2.5 py-3 text-center w-[144px]">{t.returnConditionLabel}</th>
+                          <th className="px-2.5 py-3 text-center w-[104px]">{t.actions}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -415,39 +427,39 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                           const consumedAlready = Number(item.quantityConsumed || 0);
                           return (
                             <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                              <td className="p-3">
+                              <td className="p-3 min-w-[200px]">
                                 <p className="font-semibold text-slate-900">{item.partName}</p>
-                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                  <span className="text-[11px] text-slate-400 font-mono">{item.partNo}</span>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                  <span className="text-[11px] text-slate-400 font-mono whitespace-nowrap">{item.partNo}</span>
                                   {item.returnPolicy === 'none' ? (
-                                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                      ของสิ้นเปลือง
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                      {t.returnPolicyNoneShort}
                                     </span>
                                   ) : item.returnPolicy === 'partial' ? (
-                                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                                      วัสดุเหลือคืน
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                                      {t.returnPolicyPartialShort}
                                     </span>
                                   ) : (
-                                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                      เครื่องมือยืม
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                      {t.returnPolicyFullShort}
                                     </span>
                                   )}
                                 </div>
                               </td>
-                              <td className="p-3 text-center text-slate-600 font-mono tabular-nums">{Number(item.quantityIssued)}</td>
-                              <td className="p-3 text-center text-emerald-600 font-mono tabular-nums">{Number(item.quantityReturned)}</td>
-                              <td className="p-3 text-center text-blue-600 font-mono tabular-nums">{consumedAlready}</td>
-                              <td className="p-3 text-center font-bold text-amber-600 font-mono tabular-nums">{maxRemaining}</td>
+                              <td className="px-2 py-3 text-center text-slate-600 font-mono tabular-nums whitespace-nowrap">{Number(item.quantityIssued)}</td>
+                              <td className="px-2 py-3 text-center text-emerald-600 font-mono tabular-nums whitespace-nowrap">{Number(item.quantityReturned)}</td>
+                              <td className="px-2 py-3 text-center text-blue-600 font-mono tabular-nums whitespace-nowrap">{consumedAlready}</td>
+                              <td className="px-2 py-3 text-center font-bold text-amber-600 font-mono tabular-nums whitespace-nowrap">{maxRemaining}</td>
                               {maxRemaining === 0 ? (
                                 <td colSpan={4} className="p-3 text-center bg-slate-50/50">
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                    ครบถ้วนแล้ว (ไม่มีค้างส่งคืน)
+                                    {t.returnCompletedBadge}
                                   </span>
                                 </td>
                               ) : (
                                 <>
-                                  <td className="p-3 text-center">
+                                  <td className="px-2 py-3 text-center">
                                     <input
                                       type="number"
                                       min="0"
@@ -455,10 +467,10 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                       step="any"
                                       value={state.quantity}
                                       onChange={(e) => handleQuantityChange(item.id, e.target.value)}
-                                      className="w-20 px-2 py-1 text-center font-mono font-semibold tabular-nums bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800"
+                                      className="w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800"
                                     />
                                   </td>
-                                  <td className="p-3 text-center">
+                                  <td className="px-2 py-3 text-center">
                                     <input
                                       type="number"
                                       min="0"
@@ -466,37 +478,37 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                       step="any"
                                       value={state.quantityConsumed}
                                       onChange={(e) => handleConsumedChange(item.id, e.target.value)}
-                                      className="w-20 px-2 py-1 text-center font-mono font-semibold tabular-nums bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-blue-600"
+                                      className="w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-blue-600"
                                     />
                                   </td>
-                                  <td className="p-3 text-center">
+                                  <td className="px-2.5 py-3 text-center w-[144px]">
                                     <select
                                       value={state.condition}
                                       onChange={(e) => handleConditionChange(item.id, e.target.value as 'good' | 'damaged' | 'lost')}
-                                      className="w-full px-1.5 py-1 text-[11px] bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-700"
+                                      className="w-full h-9 px-2.5 text-xs bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-700"
                                     >
                                       <option value="good">{t.returnConditionGood}</option>
                                       <option value="damaged">{t.returnConditionDamaged}</option>
                                       <option value="lost">{t.returnConditionLost}</option>
                                     </select>
                                   </td>
-                                  <td className="p-3 text-center">
-                                    <div className="flex flex-col gap-1 items-center">
+                                  <td className="px-2.5 py-3 text-center w-[104px]">
+                                    <div className="flex flex-col gap-1.5 items-center">
                                       <button
                                         type="button"
                                         onClick={() => handleQuickAllConsumed(item.id, maxRemaining)}
-                                        className="px-2 py-0.5 text-[10px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200/70 transition-colors cursor-pointer whitespace-nowrap"
-                                        title={`บันทึกว่าใช้ไปในงานทั้งหมด ${maxRemaining} หน่วย`}
+                                        className="w-full px-2 py-1 text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200/70 transition-colors cursor-pointer whitespace-nowrap"
+                                        title={`${t.returnQuickAllConsumedTitle} (${maxRemaining} ${t.unitUnits})`}
                                       >
-                                        ใช้หมดแล้ว
+                                        {t.returnQuickAllConsumedBtn}
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleQuickAllReturned(item.id, maxRemaining)}
-                                        className="px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded border border-emerald-200/70 transition-colors cursor-pointer whitespace-nowrap"
-                                        title={`นำส่งคืนคลังทั้งหมด ${maxRemaining} หน่วย`}
+                                        className="w-full px-2 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded border border-emerald-200/70 transition-colors cursor-pointer whitespace-nowrap"
+                                        title={`${t.returnQuickAllReturnedTitle} (${maxRemaining} ${t.unitUnits})`}
                                       >
-                                        คืนทั้งหมด
+                                        {t.returnQuickAllReturnedBtn}
                                       </button>
                                     </div>
                                   </td>

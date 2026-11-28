@@ -276,7 +276,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                   className="w-full px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-sky-200"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ {t.quickAddProductFromSearch} "{query.trim()}"</span>
+                  <span>{t.quickAddProductFromSearch} "{query.trim()}"</span>
                 </button>
               )}
             </div>
@@ -327,7 +327,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                     className="w-full px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:text-sky-800 hover:bg-sky-100/70 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ {t.quickAddProductFromSearch} "{query.trim()}"</span>
+                    <span>{t.quickAddProductFromSearch} "{query.trim()}"</span>
                   </button>
                 </div>
               )}

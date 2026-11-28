@@ -69,7 +69,7 @@ export const MovementsPage: React.FC = () => {
       setMovements(res.movements);
       setTotalCount(res.total);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'ไม่สามารถโหลดประวัติความเคลื่อนไหวสต็อกได้');
+      setError(err instanceof Error ? err.message : t.movErrLoad);
     } finally {
       setLoading(false);
     }
@@ -170,33 +170,31 @@ export const MovementsPage: React.FC = () => {
   const locale = language === 'th' ? 'th-TH' : 'en-US';
 
   return (
-    <div className="space-y-6 pb-12 animate-fadeIn">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-[#0B192C] via-[#1E3E62] to-[#0B192C] text-white p-6 sm:p-8 rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-800">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300">
-              <ArrowLeftRight className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                {t.movTitle}
-              </h1>
-              <p className="text-xs sm:text-sm text-sky-200/80">
-                {t.movSubtitle}
-              </p>
-            </div>
+    <div className="space-y-6 pb-8 animate-fadeIn">
+      {/* Unified Workspace Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 text-sky-600 shadow-sm flex items-center justify-center shrink-0">
+            <ArrowLeftRight className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
+              {t.movTitle}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              {t.movSubtitle}
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
           <button
             onClick={() => fetchMovements()}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-600 text-xs sm:text-sm font-medium shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             title={t.refresh}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>{t.refresh}</span>
           </button>
         </div>
@@ -205,13 +203,13 @@ export const MovementsPage: React.FC = () => {
       {/* KPI Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Inflow */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
-            <TrendingUp className="w-6 h-6" />
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-4">
+          <div className="w-11 h-11 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+            <TrendingUp className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">{t.movInflow}</div>
-            <div className="text-xl font-bold text-emerald-600">
+            <div className="text-xs font-semibold text-slate-500">{t.movInflow}</div>
+            <div className="text-xl font-bold text-emerald-600 font-mono tabular-nums mt-0.5">
               +{totalInflow.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 3 })}
             </div>
             <div className="text-[11px] text-slate-400">{t.movUnitText}</div>
@@ -219,13 +217,13 @@ export const MovementsPage: React.FC = () => {
         </div>
 
         {/* Card 2: Total Outflow */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
-            <TrendingDown className="w-6 h-6" />
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-4">
+          <div className="w-11 h-11 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center text-rose-600 shrink-0">
+            <TrendingDown className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">{t.movOutflow}</div>
-            <div className="text-xl font-bold text-rose-600">
+            <div className="text-xs font-semibold text-slate-500">{t.movOutflow}</div>
+            <div className="text-xl font-bold text-rose-600 font-mono tabular-nums mt-0.5">
               -{totalOutflow.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 3 })}
             </div>
             <div className="text-[11px] text-slate-400">{t.movUnitText}</div>
@@ -233,13 +231,13 @@ export const MovementsPage: React.FC = () => {
         </div>
 
         {/* Card 3: Net Balance Change */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 shrink-0">
-            <Activity className="w-6 h-6" />
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-4">
+          <div className="w-11 h-11 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center text-sky-600 shrink-0">
+            <Activity className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">{t.movNetChange}</div>
-            <div className={`text-xl font-bold ${netChange >= 0 ? 'text-sky-600' : 'text-amber-600'}`}>
+            <div className="text-xs font-semibold text-slate-500">{t.movNetChange}</div>
+            <div className={`text-xl font-bold font-mono tabular-nums mt-0.5 ${netChange >= 0 ? 'text-slate-900' : 'text-amber-600'}`}>
               {netChange >= 0 ? `+${netChange.toLocaleString(locale)}` : netChange.toLocaleString(locale)}
             </div>
             <div className="text-[11px] text-slate-400">{t.movUnitText}</div>
@@ -247,13 +245,13 @@ export const MovementsPage: React.FC = () => {
         </div>
 
         {/* Card 4: Total Records */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
-            <Layers className="w-6 h-6" />
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-4">
+          <div className="w-11 h-11 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center text-indigo-600 shrink-0">
+            <Layers className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">{t.movTotalRecords}</div>
-            <div className="text-xl font-bold text-slate-800">
+            <div className="text-xs font-semibold text-slate-500">{t.movTotalRecords}</div>
+            <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
               {totalCount.toLocaleString(locale)}
             </div>
             <div className="text-[11px] text-slate-400">{t.movLedgerEntries}</div>
@@ -262,8 +260,8 @@ export const MovementsPage: React.FC = () => {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3.5">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2 text-slate-700 font-semibold text-sm">
             <Filter className="w-4 h-4 text-sky-600" />
             <span>{t.movFilterTitle}</span>
@@ -271,7 +269,7 @@ export const MovementsPage: React.FC = () => {
           {hasActiveFilters && (
             <button
               onClick={resetFilters}
-              className="text-xs text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 cursor-pointer transition-colors self-start sm:self-auto"
             >
               <X className="w-3.5 h-3.5" />
               <span>{t.movClearFilters}</span>
@@ -282,7 +280,7 @@ export const MovementsPage: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Search Input */}
           <div className="lg:col-span-2 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder={t.movSearchPlaceholder}
@@ -291,7 +289,7 @@ export const MovementsPage: React.FC = () => {
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white"
+              className="w-full h-9 pl-9 pr-3 text-xs sm:text-sm rounded-lg border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800 placeholder-slate-400"
             />
           </div>
 
@@ -303,7 +301,7 @@ export const MovementsPage: React.FC = () => {
                 setWarehouseId(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
+              className="w-full h-9 px-3 text-xs sm:text-sm rounded-lg border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
             >
               <option value="">{t.movAllWarehouses}</option>
               {meta?.warehouses.map((w) => (
@@ -322,7 +320,7 @@ export const MovementsPage: React.FC = () => {
                 setMovementType(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
+              className="w-full h-9 px-3 text-xs sm:text-sm rounded-lg border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
             >
               <option value="all">{t.movAllTypes}</option>
               <option value="receipt">{t.movTypeReceipt}</option>
@@ -342,7 +340,7 @@ export const MovementsPage: React.FC = () => {
                 setStartDate(e.target.value);
                 setPage(1);
               }}
-              className="w-1/2 px-2 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
+              className="w-1/2 h-9 px-2 text-xs rounded-lg border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700 tabular-nums"
               title={t.movStartDate}
             />
             <span className="text-slate-400 text-xs">-</span>
@@ -353,7 +351,7 @@ export const MovementsPage: React.FC = () => {
                 setEndDate(e.target.value);
                 setPage(1);
               }}
-              className="w-1/2 px-2 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
+              className="w-1/2 h-9 px-2 text-xs rounded-lg border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700 tabular-nums"
               title={t.movEndDate}
             />
           </div>
@@ -361,7 +359,7 @@ export const MovementsPage: React.FC = () => {
       </div>
 
       {/* Movements Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col">
         {error && (
           <div className="p-4 bg-rose-50 border-b border-rose-200 text-rose-800 text-xs">
             {error}
@@ -371,25 +369,31 @@ export const MovementsPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">{t.movColDateTime}</th>
-                <th className="py-3 px-4">{t.movColItem}</th>
-                <th className="py-3 px-4">{t.movColWarehouse}</th>
-                <th className="py-3 px-4">{t.movColType}</th>
-                <th className="py-3 px-4 text-right">{t.movColQty}</th>
-                <th className="py-3 px-4 text-right">{t.movColBalance}</th>
-                <th className="py-3 px-4">{t.movColPerformer}</th>
-                <th className="py-3 px-4">{t.movColRefNotes}</th>
+              <tr className="bg-slate-50/90 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider">
+                <th className="py-3.5 px-4">{t.movColDateTime}</th>
+                <th className="py-3.5 px-4">{t.movColItem}</th>
+                <th className="py-3.5 px-4">{t.movColWarehouse}</th>
+                <th className="py-3.5 px-4">{t.movColType}</th>
+                <th className="py-3.5 px-4 text-right">{t.movColQty}</th>
+                <th className="py-3.5 px-4 text-right">{t.movColBalance}</th>
+                <th className="py-3.5 px-4">{t.movColPerformer}</th>
+                <th className="py-3.5 px-4">{t.movColRefNotes}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-sky-600" />
-                    <span>{t.movLoading}</span>
-                  </td>
-                </tr>
+                [0, 1, 2, 3, 4, 5].map((row) => (
+                  <tr key={row}>
+                    <td className="py-4 px-4"><div className="h-4 w-28 skeleton" /></td>
+                    <td className="py-4 px-4"><div className="h-4 w-44 skeleton" /></td>
+                    <td className="py-4 px-4"><div className="h-4 w-28 skeleton" /></td>
+                    <td className="py-4 px-4"><div className="h-5 w-20 rounded-full skeleton" /></td>
+                    <td className="py-4 px-4"><div className="h-4 w-16 ml-auto skeleton" /></td>
+                    <td className="py-4 px-4"><div className="h-4 w-16 ml-auto skeleton" /></td>
+                    <td className="py-4 px-4"><div className="h-4 w-24 skeleton" /></td>
+                    <td className="py-4 px-4"><div className="h-4 w-32 skeleton" /></td>
+                  </tr>
+                ))
               ) : movements.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-400">
@@ -407,10 +411,10 @@ export const MovementsPage: React.FC = () => {
                   const isNegative = qtyNum < 0;
 
                   return (
-                    <tr key={m.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={m.id} className="hover:bg-slate-50/70 transition-colors">
                       {/* Date */}
-                      <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
-                        <div className="font-medium text-slate-800">{formatDateTime(m.createdAt)}</div>
+                      <td className="py-3.5 px-4 whitespace-nowrap text-slate-600 tabular-nums">
+                        <div className="font-medium text-slate-700 font-mono">{formatDateTime(m.createdAt)}</div>
                       </td>
 
                       {/* Item */}
@@ -436,7 +440,7 @@ export const MovementsPage: React.FC = () => {
                       </td>
 
                       {/* Quantity (+/-) */}
-                      <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                      <td className="py-3.5 px-4 whitespace-nowrap text-right tabular-nums">
                         <span
                           className={`font-bold font-mono px-2 py-0.5 rounded-lg text-xs ${
                             isPositive
@@ -454,7 +458,7 @@ export const MovementsPage: React.FC = () => {
                       </td>
 
                       {/* Running Balance */}
-                      <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                      <td className="py-3.5 px-4 whitespace-nowrap text-right tabular-nums">
                         {m.runningBalance !== undefined && m.runningBalance !== null ? (
                           <div className="font-mono font-bold text-slate-900">
                             {Number(m.runningBalance).toLocaleString(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
@@ -470,8 +474,8 @@ export const MovementsPage: React.FC = () => {
 
                       {/* Performed By */}
                       <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
-                        <div className="flex items-center gap-1">
-                          <User className="w-3 h-3 text-slate-400 shrink-0" />
+                        <div className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span>{m.performerName || t.movDefaultStaff}</span>
                         </div>
                       </td>
@@ -500,7 +504,7 @@ export const MovementsPage: React.FC = () => {
         </div>
 
         {/* Table Pagination Footer */}
-        <div className="p-4 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+        <div className="p-4 bg-slate-50/70 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 tabular-nums">
           <div className="flex items-center gap-2">
             <span>{t.movShowing}</span>
             <select
@@ -509,7 +513,7 @@ export const MovementsPage: React.FC = () => {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             >
               <option value={25}>25 {t.movPerPage}</option>
               <option value={50}>50 {t.movPerPage}</option>
@@ -522,7 +526,7 @@ export const MovementsPage: React.FC = () => {
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1 || loading}
-              className="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
               title={t.prevText}
             >
               <ChevronLeft className="w-4 h-4" />
@@ -535,7 +539,7 @@ export const MovementsPage: React.FC = () => {
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages || loading}
-              className="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
               title={t.nextText}
             >
               <ChevronRight className="w-4 h-4" />

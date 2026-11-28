@@ -24,6 +24,7 @@ import {
   RotateCcw,
   ShoppingBag,
   Pencil,
+  Eye,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
@@ -334,7 +335,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 <th className="px-5 py-3.5 text-right whitespace-nowrap">{t.prodTableQty}</th>
                 <th className="px-5 py-3.5 text-right whitespace-nowrap">{t.prodTableReorderPoint}</th>
                 <th className="px-5 py-3.5 text-center whitespace-nowrap">{t.prodTableStatus}</th>
-                <th className="px-5 py-3.5 text-center whitespace-nowrap min-w-[190px]">{t.prodTableStockManage}</th>
+                <th className="px-5 py-3.5 text-center whitespace-nowrap min-w-[175px]">{t.prodTableStockManage}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -380,7 +381,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-slate-800">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span>{p.partName}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStockDetail(p)}
+                            className="text-left font-semibold text-slate-800 hover:text-sky-700 hover:underline decoration-sky-300 underline-offset-2 transition-colors cursor-pointer"
+                          >
+                            {p.partName}
+                          </button>
                           {p.returnPolicy === 'none' ? (
                             <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
                               {t.returnPolicyNoneShort}
@@ -454,40 +461,46 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1.5">
+                        <div className="inline-flex items-center justify-center gap-1.5">
                           {hasPermission('inventory.create') && (
                             <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIssueTargetProduct(p);
-                                  setShowIssueModal(true);
-                                }}
-                                title={t.prodQuickIssueTitle}
-                                className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                              >
-                                <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
-                                <span>{t.prodQuickIssueBtn}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReceiveTargetProduct(p);
-                                  setShowReceiveModal(true);
-                                }}
-                                title={t.prodQuickReceiveTitle}
-                                className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                              >
-                                <PackagePlus className="w-3.5 h-3.5 text-teal-600" />
-                                <span>{t.prodQuickReceiveBtn}</span>
-                              </button>
+                              <div className="inline-flex items-center rounded-lg border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden divide-x divide-slate-200/80">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIssueTargetProduct(p);
+                                    setShowIssueModal(true);
+                                  }}
+                                  title={t.prodQuickIssueTitle}
+                                  className="px-2.5 py-1.5 hover:bg-rose-50/70 text-slate-700 hover:text-rose-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                >
+                                  <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
+                                  <span>{t.prodQuickIssueBtn}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReceiveTargetProduct(p);
+                                    setShowReceiveModal(true);
+                                  }}
+                                  title={t.prodQuickReceiveTitle}
+                                  className="px-2.5 py-1.5 hover:bg-teal-50/70 text-slate-700 hover:text-teal-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                >
+                                  <PackagePlus className="w-3.5 h-3.5 text-teal-600" />
+                                  <span>{t.prodQuickReceiveBtn}</span>
+                                </button>
+                              </div>
+                              <span className="w-px h-4 bg-slate-200 mx-0.5" aria-hidden="true" />
                             </>
                           )}
                           <button
+                            type="button"
                             onClick={() => handleOpenStockDetail(p)}
-                            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            title={t.prodViewStock}
+                            aria-label={t.prodViewStock}
+                            className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-500 hover:text-sky-700 hover:bg-sky-50 hover:border-sky-200 transition-colors cursor-pointer"
                           >
-                            {t.prodViewStock}
+                            <Eye className="w-4 h-4" />
                           </button>
                           {hasPermission('inventory.update') && (
                             <button
@@ -497,10 +510,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                                 setShowEditModal(true);
                               }}
                               title={t.prodBtnEdit}
-                              className="px-2.5 py-1.5 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              aria-label={t.prodBtnEdit}
+                              className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-500 hover:text-sky-700 hover:bg-sky-50 hover:border-sky-200 transition-colors cursor-pointer"
                             >
-                              <Pencil className="w-3.5 h-3.5 text-sky-600" />
-                              <span>{t.prodBtnEdit}</span>
+                              <Pencil className="w-4 h-4" />
                             </button>
                           )}
                         </div>
@@ -612,6 +625,19 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                       <span>{t.prodBtnReceiveThis}</span>
                     </button>
                   </>
+                )}
+                {hasPermission('inventory.update') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditTargetProduct(selectedProduct);
+                      setShowEditModal(true);
+                    }}
+                    className="px-2.5 py-1.5 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-sky-600" />
+                    <span>{t.prodBtnEdit}</span>
+                  </button>
                 )}
                 <button
                   onClick={handleCloseDetail}
@@ -867,10 +893,16 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           setShowEditModal(false);
           setEditTargetProduct(null);
         }}
-        onSuccess={() => {
+        onSuccess={async () => {
           loadProducts(searchTerm, page, stockStatus);
           if (selectedProduct) {
-            handleOpenStockDetail(selectedProduct);
+            try {
+              const res = await api.getProductById(selectedProduct.id);
+              setSelectedProduct(res.product);
+              handleOpenStockDetail(res.product);
+            } catch {
+              handleOpenStockDetail(selectedProduct);
+            }
           }
         }}
         product={editTargetProduct}

@@ -340,21 +340,6 @@ export const api = {
     return data.success;
   },
 
-  // Chatbot
-  async sendChatMessage(
-    message: string,
-    history?: Array<{ role: 'user' | 'assistant'; content: string }>,
-  ): Promise<{ reply: string; tokensUsed?: { totalTokens: number }; toolCallsCount?: number }> {
-    return request<{
-      reply: string;
-      tokensUsed?: { totalTokens: number };
-      toolCallsCount?: number;
-    }>('/chat', {
-      method: 'POST',
-      body: JSON.stringify({ message, history }),
-    });
-  },
-
   // Alerts
   async getAlertHistory(limit = 50, offset = 0): Promise<{ items: AlertHistoryItem[] }> {
     return request<{ items: AlertHistoryItem[] }>(`/alerts/history?limit=${limit}&offset=${offset}`);

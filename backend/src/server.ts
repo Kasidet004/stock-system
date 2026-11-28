@@ -9,7 +9,6 @@ import { PostgresAuthRepository } from './auth/repository.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { registerStockRoutes } from './api/stock.js';
 import { registerAlertRoutes } from './api/alerts.js';
-import { registerChatRoutes } from './api/chat.js';
 import { registerNotificationRoutes } from './api/notifications.js';
 import { PostgresStockRepository } from './repositories/stock-repository.js';
 import { PostgresStockAdjustmentRepository } from './repositories/stock-adjustment-repository.js';
@@ -20,10 +19,6 @@ import { StockService } from './services/stock-service.js';
 import { LowStockAlertService } from './services/low-stock-alert-service.js';
 import { EmailSender } from './notifications/emailSender.js';
 import { startAlertScheduler, stopAlertScheduler } from './jobs/scheduler.js';
-import { ChatService } from './chatbot/chat-service.js';
-import { PostgresChatbotToolHandlers } from './chatbot/tools/tool-handlers.js';
-import { GeminiProvider } from './chatbot/llm/gemini-provider.js';
-import { MockLlmProvider } from './chatbot/llm/mock-provider.js';
 
 loadEnvironment({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
@@ -128,27 +123,9 @@ async function startServer(): Promise<void> {
     onError: (err) => app.log.error({ err }, 'Low stock alert scheduler encountered an error'),
   });
 
-  const readOnlyDatabaseUrl = process.env.APP_READONLY_DATABASE_URL ?? databaseUrl;
-  const readOnlyPool = new Pool({ connectionString: readOnlyDatabaseUrl });
-  const toolHandlers = new PostgresChatbotToolHandlers(readOnlyPool);
-
-  const geminiApiKey = process.env.GEMINI_API_KEY;
-  const geminiModel = process.env.CHAT_MODEL;
-  const llmProvider = geminiApiKey
-    ? new GeminiProvider({ apiKey: geminiApiKey, ...(geminiModel ? { model: geminiModel } : {}) })
-    : new MockLlmProvider();
-
-  const chatService = new ChatService(llmProvider, toolHandlers);
-
-  await registerChatRoutes(app, {
-    authRepository,
-    chatService,
-  });
-
   app.addHook('onClose', async () => {
     stopAlertScheduler();
     await pool.end();
-    await readOnlyPool.end();
   });
 
   try {

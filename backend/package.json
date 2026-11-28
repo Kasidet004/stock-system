@@ -22,7 +22,6 @@
         "@fastify/cors": "^11.4.3",
         "@fastify/helmet": "^13.2.0",
         "@fastify/rate-limit": "^11.2.2",
-        "@google/genai": "^3.6.1",
         "argon2": "^0.45.2",
         "dotenv": "^16.4.7",
         "drizzle-orm": "^0.45.4",

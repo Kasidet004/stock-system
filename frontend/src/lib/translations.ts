@@ -138,12 +138,15 @@ export interface Translations {
   prodEditModalTitle: string;
   prodEditModalSubtitle: string;
   prodEditSuccess: string;
+  prodEditErrGeneric: string;
   prodUnitChangeWarning: string;
   prodAddNewUnit: string;
   prodModalNewUnitTitle: string;
   prodModalNewUnitName: string;
   prodModalNewUnitAbbr: string;
   prodModalNewUnitBtn: string;
+  prodUnitErrNameRequired: string;
+  prodUnitErrCreateFailed: string;
   prodTableSku: string;
   prodTableName: string;
   prodTableCategory: string;
@@ -666,24 +669,6 @@ export interface Translations {
   saleCustomerAddressPlaceholder: string;
   saleCustomerTaxIdLabel: string;
   saleCustomerTaxIdPlaceholder: string;
-
-  // ChatPage
-  chatPrompt1: string;
-  chatPrompt2: string;
-  chatPrompt3: string;
-  chatPrompt4: string;
-  chatWelcomeMsg: string;
-  chatResetMsg: string;
-  chatErrFallback: string;
-  chatStatusReady: string;
-  chatSubtitle: string;
-  chatClearTitle: string;
-  chatClearBtn: string;
-  chatToolCallsPrefix: string;
-  chatToolCallsSuffix: string;
-  chatLoadingText: string;
-  chatSuggestedLabel: string;
-  chatInputPlaceholder: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -825,12 +810,15 @@ export const translations: Record<Language, Translations> = {
     prodEditModalTitle: 'แก้ไขข้อมูลสินค้าและหน่วยนับ',
     prodEditModalSubtitle: 'ปรับปรุงชื่อสินค้า รหัสพัสดุ หน่วยนับ ราคา และจุดสั่งซื้อ',
     prodEditSuccess: 'บันทึกการแก้ไขสินค้าเรียบร้อยแล้ว',
-    prodUnitChangeWarning: '⚠️ การเปลี่ยนหน่วยนับจะมีผลต่อยอดคงเหลือ กรุณาตรวจสอบให้แน่ใจว่าหน่วยนับใหม่ตรงกับยอดจริงในคลัง',
-    prodAddNewUnit: '+ เพิ่มหน่วยนับใหม่...',
+    prodEditErrGeneric: 'เกิดข้อผิดพลาดในการแก้ไขข้อมูลสินค้า',
+    prodUnitChangeWarning: 'การเปลี่ยนหน่วยนับจะมีผลต่อความหมายของยอดคงเหลือ กรุณาตรวจสอบให้แน่ใจว่าหน่วยนับใหม่ตรงกับยอดจริงในคลัง',
+    prodAddNewUnit: 'เพิ่มหน่วยนับใหม่',
     prodModalNewUnitTitle: 'เพิ่มหน่วยนับใหม่',
     prodModalNewUnitName: 'ชื่อหน่วยนับ (เช่น ลัง, ถัง, กิโลกรัม)',
     prodModalNewUnitAbbr: 'ตัวย่อ (เช่น BOX, DRM, KG)',
     prodModalNewUnitBtn: 'บันทึกหน่วยนับ',
+    prodUnitErrNameRequired: 'กรุณาระบุชื่อหน่วยนับ',
+    prodUnitErrCreateFailed: 'ไม่สามารถสร้างหน่วยนับได้',
     prodTableSku: 'รหัสพัสดุ (SKU)',
     prodTableName: 'ชื่อสินค้า / พัสดุ',
     prodTableCategory: 'หมวดหมู่ / ยี่ห้อ',
@@ -1353,24 +1341,6 @@ export const translations: Record<Language, Translations> = {
     saleCustomerAddressPlaceholder: 'เช่น เลขที่ 123 ท่าเรือแหลมฉบัง ชลบุรี',
     saleCustomerTaxIdLabel: 'เลขประจำตัวผู้เสียภาษี (Tax ID)',
     saleCustomerTaxIdPlaceholder: 'เช่น 01055xxxxxxxx',
-
-    // ChatPage
-    chatPrompt1: 'มีสินค้าอะไรที่ใกล้หมดสต็อกบ้างในตอนนี้?',
-    chatPrompt2: 'ตรวจสอบจำนวนสต็อกของลูกปืนหรือสินค้าทดสอบ',
-    chatPrompt3: 'ค้นหารายการสินค้าในหมวดหมู่ที่มีอยู่ในคลัง',
-    chatPrompt4: 'มีสินค้าที่สามารถใช้ทดแทนกันได้หรือไม่?',
-    chatWelcomeMsg: 'สวัสดีครับ! ผมคือผู้ช่วยสต็อกสินค้าอัจฉริยะของ Cirrus Marine คุณสามารถสอบถามข้อมูลจำนวนสินค้าคงเหลือ การค้นหาสินค้า หรือตรวจสอบรายการสินค้าใกล้หมดได้เลยครับ',
-    chatResetMsg: 'เริ่มการสนทนาใหม่เรียบร้อยแล้ว สอบถามข้อมูลสต็อกสินค้าได้เลยครับ',
-    chatErrFallback: 'ขออภัย ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง',
-    chatStatusReady: 'พร้อมใช้งาน',
-    chatSubtitle: 'ผู้ช่วยค้นหาสินค้าและตรวจสอบสต็อกด้วย AI Function Calling',
-    chatClearTitle: 'ล้างประวัติการสนทนา',
-    chatClearBtn: 'ล้างแชต',
-    chatToolCallsPrefix: 'เรียกข้อมูล',
-    chatToolCallsSuffix: 'ครั้ง',
-    chatLoadingText: 'กำลังดึงข้อมูลและประมวลผลคำตอบ...',
-    chatSuggestedLabel: 'คำถามแนะนำ:',
-    chatInputPlaceholder: 'พิมพ์คำถามเกี่ยวกับสินค้า เช่น "มีสินค้าอะไรบ้าง", "สินค้า BRG-001 เหลือเท่าไหร่"...',
   },
 
   en: {
@@ -1511,12 +1481,15 @@ export const translations: Record<Language, Translations> = {
     prodEditModalTitle: 'Edit Item & Unit of Measure',
     prodEditModalSubtitle: 'Update product name, part number, UOM, prices, and reorder point',
     prodEditSuccess: 'Product updated successfully',
-    prodUnitChangeWarning: '⚠️ Changing the unit of measurement affects stock balance context. Please ensure physical stock aligns with the new unit.',
-    prodAddNewUnit: '+ Add new unit...',
+    prodEditErrGeneric: 'Failed to update product',
+    prodUnitChangeWarning: 'Changing the unit of measurement affects stock balance context. Please ensure physical stock aligns with the new unit.',
+    prodAddNewUnit: 'Add new unit',
     prodModalNewUnitTitle: 'Add New Unit of Measure',
     prodModalNewUnitName: 'Unit name (e.g. Box, Drum, Kg)',
     prodModalNewUnitAbbr: 'Abbreviation (e.g. BOX, DRM, KG)',
     prodModalNewUnitBtn: 'Save Unit',
+    prodUnitErrNameRequired: 'Please enter a unit name',
+    prodUnitErrCreateFailed: 'Failed to create unit',
     prodTableSku: 'Part No / SKU',
     prodTableName: 'Item Name',
     prodTableCategory: 'Category / Brand',
@@ -2039,23 +2012,5 @@ export const translations: Record<Language, Translations> = {
     saleCustomerAddressPlaceholder: 'e.g. 123 Laem Chabang Port, Chonburi',
     saleCustomerTaxIdLabel: 'Tax ID',
     saleCustomerTaxIdPlaceholder: 'e.g. 01055xxxxxxxx',
-
-    // ChatPage
-    chatPrompt1: 'Which products are currently low in stock?',
-    chatPrompt2: 'Check stock levels for bearings or sample items',
-    chatPrompt3: 'Search products by available categories in stock',
-    chatPrompt4: 'Are there any equivalent replacement products?',
-    chatWelcomeMsg: 'Hello! I am the Cirrus Marine AI Stock Assistant. Ask me about stock balances, product searches, or low-stock items.',
-    chatResetMsg: 'Conversation cleared. Feel free to ask anything about inventory.',
-    chatErrFallback: 'Sorry, the service is temporarily unavailable. Please try again.',
-    chatStatusReady: 'Ready',
-    chatSubtitle: 'AI-powered product search and stock assistant via Function Calling',
-    chatClearTitle: 'Clear chat history',
-    chatClearBtn: 'Clear Chat',
-    chatToolCallsPrefix: 'Data queries',
-    chatToolCallsSuffix: 'calls',
-    chatLoadingText: 'Fetching inventory data and preparing answer...',
-    chatSuggestedLabel: 'Suggested questions:',
-    chatInputPlaceholder: 'Ask about products, e.g. "What items are in stock?", "How many BRG-001 left?"...',
   },
 };

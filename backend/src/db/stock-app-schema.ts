@@ -43,19 +43,6 @@ export const alertLog = stockApp.table('alert_log', {
   check('alert_log_attempt_count_nonnegative_ck', sql`${table.attemptCount} >= 0`),
 ]);
 
-export const chatStockView = stockApp.view('v_chat_stock', {
-  itemId: uuid('item_id'),
-  partName: text('part_name'),
-  partNo: text('part_no'),
-  barcode: text('barcode'),
-  itemType: text('item_type'),
-  categoryName: text('category_name'),
-  brandName: text('brand_name'),
-  quantityOnHand: numeric('quantity_on_hand'),
-  reorderPoint: numeric('reorder_point'),
-  equivalentGroupId: uuid('equivalent_group_id'),
-}).existing();
-
 export const warehouseManagersView = stockApp.view('v_warehouse_managers', {
   warehouseId: uuid('warehouse_id'),
   managerId: uuid('manager_id'),

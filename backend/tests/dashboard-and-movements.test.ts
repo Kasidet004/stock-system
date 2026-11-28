@@ -2,9 +2,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Pool } from 'pg';
 import ExcelJS from 'exceljs';
-import { PostgresStockRepository } from '../src/repositories/stock-repository.js';
+import { PostgresStockRepository, buildMonthlyMovements } from '../src/repositories/stock-repository.js';
 import { buildStockCatalogExcel } from '../src/notifications/excelBuilder.js';
 import type { ProductSummary } from '../src/repositories/stock-repository.js';
+
+test('buildMonthlyMovements builds 12 consecutive Bangkok months with accurate aggregation', () => {
+  const referenceDate = new Date('2026-11-27T08:00:00Z'); // 2026-11-27 15:00 Asia/Bangkok
+  const result = buildMonthlyMovements(
+    [
+      { month: '2026-11', movement_type: 'receipt', qty: '15.500' },
+      { month: '2026-11', movement_type: 'issue', qty: '4.000' },
+      { month: '2026-11', movement_type: 'requisition', qty: '2.500' },
+      { month: '2026-11', movement_type: 'adjustment', qty: '1.000' },
+      { month: '2025-12', movement_type: 'receipt', qty: '10.000' },
+    ],
+    referenceDate,
+    12,
+  );
+
+  assert.equal(result.length, 12);
+  assert.equal(result[0]?.month, '2025-12');
+  assert.equal(result[0]?.receipts, 10);
+  assert.equal(result[0]?.label, 'ธ.ค. 68');
+
+  const nov = result[11];
+  assert.equal(nov?.month, '2026-11');
+  assert.equal(nov?.label, 'พ.ย. 69');
+  assert.equal(nov?.receipts, 15.5);
+  assert.equal(nov?.issues, 6.5);
+  assert.equal(nov?.adjustments, 1);
+
+  const emptyMonth = result[5];
+  assert.equal(emptyMonth?.receipts, 0);
+  assert.equal(emptyMonth?.issues, 0);
+  assert.equal(emptyMonth?.adjustments, 0);
+});
 
 test('buildStockCatalogExcel generates valid Excel buffer with formula escaping and styling', async () => {
   const mockItems: ProductSummary[] = [
@@ -76,6 +108,8 @@ test('PostgresStockRepository retrieves dashboard stats and stock movements with
     assert.ok(typeof stats.lowStockItems === 'number');
     assert.ok(typeof stats.outOfStockItems === 'number');
     assert.ok(Array.isArray(stats.recentMovements));
+    assert.ok(Array.isArray(stats.monthlyMovements));
+    assert.equal(stats.monthlyMovements.length, 12);
 
     const movements = await repository.getStockMovements({ limit: 5, offset: 0 });
     assert.ok(Array.isArray(movements));
