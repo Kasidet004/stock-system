@@ -34,7 +34,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   onSuccess,
   initialPartName = '',
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === 'en';
 
   const [meta, setMeta] = useState<InventoryMetadata | null>(null);
   const [loadingMeta, setLoadingMeta] = useState(false);
@@ -133,12 +134,20 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       setError(t.prodAddErrPartName);
       return;
     }
+    if (!formData.companyId) {
+      setError(isEn ? 'Please select a company.' : 'กรุณาเลือกสังกัดบริษัท');
+      return;
+    }
     if (!formData.categoryId) {
       setError(t.prodAddErrCategory);
       return;
     }
     if (!formData.unitId) {
       setError(t.prodAddErrUnit);
+      return;
+    }
+    if (!formData.brandId) {
+      setError(isEn ? 'Please select a brand.' : 'กรุณาเลือกแบรนด์สินค้า');
       return;
     }
 
@@ -371,14 +380,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
                   <div>
                     <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
-                      <span>{t.prodAddBrand}</span>
+                      <span>{t.prodAddBrand}</span> <span className="text-rose-500">*</span>
                     </label>
                     <select
+                      required
                       value={formData.brandId}
                       onChange={(e) => setFormData({ ...formData, brandId: e.target.value })}
                       className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     >
-                      <option value="">{t.prodAddUnspecified}</option>
                       {meta?.brands.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.name}

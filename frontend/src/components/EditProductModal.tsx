@@ -29,7 +29,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   product,
 }) => {
   const { hasPermission } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === 'en';
 
   const [meta, setMeta] = useState<InventoryMetadata | null>(null);
   const [loadingMeta, setLoadingMeta] = useState(false);
@@ -90,10 +91,10 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           partNo: current.partNo || '',
           itemType: current.itemType || 'part',
           returnPolicy: (current.returnPolicy as 'none' | 'partial' | 'full') || 'none',
-          companyId: current.companyId || m.companies?.find((comp) => comp.name === current.companyName)?.id || '',
+          companyId: current.companyId || m.companies?.find((comp) => comp.name === current.companyName)?.id || m.companies?.[0]?.id || '',
           categoryId: current.categoryId || m.categories.find((c) => c.name === current.categoryName)?.id || m.categories[0]?.id || '',
           unitId: initialUnitId,
-          brandId: current.brandId || m.brands.find((b) => b.name === current.brandName)?.id || '',
+          brandId: current.brandId || m.brands.find((b) => b.name === current.brandName)?.id || m.brands?.[0]?.id || '',
           unitCost: current.unitCost !== undefined && current.unitCost !== null ? String(current.unitCost) : '0',
           unitSellPrice: current.unitSellPrice !== undefined && current.unitSellPrice !== null ? String(current.unitSellPrice) : '0',
           reorderPoint: current.reorderPoint !== null && current.reorderPoint !== undefined ? String(current.reorderPoint) : '',
@@ -175,12 +176,20 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       setError(t.prodAddErrPartNo);
       return;
     }
+    if (!formData.companyId) {
+      setError(isEn ? 'Please select a company.' : 'กรุณาเลือกสังกัดบริษัท');
+      return;
+    }
     if (!formData.categoryId) {
       setError(t.prodAddErrCategory);
       return;
     }
     if (!formData.unitId) {
       setError(t.prodAddErrUnit);
+      return;
+    }
+    if (!formData.brandId) {
+      setError(isEn ? 'Please select a brand.' : 'กรุณาเลือกแบรนด์สินค้า');
       return;
     }
 
@@ -502,14 +511,14 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                 {/* Company Selection */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    สังกัดบริษัท (Company)
+                    สังกัดบริษัท (Company) <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    required
                     value={formData.companyId}
                     onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
                     className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
                   >
-                    <option value="">-- ไม่ระบุบริษัท --</option>
                     {meta?.companies?.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.code} - {c.name}
@@ -540,14 +549,14 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      {t.prodAddBrand}
+                      {t.prodAddBrand} <span className="text-rose-500">*</span>
                     </label>
                     <select
+                      required
                       value={formData.brandId}
                       onChange={(e) => setFormData({ ...formData, brandId: e.target.value })}
                       className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     >
-                      <option value="">{t.prodAddUnspecified}</option>
                       {meta?.brands.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.name}

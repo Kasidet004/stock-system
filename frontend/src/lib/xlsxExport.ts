@@ -61,12 +61,12 @@ function buildZipStore(entries: ZipEntry[]): Uint8Array {
 
     const local = new Uint8Array(30 + nameBytes.length + data.length);
     const lv = new DataView(local.buffer);
-    lv.setUint32(0, 0x04034b50, true); // Local file header signature
-    lv.setUint16(4, 20, true); // Version needed
-    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-    lv.setUint16(8, 0, true); // Compression method 0 = Store
-    lv.setUint16(10, 0, true); // Mod time
-    lv.setUint16(12, 0x21, true); // Mod date
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0x21, true);
     lv.setUint32(14, crc, true);
     lv.setUint32(18, data.length, true);
     lv.setUint32(22, data.length, true);
@@ -78,11 +78,11 @@ function buildZipStore(entries: ZipEntry[]): Uint8Array {
 
     const central = new Uint8Array(46 + nameBytes.length);
     const cv = new DataView(central.buffer);
-    cv.setUint32(0, 0x02014b50, true); // Central directory signature
-    cv.setUint16(4, 20, true); // Version made by
-    cv.setUint16(6, 20, true); // Version needed
-    cv.setUint16(8, 0x0800, true); // UTF-8 flag
-    cv.setUint16(10, 0, true); // Store
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
     cv.setUint16(12, 0, true);
     cv.setUint16(14, 0x21, true);
     cv.setUint32(16, crc, true);
@@ -129,11 +129,41 @@ function buildZipStore(entries: ZipEntry[]): Uint8Array {
 }
 
 type CellSpec =
-  | { type: 'str'; value: string; style?: number }
-  | { type: 'num'; value: number; style?: number };
+  | { type: 'str'; value: string; style: number }
+  | { type: 'num'; value: number; style: number }
+  | { type: 'formula'; formula: string; cachedValue: number; style: number };
+
+interface RowSpec {
+  rowNum: number;
+  height: number;
+  cells: CellSpec[];
+}
+
+// Style indices matching stylesXml <cellXfs>
+const STYLE = {
+  BANNER: 1,
+  SUBTITLE: 2,
+  HEADER: 3,
+  TEXT_EVEN: 4,
+  TEXT_ODD: 5,
+  CENTER_EVEN: 6,
+  CENTER_ODD: 7,
+  QTY_EVEN: 8,
+  QTY_ODD: 9,
+  PRICE_EVEN: 10,
+  PRICE_ODD: 11,
+  STATUS_NORMAL: 12,
+  STATUS_LOW: 13,
+  STATUS_OUT: 14,
+  TOTAL_LABEL: 15,
+  TOTAL_QTY: 16,
+  TOTAL_CURRENCY: 17,
+} as const;
 
 /**
- * Generate and trigger browser download of a styled .xlsx stock report.
+ * Generate and trigger browser download of a styled, filterable .xlsx stock report.
+ * Includes frozen header pane, AutoFilter, color-coded status cells, zebra striping,
+ * and dynamic SUBTOTAL(9, ...) totals that update automatically when filtered in Excel.
  */
 export function exportProductsToXlsx(items: Product[], filename: string, isEn: boolean): void {
   const headers = isEn
@@ -147,10 +177,11 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
         'Brand',
         'Unit',
         'Return Policy',
-        'Unit Price',
+        'Unit Price (THB)',
         'On-Hand Qty',
         'Reserved Qty',
         'Available Qty',
+        'Stock Value (THB)',
         'Stock Status',
       ]
     : [
@@ -163,72 +194,208 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
         'แบรนด์',
         'หน่วยนับ',
         'นโยบายการคืน',
-        'ราคาขายต่อหน่วย',
+        'ราคาต่อหน่วย (บาท)',
         'คงเหลือในคลัง',
         'จองรอเบิก',
         'พร้อมใช้งานจริง',
+        'มูลค่าสต็อก (บาท)',
         'สถานะสต็อก',
       ];
 
-  const colWidths = [8, 18, 18, 34, 26, 20, 18, 10, 15, 16, 16, 14, 16, 16];
+  const colWidths = [8, 18, 18, 36, 30, 22, 24, 11, 15, 18, 16, 15, 16, 20, 17];
+  const lastCol = colLetter(headers.length - 1); // 'O'
 
-  const rows: CellSpec[][] = [
-    headers.map((h) => ({ type: 'str', value: h, style: 1 })),
-  ];
+  // Summary counts for subtitle bar
+  let normalCount = 0;
+  let lowCount = 0;
+  let outCount = 0;
+  let sumOnHand = 0;
+  let sumReserved = 0;
+  let sumAvailable = 0;
+  let sumStockValue = 0;
 
+  for (const p of items) {
+    const onHand = Number(p.quantityOnHand || 0) || 0;
+    const reserved = Number(p.quantityReserved || 0) || 0;
+    const available = Number(p.quantityAvailable ?? p.quantityOnHand ?? 0) || 0;
+    const price = Number(p.unitSellPrice || 0) || 0;
+    const threshold = p.reorderPoint !== null ? Number(p.reorderPoint) : 5;
+
+    sumOnHand += onHand;
+    sumReserved += reserved;
+    sumAvailable += available;
+    sumStockValue += onHand * price;
+
+    if (available <= 0) outCount += 1;
+    else if (available <= threshold) lowCount += 1;
+    else normalCount += 1;
+  }
+
+  const nowStr = new Date().toLocaleString(isEn ? 'en-US' : 'th-TH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const bannerText = isEn
+    ? 'CIRRUS MARINE — INVENTORY & STOCK REPORT'
+    : 'CIRRUS MARINE — รายงานสต็อกสินค้าคงคลัง (INVENTORY & STOCK REPORT)';
+
+  const subtitleText = isEn
+    ? `Exported: ${nowStr}   |   Total Items: ${items.length}   •   Normal: ${normalCount}   •   Low Stock: ${lowCount}   •   Out of Stock: ${outCount}`
+    : `วันที่ออกรายงาน: ${nowStr}   |   สินค้าทั้งหมด: ${items.length} รายการ   •   ปกติ: ${normalCount}   •   ใกล้หมด: ${lowCount}   •   หมดสต็อก: ${outCount}`;
+
+  const rows: RowSpec[] = [];
+
+  // Row 1: Executive Navy Banner
+  rows.push({
+    rowNum: 1,
+    height: 32,
+    cells: headers.map((_, idx) => ({
+      type: 'str',
+      value: idx === 0 ? bannerText : '',
+      style: STYLE.BANNER,
+    })),
+  });
+
+  // Row 2: Export Metadata & Summary
+  rows.push({
+    rowNum: 2,
+    height: 22,
+    cells: headers.map((_, idx) => ({
+      type: 'str',
+      value: idx === 0 ? subtitleText : '',
+      style: STYLE.SUBTITLE,
+    })),
+  });
+
+  // Row 3: Spacer
+  rows.push({
+    rowNum: 3,
+    height: 8,
+    cells: [],
+  });
+
+  // Row 4: Table Header (AutoFilter anchored here)
+  const headerRowNum = 4;
+  rows.push({
+    rowNum: headerRowNum,
+    height: 26,
+    cells: headers.map((h) => ({ type: 'str', value: h, style: STYLE.HEADER })),
+  });
+
+  // Rows 5..N: Product Data Rows
+  const firstDataRow = 5;
   items.forEach((p, idx) => {
+    const rNum = firstDataRow + idx;
+    const isOdd = idx % 2 === 1;
+    const textStyle = isOdd ? STYLE.TEXT_ODD : STYLE.TEXT_EVEN;
+    const centerStyle = isOdd ? STYLE.CENTER_ODD : STYLE.CENTER_EVEN;
+    const qtyStyle = isOdd ? STYLE.QTY_ODD : STYLE.QTY_EVEN;
+    const priceStyle = isOdd ? STYLE.PRICE_ODD : STYLE.PRICE_EVEN;
+
     const onHand = Number(p.quantityOnHand || 0);
     const reserved = Number(p.quantityReserved || 0);
     const available = Number(p.quantityAvailable ?? p.quantityOnHand ?? 0);
     const price = Number(p.unitSellPrice || 0);
+    const safeOnHand = Number.isFinite(onHand) ? onHand : 0;
+    const safeReserved = Number.isFinite(reserved) ? reserved : 0;
+    const safeAvailable = Number.isFinite(available) ? available : 0;
+    const safePrice = Number.isFinite(price) ? price : 0;
+    const stockValue = Number((safeOnHand * safePrice).toFixed(2));
     const threshold = p.reorderPoint !== null ? Number(p.reorderPoint) : 5;
 
     let statusText = isEn ? 'Normal' : 'ปกติ';
-    if (available <= 0) {
+    let statusStyle: number = STYLE.STATUS_NORMAL;
+    if (safeAvailable <= 0) {
       statusText = isEn ? 'Out of Stock' : 'หมดสต็อก';
-    } else if (available <= threshold) {
+      statusStyle = STYLE.STATUS_OUT;
+    } else if (safeAvailable <= threshold) {
       statusText = isEn ? 'Low Stock' : 'ใกล้หมด';
+      statusStyle = STYLE.STATUS_LOW;
     }
 
-    rows.push([
-      { type: 'num', value: idx + 1, style: 0 },
-      { type: 'str', value: p.partNo || '-', style: 0 },
-      { type: 'str', value: p.barcode || '-', style: 0 },
-      { type: 'str', value: p.partName || '-', style: 0 },
-      { type: 'str', value: p.companyName || '-', style: 0 },
-      { type: 'str', value: p.categoryName || '-', style: 0 },
-      { type: 'str', value: p.brandName || '-', style: 0 },
-      { type: 'str', value: p.unitAbbreviation || p.unitName || 'EA', style: 0 },
-      { type: 'str', value: String(p.returnPolicy || 'none'), style: 0 },
-      { type: 'num', value: Number.isFinite(price) ? price : 0, style: 3 },
-      { type: 'num', value: Number.isFinite(onHand) ? onHand : 0, style: 2 },
-      { type: 'num', value: Number.isFinite(reserved) ? reserved : 0, style: 2 },
-      { type: 'num', value: Number.isFinite(available) ? available : 0, style: 2 },
-      { type: 'str', value: statusText, style: 0 },
-    ]);
+    rows.push({
+      rowNum: rNum,
+      height: 22,
+      cells: [
+        { type: 'num', value: idx + 1, style: centerStyle },
+        { type: 'str', value: p.partNo || '-', style: textStyle },
+        { type: 'str', value: p.barcode || '-', style: textStyle },
+        { type: 'str', value: p.partName || '-', style: textStyle },
+        { type: 'str', value: p.companyName || '-', style: textStyle },
+        { type: 'str', value: p.categoryName || '-', style: textStyle },
+        { type: 'str', value: p.brandName || '-', style: textStyle },
+        { type: 'str', value: p.unitAbbreviation || p.unitName || 'EA', style: centerStyle },
+        { type: 'str', value: String(p.returnPolicy || 'none'), style: centerStyle },
+        { type: 'num', value: safePrice, style: priceStyle },
+        { type: 'num', value: safeOnHand, style: qtyStyle },
+        { type: 'num', value: safeReserved, style: qtyStyle },
+        { type: 'num', value: safeAvailable, style: qtyStyle },
+        { type: 'formula', formula: `J${rNum}*K${rNum}`, cachedValue: stockValue, style: priceStyle },
+        { type: 'str', value: statusText, style: statusStyle },
+      ],
+    });
   });
+
+  const lastDataRow = items.length > 0 ? firstDataRow + items.length - 1 : firstDataRow;
+  const totalRowNum = items.length > 0 ? lastDataRow + 1 : firstDataRow + 1;
+
+  // Dynamic SUBTOTAL(9, ...) row (updates automatically when AutoFilter is applied in Excel!)
+  if (items.length > 0) {
+    rows.push({
+      rowNum: totalRowNum,
+      height: 26,
+      cells: [
+        { type: 'str', value: isEn ? `TOTAL (${items.length} items)` : `รวมทั้งหมด (${items.length} รายการ)`, style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+        { type: 'formula', formula: `SUBTOTAL(9,K${firstDataRow}:K${lastDataRow})`, cachedValue: Number(sumOnHand.toFixed(3)), style: STYLE.TOTAL_QTY },
+        { type: 'formula', formula: `SUBTOTAL(9,L${firstDataRow}:L${lastDataRow})`, cachedValue: Number(sumReserved.toFixed(3)), style: STYLE.TOTAL_QTY },
+        { type: 'formula', formula: `SUBTOTAL(9,M${firstDataRow}:M${lastDataRow})`, cachedValue: Number(sumAvailable.toFixed(3)), style: STYLE.TOTAL_QTY },
+        { type: 'formula', formula: `SUBTOTAL(9,N${firstDataRow}:N${lastDataRow})`, cachedValue: Number(sumStockValue.toFixed(2)), style: STYLE.TOTAL_CURRENCY },
+        { type: 'str', value: '', style: STYLE.TOTAL_LABEL },
+      ],
+    });
+  }
 
   const colsXml = colWidths
     .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`)
     .join('');
 
   const sheetDataXml = rows
-    .map((row, rIdx) => {
-      const rNum = rIdx + 1;
-      const rowHeight = rIdx === 0 ? ' ht="24" customHeight="1"' : '';
-      const cellsXml = row
+    .map((row) => {
+      const cellsXml = row.cells
         .map((cell, cIdx) => {
-          const ref = `${colLetter(cIdx)}${rNum}`;
-          const sAttr = cell.style !== undefined ? ` s="${cell.style}"` : '';
+          const ref = `${colLetter(cIdx)}${row.rowNum}`;
           if (cell.type === 'num') {
-            return `<c r="${ref}"${sAttr}><v>${cell.value}</v></c>`;
+            return `<c r="${ref}" s="${cell.style}"><v>${cell.value}</v></c>`;
           }
-          return `<c r="${ref}" t="inlineStr"${sAttr}><is><t xml:space="preserve">${escapeXml(cell.value)}</t></is></c>`;
+          if (cell.type === 'formula') {
+            return `<c r="${ref}" s="${cell.style}"><f>${escapeXml(cell.formula)}</f><v>${cell.cachedValue}</v></c>`;
+          }
+          return `<c r="${ref}" t="inlineStr" s="${cell.style}"><is><t xml:space="preserve">${escapeXml(cell.value)}</t></is></c>`;
         })
         .join('');
-      return `<row r="${rNum}"${rowHeight}>${cellsXml}</row>`;
+      return `<row r="${row.rowNum}" ht="${row.height}" customHeight="1">${cellsXml}</row>`;
     })
     .join('');
+
+  const mergeRefs = [`A1:${lastCol}1`, `A2:${lastCol}2`];
+  if (items.length > 0) {
+    mergeRefs.push(`A${totalRowNum}:J${totalRowNum}`);
+  }
+  const mergeCellsXml = `<mergeCells count="${mergeRefs.length}">${mergeRefs
+    .map((ref) => `<mergeCell ref="${ref}"/>`)
+    .join('')}</mergeCells>`;
+
+  const autoFilterXml = `<autoFilter ref="A${headerRowNum}:${lastCol}${lastDataRow}"/>`;
 
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -263,40 +430,83 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
     <numFmt numFmtId="164" formatCode="#,##0.000"/>
     <numFmt numFmtId="165" formatCode="#,##0.00"/>
   </numFmts>
-  <fonts count="2">
-    <font><sz val="11"/><name val="Calibri"/></font>
+  <fonts count="8">
+    <font><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>
+    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF1E3A5F"/><name val="Calibri"/></font>
     <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF166534"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF92400E"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF9F1239"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0B192C"/><name val="Calibri"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="10">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF0B192C"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFE4E6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
   </fills>
-  <borders count="2">
+  <borders count="3">
     <border><left/><right/><top/><bottom/><diagonal/></border>
     <border>
-      <left style="thin"><color rgb="FFE2E8F0"/></left>
-      <right style="thin"><color rgb="FFE2E8F0"/></right>
-      <top style="thin"><color rgb="FFE2E8F0"/></top>
-      <bottom style="thin"><color rgb="FFE2E8F0"/></bottom>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="thin"><color rgb="FFCBD5E1"/></top>
+      <bottom style="thin"><color rgb="FFCBD5E1"/></bottom>
+      <diagonal/>
+    </border>
+    <border>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="medium"><color rgb="FF0B192C"/></top>
+      <bottom style="double"><color rgb="FF0B192C"/></bottom>
       <diagonal/>
     </border>
   </borders>
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="4">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
-    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
-    <xf numFmtId="165" fontId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+  <cellXfs count="18">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="7" fillId="9" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="7" fillId="9" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="7" fillId="9" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews>
+    <sheetView tabSelected="1" workbookViewId="0">
+      <pane ySplit="${headerRowNum}" topLeftCell="A${firstDataRow}" activePane="bottomLeft" state="frozen"/>
+    </sheetView>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="22"/>
   <cols>${colsXml}</cols>
   <sheetData>${sheetDataXml}</sheetData>
+  ${autoFilterXml}
+  ${mergeCellsXml}
+  <pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 </worksheet>`;
 
   const enc = new TextEncoder();

@@ -617,10 +617,10 @@ export const api = {
     };
     if (payload.partName !== undefined) body.description = payload.partName;
     if (payload.partNo !== undefined) body.partCode = payload.partNo.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (payload.companyId !== undefined) body.companyId = payload.companyId;
-    if (payload.categoryId !== undefined) body.categoryId = payload.categoryId;
-    if (payload.unitId !== undefined) body.unitId = payload.unitId;
-    if (payload.brandId !== undefined) body.brandId = payload.brandId;
+    if (payload.companyId) body.companyId = payload.companyId;
+    if (payload.categoryId) body.categoryId = payload.categoryId;
+    if (payload.unitId) body.unitId = payload.unitId;
+    if (payload.brandId) body.brandId = payload.brandId;
     if (payload.unitSellPrice !== undefined) body.unitPrice = Number(payload.unitSellPrice);
     if (payload.returnPolicy !== undefined) body.returnPolicy = payload.returnPolicy;
 

@@ -42,7 +42,8 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   preselectedProduct,
   products = [],
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === 'en';
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerTaxId, setCustomerTaxId] = useState<string>('');
@@ -193,6 +194,29 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
 
   const grandTotal = items.reduce((acc, it) => acc + (it.subtotal || 0), 0);
 
+  // Track cumulative requested quantity per productId across all rows
+  const requestedByProduct = new Map<string, number>();
+  for (const it of items) {
+    if (!it.productId) continue;
+    const q = Number(it.quantity);
+    if (!isNaN(q) && q > 0) {
+      requestedByProduct.set(it.productId, (requestedByProduct.get(it.productId) ?? 0) + q);
+    }
+  }
+
+  const getAvailableQty = (prod: Product | null): number => {
+    if (!prod) return 0;
+    const val = Number(prod.quantityAvailable ?? prod.quantityOnHand ?? 0);
+    return Number.isFinite(val) ? val : 0;
+  };
+
+  const hasStockIssue = items.some((it) => {
+    if (!it.productId || !it.product) return false;
+    const avail = getAvailableQty(it.product);
+    const totalReq = requestedByProduct.get(it.productId) ?? 0;
+    return avail <= 0 || totalReq > avail;
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -201,6 +225,8 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       setError(t.saleErrCustomerRequired);
       return;
     }
+
+    const cumulativeCheck = new Map<string, { name: string; totalQty: number; available: number }>();
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
@@ -216,6 +242,35 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       const priceNum = Number(it.unitPrice);
       if (isNaN(priceNum) || priceNum < 0) {
         setError(`${t.saleItemNumber} ${i + 1}: ${t.saleErrNegativePrice}`);
+        return;
+      }
+
+      if (it.product) {
+        const avail = getAvailableQty(it.product);
+        if (avail <= 0) {
+          setError(
+            isEn
+              ? `Item ${i + 1} ("${it.product.partName}") is out of stock (0 available).`
+              : `${t.saleItemNumber} ${i + 1} ("${it.product.partName}"): สินค้าหมดสต็อก (พร้อมขาย 0) ไม่สามารถขายได้`,
+          );
+          return;
+        }
+        const prev = cumulativeCheck.get(it.productId);
+        cumulativeCheck.set(it.productId, {
+          name: it.product.partName,
+          totalQty: (prev?.totalQty ?? 0) + qtyNum,
+          available: avail,
+        });
+      }
+    }
+
+    for (const entry of cumulativeCheck.values()) {
+      if (entry.totalQty > entry.available) {
+        setError(
+          isEn
+            ? `Total quantity for "${entry.name}" (${entry.totalQty}) exceeds available stock (${entry.available}).`
+            : `จำนวนขายรวมของ "${entry.name}" (${entry.totalQty}) เกินยอดสต็อกพร้อมขาย (${entry.available})`,
+        );
         return;
       }
     }
@@ -436,17 +491,28 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                 </div>
 
                 <div className="space-y-2.5">
-                  {items.map((item, index) => (
+                  {items.map((item, index) => {
+                    const avail = getAvailableQty(item.product);
+                    const totalReqForProd = item.productId ? (requestedByProduct.get(item.productId) ?? 0) : 0;
+                    const isOut = Boolean(item.product) && avail <= 0;
+                    const isOver = Boolean(item.product) && avail > 0 && totalReqForProd > avail;
+                    const hasRowStockErr = isOut || isOver;
+
+                    return (
                     <div
                       key={item.rowId}
-                      className="p-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl flex flex-col md:flex-row gap-3 items-start md:items-center shadow-sm transition-all"
+                      className={`p-3.5 bg-white border rounded-xl flex flex-col md:flex-row gap-3 items-start md:items-center shadow-sm transition-all ${
+                        hasRowStockErr
+                          ? 'border-rose-300 bg-rose-50/30'
+                          : 'border-slate-200/90 hover:border-slate-300'
+                      }`}
                     >
                       <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                         {index + 1}
                       </span>
 
                       {/* Product Combobox */}
-                      <div className="flex-1 min-w-[200px] w-full">
+                      <div className="flex-1 min-w-[200px] w-full space-y-1.5">
                         <ProductCombobox
                           value={item.productId}
                           initialProduct={item.product}
@@ -454,6 +520,30 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                           fallbackProducts={products}
                           disabled={submitting}
                         />
+                        {item.product && (
+                          <div className="text-[11px] font-medium flex items-center gap-2 flex-wrap tabular-nums">
+                            {isOut ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-semibold">
+                                <AlertCircle className="w-3 h-3" />
+                                {isEn ? 'Out of stock (0 available)' : 'สินค้าหมดสต็อก (พร้อมขาย 0)'}
+                              </span>
+                            ) : isOver ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-semibold">
+                                <AlertCircle className="w-3 h-3" />
+                                {isEn
+                                  ? `Exceeds stock (Requested ${totalReqForProd} / Available ${avail})`
+                                  : `เกินสต็อกพร้อมขาย (ขอรวม ${totalReqForProd} / พร้อมขาย ${avail} ${item.product.unitAbbreviation || ''})`}
+                              </span>
+                            ) : (
+                              <span className="text-slate-500">
+                                {isEn ? 'Available:' : 'พร้อมขาย:'}{' '}
+                                <strong className="font-mono text-emerald-700">
+                                  {avail} {item.product.unitAbbreviation || ''}
+                                </strong>
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {/* Quantity */}
@@ -462,11 +552,16 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                         <input
                           type="number"
                           min="0.001"
+                          max={avail > 0 ? avail : undefined}
                           step="any"
                           required
                           value={item.quantity}
                           onChange={(e) => handleQuantityChange(index, e.target.value)}
-                          className="w-full h-10 px-2.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-center font-mono font-semibold tabular-nums text-slate-800"
+                          className={`w-full h-10 px-2.5 text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 text-center font-mono font-semibold tabular-nums text-slate-800 ${
+                            hasRowStockErr
+                              ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                              : 'border-slate-200/90 hover:border-slate-300 focus:ring-blue-500/20 focus:border-blue-500'
+                          }`}
                         />
                       </div>
 
@@ -503,7 +598,8 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                         </button>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Total Summary */}
@@ -535,7 +631,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
             <button
               type="submit"
               form="sale-form"
-              disabled={submitting}
+              disabled={submitting || hasStockIssue}
               className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
             >
               {submitting ? t.saleSubmitting : t.saleBtnSubmit}
