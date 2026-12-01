@@ -249,17 +249,23 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         setError(`${t.issueItemNo} ${i + 1}: ${t.receiveErrInvalidQty}`);
         return;
       }
-      if (!item.lotNumber.trim()) {
-        setError(`${t.issueItemNo} ${i + 1}: ${t.receiveErrLotRequired}`);
-        return;
-      }
     }
 
     setSubmitting(true);
     try {
+      const trimmedSupplier = supplierName.trim();
+      const matchedSupplier = trimmedSupplier
+        ? meta?.suppliers?.find(
+            (s) =>
+              s.name.toLowerCase() === trimmedSupplier.toLowerCase() ||
+              (s.contactName && s.contactName.toLowerCase() === trimmedSupplier.toLowerCase()),
+          )
+        : undefined;
+
       const payload = {
         poNumber: poNumber.trim() || undefined,
-        supplierName: supplierName.trim() || undefined,
+        supplierId: matchedSupplier?.id,
+        supplierName: trimmedSupplier || undefined,
         warehouseId: selectedWarehouseId,
         notes: sharedNotes.trim() || undefined,
         items: items.map((it) => ({
@@ -479,7 +485,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                       {t.total} {totalPieces} {t.itemsUnit}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={handleAutoFillAllLots}
@@ -489,6 +495,19 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                       <span>{t.receiveAutoLotAllBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInitialPartNameForAdd('');
+                        setNewProductTargetRowIndex(null);
+                        setShowAddProductModal(true);
+                      }}
+                      disabled={submitting}
+                      className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{t.receiveQuickCreateProductBtn}</span>
                     </button>
                     <button
                       type="button"
@@ -587,7 +606,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                         <div>
                           <div className="flex items-center justify-between gap-1 h-5 mb-1.5">
                             <label className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
-                              {t.receiveLotFieldLabel} <span className="text-rose-500">*</span>
+                              {t.receiveLotFieldLabel}
                             </label>
                             <button
                               type="button"
@@ -717,21 +736,47 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
           onClose={() => setShowAddProductModal(false)}
           initialPartName={initialPartNameForAdd}
           onSuccess={(created) => {
+            const createdProd = {
+              id: created.id,
+              partName: created.partName,
+              partNo: created.partNo,
+              unitCost: created.unitCost,
+              unitSellPrice: created.unitSellPrice,
+              unitAbbreviation: created.unitAbbreviation,
+              isActive: true,
+            } as unknown as Product;
+
             if (newProductTargetRowIndex !== null && items[newProductTargetRowIndex]) {
               handleUpdateItem(newProductTargetRowIndex, {
                 productId: created.id,
-                product: {
-                  id: created.id,
-                  partName: created.partName,
-                  partNo: created.partNo,
-                  unitCost: created.unitCost,
-                  unitSellPrice: created.unitSellPrice,
-                  unitAbbreviation: created.unitAbbreviation,
-                  isActive: true,
-                } as unknown as Product,
+                product: createdProd,
                 unitCost: created.unitCost ? String(created.unitCost) : '',
                 unitSellPrice: created.unitSellPrice ? String(created.unitSellPrice) : '',
               });
+            } else {
+              const emptyIdx = items.findIndex((it) => !it.productId);
+              if (emptyIdx !== -1) {
+                handleUpdateItem(emptyIdx, {
+                  productId: created.id,
+                  product: createdProd,
+                  unitCost: created.unitCost ? String(created.unitCost) : '',
+                  unitSellPrice: created.unitSellPrice ? String(created.unitSellPrice) : '',
+                });
+              } else {
+                setItems((prev) => [
+                  ...prev,
+                  {
+                    rowId: Math.random().toString(36).slice(2, 9),
+                    productId: created.id,
+                    product: createdProd,
+                    quantity: '1',
+                    unitCost: created.unitCost ? String(created.unitCost) : '',
+                    unitSellPrice: created.unitSellPrice ? String(created.unitSellPrice) : '',
+                    lotNumber: '',
+                    notes: '',
+                  },
+                ]);
+              }
             }
             setShowAddProductModal(false);
           }}

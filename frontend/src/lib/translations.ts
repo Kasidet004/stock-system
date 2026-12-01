@@ -11,6 +11,20 @@ export interface Translations {
   navAlerts: string;
   navLogout: string;
   userDefaultRole: string;
+  navGroupOverview: string;
+  navGroupInventory: string;
+  navGroupControl: string;
+  cmdSearchPlaceholder: string;
+  cmdModalPlaceholder: string;
+  cmdSectionQuickActions: string;
+  cmdSectionNavigation: string;
+  cmdSectionProducts: string;
+  cmdNoResults: string;
+  cmdHintNavigate: string;
+  cmdHintOpen: string;
+  cmdHintClose: string;
+  loginShowPassword: string;
+  loginHidePassword: string;
 
   // Common UI
   loading: string;
@@ -126,6 +140,8 @@ export interface Translations {
   dashColQty: string;
   dashColPerformer: string;
   dashColNotes: string;
+  dashNetMovement: string;
+  dashOfTotalSku: string;
 
   // Products Page
   prodTitle: string;
@@ -204,6 +220,30 @@ export interface Translations {
   prodAddWarehouse: string;
   prodAddBtnSave: string;
   prodAddSaving: string;
+  prodStatusFilterLabel: string;
+  prodStatusActive: string;
+  prodStatusInactive: string;
+  prodStatusAllShort: string;
+  prodCompanyFilterLabel: string;
+  prodCompanyAll: string;
+  prodClearFilters: string;
+  prodDeactivateBtn: string;
+  prodReactivateBtn: string;
+  prodConfirmDeactivateTitle: string;
+  prodConfirmReactivateTitle: string;
+  prodConfirmItemLabel: string;
+  prodConfirmDeactivateDesc: string;
+  prodConfirmReactivateDesc: string;
+  prodConfirmDeactivateAction: string;
+  prodConfirmReactivateAction: string;
+  prodErrToggleStatus: string;
+  prodToastDeactivated: string;
+  prodToastReactivated: string;
+  prodToastExportSuccess: string;
+  prodCopySkuTitle: string;
+  prodCopiedSku: string;
+  receiveQuickCreateProductBtn: string;
+  comboboxQuickCreateDefault: string;
 
   // Adjustments Page
   adjTitle: string;
@@ -683,6 +723,20 @@ export const translations: Record<Language, Translations> = {
     navAlerts: 'แจ้งเตือนสต็อกต่ำ',
     navLogout: 'ออกจากระบบ',
     userDefaultRole: 'ผู้ใช้ทั่วไป',
+    navGroupOverview: 'ภาพรวม',
+    navGroupInventory: 'จัดการคลังสินค้า',
+    navGroupControl: 'ตรวจสอบและแจ้งเตือน',
+    cmdSearchPlaceholder: 'ค้นหาสินค้า หรือคำสั่งด่วน...',
+    cmdModalPlaceholder: 'พิมพ์ชื่อสินค้า รหัส SKU หรือเลือกคำสั่งด้านล่าง...',
+    cmdSectionQuickActions: 'คำสั่งด่วน',
+    cmdSectionNavigation: 'ไปที่หน้า',
+    cmdSectionProducts: 'สินค้าในระบบ',
+    cmdNoResults: 'ไม่พบคำสั่งหรือสินค้าที่ตรงกัน',
+    cmdHintNavigate: 'เลือก',
+    cmdHintOpen: 'เปิด',
+    cmdHintClose: 'ปิด',
+    loginShowPassword: 'แสดงรหัสผ่าน',
+    loginHidePassword: 'ซ่อนรหัสผ่าน',
 
     // Common UI
     loading: 'กำลังโหลด...',
@@ -748,6 +802,8 @@ export const translations: Record<Language, Translations> = {
     dashWarehouseDistTitle: 'สัดส่วนสต็อกแยกตามคลัง (Warehouse Distribution)',
     dashCategoryDistTitle: 'สัดส่วนสต็อกแยกตามหมวดหมู่ (Category Distribution)',
     dashRemaining: 'คงเหลือ',
+    dashNetMovement: 'สุทธิ',
+    dashOfTotalSku: 'ของทั้งหมด',
     dashLowStockCard: 'สินค้าใกล้หมด (Reorder)',
     dashLowStockDesc: 'ต่ำกว่าหรือเท่ากับจุดสั่งซื้อ',
     dashCheckStock: 'ตรวจสอบสต็อก',
@@ -876,6 +932,30 @@ export const translations: Record<Language, Translations> = {
     prodAddWarehouse: 'คลังสินค้าที่จัดเก็บ',
     prodAddBtnSave: 'บันทึกสินค้า',
     prodAddSaving: 'กำลังบันทึก...',
+    prodStatusFilterLabel: 'สถานะ',
+    prodStatusActive: 'เปิดใช้งาน',
+    prodStatusInactive: 'ปิดใช้งาน',
+    prodStatusAllShort: 'ทั้งหมด',
+    prodCompanyFilterLabel: 'บริษัท',
+    prodCompanyAll: 'ทุกบริษัท',
+    prodClearFilters: 'ล้างตัวกรอง',
+    prodDeactivateBtn: 'ปิดการใช้งานสินค้า',
+    prodReactivateBtn: 'เปิดใช้งานสินค้าอีกครั้ง',
+    prodConfirmDeactivateTitle: 'ยืนยันปิดการใช้งานสินค้า?',
+    prodConfirmReactivateTitle: 'ยืนยันเปิดใช้งานสินค้า?',
+    prodConfirmItemLabel: 'สินค้า',
+    prodConfirmDeactivateDesc: 'เมื่อปิดการใช้งาน สินค้านี้จะไม่สามารถนำไปเบิกจ่ายหรือรับสต็อกเพิ่มได้ แต่ประวัติความเคลื่อนไหวเดิมยังคงอยู่ครบถ้วน',
+    prodConfirmReactivateDesc: 'เมื่อเปิดใช้งาน สินค้านี้จะกลับมาแสดงในรายการรับเข้า/เบิกจ่ายตามปกติ',
+    prodConfirmDeactivateAction: 'ยืนยันปิดการใช้งาน',
+    prodConfirmReactivateAction: 'ยืนยันเปิดใช้งาน',
+    prodErrToggleStatus: 'ไม่สามารถเปลี่ยนสถานะสินค้าได้',
+    prodToastDeactivated: 'ปิดการใช้งานสินค้าเรียบร้อยแล้ว',
+    prodToastReactivated: 'เปิดใช้งานสินค้าเรียบร้อยแล้ว',
+    prodToastExportSuccess: 'ส่งออกไฟล์ Excel เรียบร้อยแล้ว',
+    prodCopySkuTitle: 'คลิกเพื่อคัดลอกรหัสสินค้า',
+    prodCopiedSku: 'คัดลอกรหัสสินค้าแล้ว',
+    receiveQuickCreateProductBtn: 'สร้างสินค้าใหม่',
+    comboboxQuickCreateDefault: 'สร้างสินค้าใหม่',
 
     // Adjustments Page
     adjTitle: 'ปรับปรุงสต็อกสินค้า (Stock Adjustments)',
@@ -1354,6 +1434,20 @@ export const translations: Record<Language, Translations> = {
     navAlerts: 'Low Stock Alerts',
     navLogout: 'Sign Out',
     userDefaultRole: 'Standard User',
+    navGroupOverview: 'Overview',
+    navGroupInventory: 'Inventory',
+    navGroupControl: 'Control & Alerts',
+    cmdSearchPlaceholder: 'Search products or actions...',
+    cmdModalPlaceholder: 'Type product name, SKU, or choose an action...',
+    cmdSectionQuickActions: 'Quick Actions',
+    cmdSectionNavigation: 'Navigation',
+    cmdSectionProducts: 'Matching Products',
+    cmdNoResults: 'No matching commands or products',
+    cmdHintNavigate: 'Navigate',
+    cmdHintOpen: 'Select',
+    cmdHintClose: 'Close',
+    loginShowPassword: 'Show password',
+    loginHidePassword: 'Hide password',
 
     // Common UI
     loading: 'Loading...',
@@ -1419,6 +1513,8 @@ export const translations: Record<Language, Translations> = {
     dashWarehouseDistTitle: 'Stock by Warehouse',
     dashCategoryDistTitle: 'Stock by Category',
     dashRemaining: 'Remaining',
+    dashNetMovement: 'Net',
+    dashOfTotalSku: 'of total',
     dashLowStockCard: 'Low Stock (Reorder)',
     dashLowStockDesc: 'At or below reorder threshold',
     dashCheckStock: 'Inspect Stock',
@@ -1547,6 +1643,30 @@ export const translations: Record<Language, Translations> = {
     prodAddWarehouse: 'Storage Warehouse',
     prodAddBtnSave: 'Save Product',
     prodAddSaving: 'Saving...',
+    prodStatusFilterLabel: 'Status',
+    prodStatusActive: 'Active',
+    prodStatusInactive: 'Inactive',
+    prodStatusAllShort: 'All',
+    prodCompanyFilterLabel: 'Company',
+    prodCompanyAll: 'All Companies',
+    prodClearFilters: 'Reset filters',
+    prodDeactivateBtn: 'Deactivate product',
+    prodReactivateBtn: 'Reactivate product',
+    prodConfirmDeactivateTitle: 'Deactivate this product?',
+    prodConfirmReactivateTitle: 'Reactivate this product?',
+    prodConfirmItemLabel: 'Item',
+    prodConfirmDeactivateDesc: 'Once deactivated, this item cannot be issued or received, while historical ledger records remain preserved.',
+    prodConfirmReactivateDesc: 'Once reactivated, this item will be available for stock receipts and issues again.',
+    prodConfirmDeactivateAction: 'Confirm Deactivate',
+    prodConfirmReactivateAction: 'Confirm Reactivate',
+    prodErrToggleStatus: 'Failed to update product status',
+    prodToastDeactivated: 'Product deactivated',
+    prodToastReactivated: 'Product reactivated',
+    prodToastExportSuccess: 'Excel file exported',
+    prodCopySkuTitle: 'Click to copy SKU',
+    prodCopiedSku: 'SKU copied',
+    receiveQuickCreateProductBtn: 'New Product',
+    comboboxQuickCreateDefault: 'Create new product',
 
     // Adjustments Page
     adjTitle: 'Stock Adjustments',

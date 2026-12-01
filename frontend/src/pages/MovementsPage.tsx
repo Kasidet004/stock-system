@@ -396,12 +396,24 @@ export const MovementsPage: React.FC = () => {
                 ))
               ) : movements.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
-                    <ArrowLeftRight className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    <p className="font-medium text-slate-600">{t.movEmptyTitle}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                  <td colSpan={8} className="py-12 px-4 text-center text-slate-400">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                      <ArrowLeftRight className="w-6 h-6" />
+                    </div>
+                    <p className="font-semibold text-sm text-slate-600">{t.movEmptyTitle}</p>
+                    <p className="text-xs text-slate-400 mt-1">
                       {hasActiveFilters ? t.movEmptyDescFiltered : t.movEmptyDescNone}
                     </p>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>{t.prodClearFilters}</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (

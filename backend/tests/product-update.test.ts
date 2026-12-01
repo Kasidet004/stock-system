@@ -79,7 +79,7 @@ async function createMockApp(permissions: string[] = ['inventory.read', 'invento
         unitCost: input.unitCost ?? 100,
         unitSellPrice: input.unitSellPrice ?? 150,
         reorderPoint: input.reorderPoint ?? 10,
-        isActive: true,
+        isActive: input.isActive !== undefined ? input.isActive : true,
         updatedAt: new Date().toISOString(),
       };
     },
@@ -165,6 +165,52 @@ test('POST /api/inventory/units creates a new unit with inventory.create permiss
   const body = JSON.parse(res.body);
   assert.equal(body.unit.name, 'ลัง');
   assert.equal(body.unit.abbreviation, 'ลัง');
+  await app.close();
+});
+
+test('PATCH /api/products/:id/status updates active status', async () => {
+  const app = await createMockApp(['inventory.update']);
+  const res = await app.inject({
+    method: 'PATCH',
+    url: '/api/products/00000000-0000-0000-0000-000000000001/status',
+    cookies: { stock_access: accessToken },
+    payload: { isActive: false },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = JSON.parse(res.body);
+  assert.equal(body.success, true);
+  assert.equal(body.message, 'ปิดการใช้งานสินค้าเรียบร้อยแล้ว');
+  assert.equal(body.product.isActive, false);
+  await app.close();
+});
+
+test('DELETE /api/products/:id deactivates (soft deletes) product', async () => {
+  const app = await createMockApp(['inventory.update']);
+  const res = await app.inject({
+    method: 'DELETE',
+    url: '/api/products/00000000-0000-0000-0000-000000000001',
+    cookies: { stock_access: accessToken },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = JSON.parse(res.body);
+  assert.equal(body.success, true);
+  assert.equal(body.message, 'ปิดการใช้งานสินค้าเรียบร้อยแล้ว');
+  assert.equal(body.product.isActive, false);
+  await app.close();
+});
+
+test('POST /api/products/:id/reactivate reactivates product', async () => {
+  const app = await createMockApp(['inventory.update']);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/products/00000000-0000-0000-0000-000000000001/reactivate',
+    cookies: { stock_access: accessToken },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = JSON.parse(res.body);
+  assert.equal(body.success, true);
+  assert.equal(body.message, 'เปิดการใช้งานสินค้าเรียบร้อยแล้ว');
+  assert.equal(body.product.isActive, true);
   await app.close();
 });
 

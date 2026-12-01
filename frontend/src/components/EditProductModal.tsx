@@ -46,6 +46,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     unitCost: '0',
     unitSellPrice: '0',
     reorderPoint: '',
+    isActive: true,
   });
 
   const [originalUnitId, setOriginalUnitId] = useState<string>('');
@@ -96,6 +97,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           unitCost: current.unitCost !== undefined && current.unitCost !== null ? String(current.unitCost) : '0',
           unitSellPrice: current.unitSellPrice !== undefined && current.unitSellPrice !== null ? String(current.unitSellPrice) : '0',
           reorderPoint: current.reorderPoint !== null && current.reorderPoint !== undefined ? String(current.reorderPoint) : '',
+          isActive: current.isActive !== false,
         });
       })
       .catch((err) => {
@@ -197,6 +199,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         unitCost: Number(formData.unitCost) || 0,
         unitSellPrice: Number(formData.unitSellPrice) || 0,
         reorderPoint: formData.reorderPoint !== '' ? Number(formData.reorderPoint) : null,
+        isActive: formData.isActive,
       });
 
       setSuccessMessage(t.prodEditSuccess);
@@ -598,6 +601,29 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     />
                   </div>
+                </div>
+
+                {/* Active / Inactive Status Toggle */}
+                <div className="p-3.5 bg-slate-50 border border-slate-200/90 rounded-xl flex items-center justify-between">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-800">
+                      สถานะการใช้งานสินค้า
+                    </label>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {formData.isActive
+                        ? 'สินค้าเปิดใช้งานอยู่ (สามารถนำไปเบิกจ่าย/ปรับยอดสต็อกได้)'
+                        : 'ปิดการใช้งานสินค้านี้ (ซ่อนจากระบบเบิกจ่ายและไม่สามารถทำรายการได้)'}
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.isActive}
+                      onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
                 </div>
               </>
             )}

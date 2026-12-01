@@ -270,6 +270,71 @@ export async function registerStockRoutes(app: FastifyInstance, options: StockRo
     }
   });
 
+  app.patch('/api/products/:id/status', { preHandler: updatePermission }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const statusSchema = z.object({ isActive: z.boolean() });
+    const parsed = statusSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ message: 'ข้อมูลสถานะไม่ถูกต้อง' });
+    }
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const product = await options.stockService.updateProduct(principal.userId, id, { isActive: parsed.data.isActive });
+      return reply.send({
+        success: true,
+        message: parsed.data.isActive ? 'เปิดการใช้งานสินค้าเรียบร้อยแล้ว' : 'ปิดการใช้งานสินค้าเรียบร้อยแล้ว',
+        product,
+      });
+    } catch (error: unknown) {
+      if (error instanceof StockOperationError) {
+        return reply.code(error.statusCode).send({ message: error.message });
+      }
+      const message = error instanceof Error ? error.message : 'ไม่สามารถเปลี่ยนสถานะสินค้าได้';
+      return reply.code(500).send({ message });
+    }
+  });
+
+  app.delete('/api/products/:id', { preHandler: updatePermission }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const product = await options.stockService.updateProduct(principal.userId, id, { isActive: false });
+      return reply.send({
+        success: true,
+        message: 'ปิดการใช้งานสินค้าเรียบร้อยแล้ว',
+        product,
+      });
+    } catch (error: unknown) {
+      if (error instanceof StockOperationError) {
+        return reply.code(error.statusCode).send({ message: error.message });
+      }
+      const message = error instanceof Error ? error.message : 'ไม่สามารถปิดการใช้งานสินค้าได้';
+      return reply.code(500).send({ message });
+    }
+  });
+
+  app.post('/api/products/:id/reactivate', { preHandler: updatePermission }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const principal = request.authPrincipal;
+    if (!principal) return reply.code(401).send({ message: 'กรุณาเข้าสู่ระบบ' });
+    try {
+      const product = await options.stockService.updateProduct(principal.userId, id, { isActive: true });
+      return reply.send({
+        success: true,
+        message: 'เปิดการใช้งานสินค้าเรียบร้อยแล้ว',
+        product,
+      });
+    } catch (error: unknown) {
+      if (error instanceof StockOperationError) {
+        return reply.code(error.statusCode).send({ message: error.message });
+      }
+      const message = error instanceof Error ? error.message : 'ไม่สามารถเปิดการใช้งานสินค้าได้';
+      return reply.code(500).send({ message });
+    }
+  });
+
   app.post('/api/inventory/units', { preHandler: createPermission }, async (request, reply) => {
     const parsed = createUnitSchema.safeParse(request.body);
     if (!parsed.success) {

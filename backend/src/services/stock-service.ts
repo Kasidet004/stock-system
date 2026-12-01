@@ -69,6 +69,7 @@ export const productSearchSchema = z.object({
   equivalentGroupId: z.uuid().optional(),
   itemType: z.enum(['part', 'product', 'service', 'tool']).optional(),
   stockStatus: z.enum(['all', 'normal', 'low_stock', 'out_of_stock']).optional(),
+  status: z.enum(['all', 'active', 'inactive']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
 }).strict();
@@ -362,8 +363,21 @@ export class StockService {
     return this.repository.getProductById(itemId);
   }
 
-  updateProduct(editorId: string, itemId: string, input: UpdateProductInputSchema) {
-    return this.repository.updateProduct(editorId, itemId, input);
+  async updateProduct(editorId: string, itemId: string, input: UpdateProductInputSchema) {
+    const result = await this.repository.updateProduct(editorId, itemId, input);
+    if (this.upstreamClient.isSyncEnabled()) {
+      void this.upstreamClient.syncUpdateProduct(itemId, result.partNo, {
+        description: input.partName !== undefined ? result.partName : undefined,
+        unitPrice: input.unitSellPrice !== undefined ? result.unitSellPrice : undefined,
+        categoryId: input.categoryId !== undefined ? result.categoryId : undefined,
+        unitId: input.unitId !== undefined ? result.unitId : undefined,
+        brandId: input.brandId !== undefined ? result.brandId : undefined,
+        isActive: input.isActive,
+      }).catch((err) => {
+        console.warn('Background Upstream EMS Product Update Sync Failed:', err);
+      });
+    }
+    return result;
   }
 
   createUnit(input: CreateUnitInputSchema) {

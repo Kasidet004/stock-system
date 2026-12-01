@@ -315,6 +315,7 @@ export interface ProductSearchFilters {
   equivalentGroupId?: string | undefined;
   itemType?: string | undefined;
   stockStatus?: 'all' | 'normal' | 'low_stock' | 'out_of_stock' | undefined;
+  status?: 'all' | 'active' | 'inactive' | undefined;
   limit: number;
   offset: number;
 }
@@ -339,6 +340,7 @@ export interface ProductSummary {
   unitAbbreviation: string | null;
   trackingType: string;
   reorderPoint: string | null;
+  isActive: boolean;
   quantityOnHand: string;
   quantityReserved: string;
   quantityAvailable: string;
@@ -564,6 +566,7 @@ export class PostgresStockRepository {
 
   async searchProducts(filters: ProductSearchFilters): Promise<ProductSummary[]> {
     const searchPattern = filters.q ? escapeSearchTerm(filters.q) : null;
+    const activeFilter = filters.status === 'all' ? null : (filters.status === 'inactive' ? false : true);
     let havingClause = '';
     if (filters.stockStatus === 'low_stock') {
       havingClause = `HAVING COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000) > 0 
@@ -582,7 +585,7 @@ export class PostgresStockRepository {
          FROM inventory.items AS item
          LEFT JOIN inventory.item_categories AS category ON category.id = item.category_id
          LEFT JOIN inventory.brands AS brand ON brand.id = item.brand_id
-         WHERE item.is_active = true
+         WHERE ($9::boolean IS NULL OR item.is_active = $9)
            AND $1::text IS NOT NULL
            AND item.equivalent_group_id IS NOT NULL
            AND (item.part_name ILIKE $1 ESCAPE '!'
@@ -610,6 +613,7 @@ export class PostgresStockRepository {
               unit.abbreviation AS "unitAbbreviation",
               item.tracking_type AS "trackingType",
               item.reorder_point::text AS "reorderPoint",
+              item.is_active AS "isActive",
               COALESCE(SUM(balance.quantity_on_hand), 0.000)::text AS "quantityOnHand",
               COALESCE(SUM(balance.quantity_reserved), 0.000)::text AS "quantityReserved",
               COALESCE(SUM(balance.quantity_on_hand - balance.quantity_reserved), 0.000)::text AS "quantityAvailable"
@@ -619,7 +623,7 @@ export class PostgresStockRepository {
        LEFT JOIN inventory.brands AS brand ON brand.id = item.brand_id
        LEFT JOIN inventory.units AS unit ON unit.id = item.unit_id
        LEFT JOIN inventory.stock_balances AS balance ON balance.item_id = item.id
-       WHERE item.is_active = true
+       WHERE ($9::boolean IS NULL OR item.is_active = $9)
          AND ($2::uuid IS NULL OR item.category_id = $2)
          AND ($3::uuid IS NULL OR item.brand_id = $3)
          AND ($4::uuid IS NULL OR item.equivalent_group_id = $4)
@@ -632,12 +636,12 @@ export class PostgresStockRepository {
            OR COALESCE(category.name, '') ILIKE $1 ESCAPE '!'
            OR COALESCE(brand.name, '') ILIKE $1 ESCAPE '!'
            OR item.equivalent_group_id IN (SELECT equivalent_group_id FROM matched_groups))
-       GROUP BY item.id, item.return_policy, company.code, company.name, category.name, brand.name, unit.abbreviation, unit.name
+       GROUP BY item.id, item.is_active, item.return_policy, company.code, company.name, category.name, brand.name, unit.abbreviation, unit.name
        ${havingClause}
        ORDER BY item.part_name, item.part_no NULLS LAST, item.id
        LIMIT $6 OFFSET $7`,
       [searchPattern, filters.categoryId ?? null, filters.brandId ?? null,
-        filters.equivalentGroupId ?? null, filters.itemType ?? null, filters.limit, filters.offset, filters.companyId ?? null],
+        filters.equivalentGroupId ?? null, filters.itemType ?? null, filters.limit, filters.offset, filters.companyId ?? null, activeFilter],
     );
     return result.rows;
   }
@@ -1239,7 +1243,8 @@ export class PostgresStockRepository {
       }
 
       if (input.partName !== undefined) {
-        updates.push(`part_name = $${pIdx++}`);
+        updates.push(`part_name = $${pIdx}`);
+        updates.push(`description = $${pIdx++}`);
         values.push(input.partName.trim());
       }
       if (input.partNo !== undefined) {
@@ -1272,7 +1277,8 @@ export class PostgresStockRepository {
         values.push(input.unitCost);
       }
       if (input.unitSellPrice !== undefined) {
-        updates.push(`unit_sell_price = $${pIdx++}`);
+        updates.push(`unit_sell_price = $${pIdx}`);
+        updates.push(`unit_price = $${pIdx++}`);
         values.push(input.unitSellPrice);
       }
       if (input.reorderPoint !== undefined) {

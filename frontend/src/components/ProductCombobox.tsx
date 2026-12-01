@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Check, ChevronDown, RefreshCw, X, Box, Tag, Plus } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Product } from '../types';
@@ -34,7 +35,38 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
   const [highlightedIndex, setHighlightedIndex] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
+
+  const updatePopoverPosition = useCallback(() => {
+    const el = containerRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
+
+    if (openUpward) {
+      setPopoverStyle({
+        position: 'fixed',
+        left: rect.left,
+        width: rect.width,
+        bottom: window.innerHeight - rect.top + 6,
+        maxHeight: Math.min(260, Math.max(140, spaceAbove)),
+        zIndex: 9999,
+      });
+    } else {
+      setPopoverStyle({
+        position: 'fixed',
+        left: rect.left,
+        width: rect.width,
+        top: rect.bottom + 6,
+        maxHeight: Math.min(260, Math.max(140, spaceBelow)),
+        zIndex: 9999,
+      });
+    }
+  }, []);
 
   // Sync selected product from props
   useEffect(() => {
@@ -59,16 +91,41 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
     }
   }, [value, initialProduct, fallbackProducts]);
 
-  // Click outside listener
+  // Click outside listener (supports portaled dropdown)
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!dropdownRef.current || !dropdownRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Keep fixed portal dropdown anchored on open, resize, or parent scroll
+  useEffect(() => {
+    if (!isOpen) return;
+    updatePopoverPosition();
+
+    const handleScrollOrResize = (e: Event) => {
+      if (dropdownRef.current && e.target instanceof Node && dropdownRef.current.contains(e.target)) {
+        return;
+      }
+      updatePopoverPosition();
+    };
+
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    return () => {
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+    };
+  }, [isOpen, updatePopoverPosition]);
 
   // Debounced search
   useEffect(() => {
@@ -254,9 +311,13 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
         </div>
       )}
 
-      {/* Dropdown Results Popover */}
-      {isOpen && (
-        <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xl ring-1 ring-slate-900/5 z-50 overflow-hidden divide-y divide-slate-100 max-h-64 overflow-y-auto">
+      {/* Dropdown Results Popover (Portaled to escape modal overflow clipping) */}
+      {isOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={dropdownRef}
+          style={popoverStyle}
+          className="bg-white border border-slate-200/90 rounded-xl shadow-2xl ring-1 ring-slate-900/5 divide-y divide-slate-100 overflow-y-auto"
+        >
           {loading && searchResults.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
               <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500" />
@@ -265,7 +326,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
           ) : searchResults.length === 0 ? (
             <div className="p-4 text-center space-y-2.5">
               <div className="text-xs text-slate-400">{t.comboboxNoResults}</div>
-              {onCreateProductRequested && query.trim() && (
+              {onCreateProductRequested && (
                 <button
                   type="button"
                   onClick={() => {
@@ -276,7 +337,11 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                   className="w-full px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-sky-200"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{t.quickAddProductFromSearch} "{query.trim()}"</span>
+                  <span>
+                    {query.trim()
+                      ? `${t.quickAddProductFromSearch} "${query.trim()}"`
+                      : t.comboboxQuickCreateDefault}
+                  </span>
                 </button>
               )}
             </div>
@@ -315,8 +380,8 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                   </div>
                 );
               })}
-              {onCreateProductRequested && query.trim() && (
-                <div className="p-2 bg-slate-50 border-t border-slate-100">
+              {onCreateProductRequested && (
+                <div className="p-2 bg-slate-50 border-t border-slate-100 sticky bottom-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -327,13 +392,18 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                     className="w-full px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:text-sky-800 hover:bg-sky-100/70 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>{t.quickAddProductFromSearch} "{query.trim()}"</span>
+                    <span>
+                      {query.trim()
+                        ? `${t.quickAddProductFromSearch} "${query.trim()}"`
+                        : t.comboboxQuickCreateDefault}
+                    </span>
                   </button>
                 </div>
               )}
             </>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

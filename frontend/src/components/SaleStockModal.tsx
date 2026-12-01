@@ -88,14 +88,17 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
 
       const initialProduct = preselectedProduct || (products.length > 0 ? products[0] : null);
       if (initialProduct) {
+        const masterPrice = initialProduct.unitSellPrice !== null && initialProduct.unitSellPrice !== undefined
+          ? Number(initialProduct.unitSellPrice)
+          : 0;
         setItems([
           {
             rowId: Math.random().toString(36).slice(2, 9),
             productId: initialProduct.id,
             product: initialProduct,
             quantity: '1',
-            unitPrice: '100',
-            subtotal: 100,
+            unitPrice: String(masterPrice),
+            subtotal: masterPrice,
           },
         ]);
       } else {
@@ -137,11 +140,15 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       prev.map((item, i) => {
         if (i === index) {
           const qty = Number(item.quantity) || 1;
-          const price = Number(item.unitPrice) || 0;
+          const nextPriceStr = prod && prod.unitSellPrice !== null && prod.unitSellPrice !== undefined
+            ? String(prod.unitSellPrice)
+            : item.unitPrice;
+          const price = Number(nextPriceStr) || 0;
           return {
             ...item,
             productId: prod ? prod.id : '',
             product: prod,
+            unitPrice: nextPriceStr,
             subtotal: qty * price,
           };
         }

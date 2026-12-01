@@ -200,9 +200,11 @@ export const AlertsPage: React.FC = () => {
               ) : history.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
-                    <div className="flex flex-col items-center gap-2">
-                      <BellRing className="w-8 h-8 text-slate-300" />
-                      <span className="text-sm font-medium text-slate-500">{t.alertEmpty}</span>
+                    <div className="flex flex-col items-center gap-2.5">
+                      <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                        <BellRing className="w-6 h-6" />
+                      </div>
+                      <span className="text-sm font-semibold text-slate-600">{t.alertEmpty}</span>
                     </div>
                   </td>
                 </tr>

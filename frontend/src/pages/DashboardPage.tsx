@@ -4,6 +4,7 @@ import type { DashboardStats, StockMovementItem, Product } from '../types';
 import type { ActiveTab } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useToast } from '../context/ToastContext';
 import {
   Boxes,
   AlertTriangle,
@@ -51,6 +52,7 @@ function formatMonthLabel(ym: string, localeStr: string): string {
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => {
   const { user, hasPermission } = useAuth();
   const { t, locale } = useLanguage();
+  const { showToast } = useToast();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -94,8 +96,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
     try {
       setExporting(true);
       await api.downloadStockExcel();
+      showToast({ type: 'success', title: t.prodToastExportSuccess });
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.error);
+      showToast({ type: 'error', title: err instanceof Error ? err.message : t.error });
     } finally {
       setExporting(false);
     }
@@ -142,7 +145,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       case 'receipt':
         return { label: t.movReceipt, bg: 'bg-emerald-50 text-emerald-700 border-emerald-200/80' };
       case 'issue':
+      case 'requisition':
         return { label: t.movIssue, bg: 'bg-rose-50 text-rose-700 border-rose-200/80' };
+      case 'sale':
+        return { label: t.movBadgeSale, bg: 'bg-blue-50 text-blue-700 border-blue-200/80' };
       case 'adjustment':
         return { label: t.movAdjustment, bg: 'bg-sky-50 text-sky-700 border-sky-200/80' };
       case 'transfer_in':
@@ -293,132 +299,190 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:grid-cols-4 print:gap-2.5">
         {/* Card 1: Total SKUs */}
-        <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300/90 transition-all flex flex-col justify-between print-avoid-break print:p-2.5">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                {t.dashTotalProducts}
-              </span>
-              <div className="w-9 h-9 rounded-lg bg-slate-50 text-sky-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                <Boxes className="w-4 h-4 print:w-3.5 print:h-3.5" />
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onSelectTab('products')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelectTab('products');
+            }
+          }}
+          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="h-1 w-full bg-sky-500 print:h-0.5" />
+          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  {t.dashTotalProducts}
+                </span>
+                <div className="w-9 h-9 rounded-lg bg-slate-50 text-sky-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
+                  <Boxes className="w-4 h-4 print:w-3.5 print:h-3.5" />
+                </div>
+              </div>
+              <div className="mt-3 flex items-baseline gap-2 print:mt-1.5">
+                {loading ? (
+                  <div className="h-8 w-20 skeleton" />
+                ) : (
+                  <>
+                    <span className="text-[28px] leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
+                      {stats?.totalItems ?? 0}
+                    </span>
+                    <span className="text-xs text-slate-400 font-medium">{t.itemsUnit}</span>
+                  </>
+                )}
               </div>
             </div>
-            <div className="mt-3 flex items-baseline gap-2 print:mt-1.5">
-              {loading ? (
-                <div className="h-8 w-20 skeleton" />
-              ) : (
-                <>
-                  <span className="text-[28px] leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
-                    {stats?.totalItems ?? 0}
-                  </span>
-                  <span className="text-xs text-slate-400 font-medium">{t.itemsUnit}</span>
-                </>
-              )}
+            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
+              <span className="text-xs font-semibold text-slate-600 group-hover:text-sky-600 inline-flex items-center gap-1 transition-colors">
+                {t.details} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
             </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-            <button
-              onClick={() => onSelectTab('products')}
-              className="text-xs font-semibold text-slate-600 hover:text-sky-600 inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              {t.details} <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
 
         {/* Card 2: Low Stock */}
-        <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300/90 transition-all flex flex-col justify-between print-avoid-break print:p-2.5">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                {t.dashLowStockCard}
-              </span>
-              <div className="w-9 h-9 rounded-lg bg-slate-50 text-amber-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                <AlertTriangle className="w-4 h-4 print:w-3.5 print:h-3.5" />
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onSelectTab('products', undefined, 'low_stock')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelectTab('products', undefined, 'low_stock');
+            }
+          }}
+          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="h-1 w-full bg-amber-500 print:h-0.5" />
+          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  {t.dashLowStockCard}
+                </span>
+                <div className="w-9 h-9 rounded-lg bg-slate-50 text-amber-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
+                  <AlertTriangle className="w-4 h-4 print:w-3.5 print:h-3.5" />
+                </div>
+              </div>
+              <div className="mt-3 print:mt-1.5">
+                {loading ? (
+                  <div className="h-8 w-16 skeleton" />
+                ) : (
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <div className={`text-[28px] leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.lowStockItems ?? 0) > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
+                      {stats?.lowStockItems ?? 0}
+                    </div>
+                    {stats && stats.totalItems > 0 && (
+                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70 tabular-nums print:text-[9px]">
+                        {Math.round(((stats.lowStockItems ?? 0) / stats.totalItems) * 100)}% {t.dashOfTotalSku}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashLowStockDesc}</p>
               </div>
             </div>
-            <div className="mt-3 print:mt-1.5">
-              {loading ? (
-                <div className="h-8 w-16 skeleton" />
-              ) : (
-                <div className={`text-[28px] leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.lowStockItems ?? 0) > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
-                  {stats?.lowStockItems ?? 0}
-                </div>
-              )}
-              <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashLowStockDesc}</p>
+            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
+              <span className="text-xs font-semibold text-slate-600 group-hover:text-amber-700 inline-flex items-center gap-1 transition-colors">
+                {t.dashCheckStock} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
             </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-            <button
-              onClick={() => onSelectTab('products', undefined, 'low_stock')}
-              className="text-xs font-semibold text-slate-600 hover:text-amber-700 inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              {t.dashCheckStock} <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
 
         {/* Card 3: Out of Stock */}
-        <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300/90 transition-all flex flex-col justify-between print-avoid-break print:p-2.5">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                {t.dashOutOfStockCard}
-              </span>
-              <div className="w-9 h-9 rounded-lg bg-slate-50 text-rose-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                <XCircle className="w-4 h-4 print:w-3.5 print:h-3.5" />
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelectTab('products', undefined, 'out_of_stock');
+            }
+          }}
+          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="h-1 w-full bg-rose-500 print:h-0.5" />
+          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  {t.dashOutOfStockCard}
+                </span>
+                <div className="w-9 h-9 rounded-lg bg-slate-50 text-rose-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
+                  <XCircle className="w-4 h-4 print:w-3.5 print:h-3.5" />
+                </div>
+              </div>
+              <div className="mt-3 print:mt-1.5">
+                {loading ? (
+                  <div className="h-8 w-16 skeleton" />
+                ) : (
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <div className={`text-[28px] leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.outOfStockItems ?? 0) > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+                      {stats?.outOfStockItems ?? 0}
+                    </div>
+                    {stats && stats.totalItems > 0 && (
+                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/70 tabular-nums print:text-[9px]">
+                        {Math.round(((stats.outOfStockItems ?? 0) / stats.totalItems) * 100)}% {t.dashOfTotalSku}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashOutOfStockDesc}</p>
               </div>
             </div>
-            <div className="mt-3 print:mt-1.5">
-              {loading ? (
-                <div className="h-8 w-16 skeleton" />
-              ) : (
-                <div className={`text-[28px] leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.outOfStockItems ?? 0) > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
-                  {stats?.outOfStockItems ?? 0}
-                </div>
-              )}
-              <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashOutOfStockDesc}</p>
+            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
+              <span className="text-xs font-semibold text-slate-600 group-hover:text-rose-700 inline-flex items-center gap-1 transition-colors">
+                {t.dashViewOutOfStock} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
             </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-            <button
-              onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
-              className="text-xs font-semibold text-slate-600 hover:text-rose-700 inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              {t.dashViewOutOfStock} <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
 
         {/* Card 4: Pending Adjustments */}
-        <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300/90 transition-all flex flex-col justify-between print-avoid-break print:p-2.5">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                {t.dashPendingAdjustments}
-              </span>
-              <div className="w-9 h-9 rounded-lg bg-slate-50 text-indigo-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                <ClipboardList className="w-4 h-4 print:w-3.5 print:h-3.5" />
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onSelectTab('adjustments')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelectTab('adjustments');
+            }
+          }}
+          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="h-1 w-full bg-indigo-500 print:h-0.5" />
+          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  {t.dashPendingAdjustments}
+                </span>
+                <div className="w-9 h-9 rounded-lg bg-slate-50 text-indigo-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
+                  <ClipboardList className="w-4 h-4 print:w-3.5 print:h-3.5" />
+                </div>
+              </div>
+              <div className="mt-3 print:mt-1.5">
+                {loading ? (
+                  <div className="h-8 w-16 skeleton" />
+                ) : (
+                  <div className="text-[28px] leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
+                    {stats?.pendingAdjustments ?? 0}
+                  </div>
+                )}
+                <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashPendingAdjustmentsDesc}</p>
               </div>
             </div>
-            <div className="mt-3 print:mt-1.5">
-              {loading ? (
-                <div className="h-8 w-16 skeleton" />
-              ) : (
-                <div className="text-[28px] leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
-                  {stats?.pendingAdjustments ?? 0}
-                </div>
-              )}
-              <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashPendingAdjustmentsDesc}</p>
+            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
+              <span className="text-xs font-semibold text-slate-600 group-hover:text-indigo-700 inline-flex items-center gap-1 transition-colors">
+                {t.dashGoToAdjustments} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
             </div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-            <button
-              onClick={() => onSelectTab('adjustments')}
-              className="text-xs font-semibold text-slate-600 hover:text-indigo-700 inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              {t.dashGoToAdjustments} <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
       </div>
@@ -503,73 +567,104 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 </div>
 
                 {/* Movement Bars */}
-                <div className="pt-6 overflow-x-auto print:pt-3 print:overflow-visible">
-                  <div className={`relative ${isDense ? 'min-w-[540px] print:min-w-0' : 'w-full'}`}>
-                    {/* Subtle dashed gridlines */}
-                    <div className="absolute inset-x-2 top-0 bottom-8 flex flex-col justify-between pointer-events-none">
-                      <div className="border-b border-dashed border-slate-200/70 w-full" />
-                      <div className="border-b border-dashed border-slate-200/70 w-full" />
-                      <div className="border-b border-dashed border-slate-200/70 w-full" />
-                      <div className="border-b border-slate-200 w-full" />
-                    </div>
+                <div className="pt-8 overflow-x-auto print:pt-3 print:overflow-visible">
+                  {(() => {
+                    const maxVal = Math.max(
+                      ...activeChartData.flatMap((d) => [d.receipts, d.issues]),
+                      10,
+                    );
+                    const yTicks = [
+                      maxVal,
+                      Math.round(maxVal * 0.66),
+                      Math.round(maxVal * 0.33),
+                      0,
+                    ];
 
-                    <div className="h-56 print:h-32 w-full flex items-end justify-between gap-1.5 sm:gap-2.5 print:gap-1 px-2 print:px-0 relative z-10">
-                      {activeChartData.length > 0 ? (
-                        (() => {
-                          const maxVal = Math.max(
-                            ...activeChartData.flatMap((d) => [d.receipts, d.issues]),
-                            10,
-                          );
-                          return activeChartData.map((d, idx) => {
-                            const receiptH = d.receipts > 0 ? Math.max(8, (d.receipts / maxVal) * 100) : 0;
-                            const issueH = d.issues > 0 ? Math.max(8, (d.issues / maxVal) * 100) : 0;
-
-                            return (
-                              <div key={d.key} className="flex-1 flex flex-col items-center gap-2 print:gap-1 group min-w-0">
-                                <div className={`w-full flex items-end justify-center ${isDense ? 'gap-1 print:gap-0.5' : 'gap-1.5 print:gap-1'} h-44 print:h-24 relative`}>
-                                  {/* Receipt Bar */}
-                                  <div
-                                    className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-teal-500 hover:bg-teal-400 rounded-t-md transition-all relative cursor-pointer`}
-                                    style={{ height: `${receiptH}%` }}
-                                  >
-                                    {d.receipts > 0 && (
-                                      <span className="hidden print:block text-[8px] font-mono font-semibold text-teal-800 absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap tabular-nums">
-                                        {d.receipts.toLocaleString(locale, { maximumFractionDigits: 1 })}
-                                      </span>
-                                    )}
-                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-0.5 rounded-md shadow-md pointer-events-none whitespace-nowrap z-20 tabular-nums print:hidden">
-                                      {t.dashReceipts}: {d.receipts.toLocaleString(locale, { maximumFractionDigits: 2 })} {t.itemsUnit}
-                                    </div>
-                                  </div>
-                                  {/* Issue Bar */}
-                                  <div
-                                    className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-rose-500 hover:bg-rose-400 rounded-t-md transition-all relative cursor-pointer`}
-                                    style={{ height: `${issueH}%` }}
-                                  >
-                                    {d.issues > 0 && (
-                                      <span className="hidden print:block text-[8px] font-mono font-semibold text-rose-800 absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap tabular-nums">
-                                        {d.issues.toLocaleString(locale, { maximumFractionDigits: 1 })}
-                                      </span>
-                                    )}
-                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-0.5 rounded-md shadow-md pointer-events-none whitespace-nowrap z-20 tabular-nums print:hidden">
-                                      {t.dashIssues}: {d.issues.toLocaleString(locale, { maximumFractionDigits: 2 })} {t.itemsUnit}
-                                    </div>
-                                  </div>
-                                </div>
-                                <span className={`text-[11px] print:text-[9px] whitespace-nowrap tabular-nums ${idx === activeChartData.length - 1 ? 'font-bold text-sky-600' : 'text-slate-500'}`}>
-                                  {d.label}
-                                </span>
-                              </div>
-                            );
-                          });
-                        })()
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
-                          {t.dashNoMovement}
+                    return (
+                      <div className={`flex items-stretch gap-1 ${isDense ? 'min-w-[560px] print:min-w-0' : 'w-full'}`}>
+                        {/* Y-Axis Scale Labels */}
+                        <div className="w-8 sm:w-10 pr-1.5 flex flex-col justify-between items-end pb-8 text-[10px] font-mono text-slate-400 tabular-nums select-none shrink-0 print:w-7 print:pb-5 print:text-[8px]">
+                          {yTicks.map((tick, i) => (
+                            <span key={i} className="leading-none">
+                              {tick.toLocaleString(locale, { maximumFractionDigits: 0 })}
+                            </span>
+                          ))}
                         </div>
-                      )}
-                    </div>
-                  </div>
+
+                        <div className="relative flex-1 min-w-0">
+                          {/* Subtle dashed gridlines */}
+                          <div className="absolute inset-x-2 top-0 bottom-8 flex flex-col justify-between pointer-events-none print:bottom-5">
+                            <div className="border-b border-dashed border-slate-200/70 w-full" />
+                            <div className="border-b border-dashed border-slate-200/70 w-full" />
+                            <div className="border-b border-dashed border-slate-200/70 w-full" />
+                            <div className="border-b border-slate-200 w-full" />
+                          </div>
+
+                          <div className="h-56 print:h-32 w-full flex items-end justify-between gap-1.5 sm:gap-2 print:gap-1 px-2 print:px-0 relative z-10">
+                            {activeChartData.length > 0 ? (
+                              activeChartData.map((d, idx) => {
+                                const receiptH = d.receipts > 0 ? Math.max(8, (d.receipts / maxVal) * 100) : 0;
+                                const issueH = d.issues > 0 ? Math.max(8, (d.issues / maxVal) * 100) : 0;
+                                const netVal = d.receipts - d.issues;
+
+                                return (
+                                  <div
+                                    key={d.key}
+                                    className="flex-1 flex flex-col items-center gap-2 print:gap-1 group min-w-0 relative rounded-lg hover:bg-slate-50/90 transition-colors print:hover:bg-transparent"
+                                  >
+                                    {/* Unified Hover Tooltip */}
+                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white text-[10px] px-2.5 py-1.5 rounded-lg shadow-lg whitespace-nowrap z-30 tabular-nums print:hidden">
+                                      <div className="font-semibold text-sky-300 mb-0.5">{d.label}</div>
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-emerald-300">+{d.receipts.toLocaleString(locale, { maximumFractionDigits: 1 })}</span>
+                                        <span className="text-rose-300">-{d.issues.toLocaleString(locale, { maximumFractionDigits: 1 })}</span>
+                                        <span className="text-slate-300 border-l border-slate-700 pl-2">
+                                          {t.dashNetMovement}: {netVal >= 0 ? '+' : ''}
+                                          {netVal.toLocaleString(locale, { maximumFractionDigits: 1 })}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className={`w-full flex items-end justify-center ${isDense ? 'gap-1 print:gap-0.5' : 'gap-1.5 print:gap-1'} h-44 print:h-24 relative`}>
+                                      {/* Receipt Bar */}
+                                      <div
+                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-teal-500 group-hover:bg-teal-400 rounded-t-md transition-all relative`}
+                                        style={{ height: `${receiptH}%` }}
+                                      >
+                                        {d.receipts > 0 && (
+                                          <span className="hidden print:block text-[8px] font-mono font-semibold text-teal-800 absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap tabular-nums">
+                                            {d.receipts.toLocaleString(locale, { maximumFractionDigits: 1 })}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {/* Issue Bar */}
+                                      <div
+                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-rose-500 group-hover:bg-rose-400 rounded-t-md transition-all relative`}
+                                        style={{ height: `${issueH}%` }}
+                                      >
+                                        {d.issues > 0 && (
+                                          <span className="hidden print:block text-[8px] font-mono font-semibold text-rose-800 absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap tabular-nums">
+                                            {d.issues.toLocaleString(locale, { maximumFractionDigits: 1 })}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <span className={`text-[11px] print:text-[9px] whitespace-nowrap tabular-nums ${idx === activeChartData.length - 1 ? 'font-bold text-sky-600' : 'text-slate-500'}`}>
+                                      {d.label}
+                                    </span>
+                                  </div>
+                                );
+                              })
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
+                                {t.dashNoMovement}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -661,27 +756,39 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                   </div>
 
                   <div className="divide-y divide-slate-100 text-xs print:text-[10px]">
-                    <div className="flex items-center justify-between py-2.5 print:py-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectTab('products', undefined, 'normal')}
+                      className="w-full flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer print:py-1 print:px-0 print:mx-0"
+                    >
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                         <span className="font-medium text-slate-700">{t.dashNormalStock}</span>
                       </div>
                       <span className="font-mono font-semibold text-slate-800 tabular-nums">{normal} {t.itemsUnit} ({normalPct}%)</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5 print:py-1">
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTab('products', undefined, 'low_stock')}
+                      className="w-full flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg hover:bg-amber-50/50 transition-colors cursor-pointer print:py-1 print:px-0 print:mx-0"
+                    >
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
                         <span className="font-medium text-slate-700">{t.dashLowStock}</span>
                       </div>
                       <span className="font-mono font-semibold text-amber-700 tabular-nums">{low} {t.itemsUnit} ({lowPct}%)</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5 print:py-1">
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
+                      className="w-full flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg hover:bg-rose-50/50 transition-colors cursor-pointer print:py-1 print:px-0 print:mx-0"
+                    >
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
                         <span className="font-medium text-slate-700">{t.dashOutOfStock}</span>
                       </div>
                       <span className="font-mono font-semibold text-rose-700 tabular-nums">{out} {t.itemsUnit} ({outPct}%)</span>
-                    </div>
+                    </button>
                   </div>
                 </div>
               );

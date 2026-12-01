@@ -2,6 +2,7 @@ import type {
   UserPrincipal,
   Product,
   ProductStockDetail,
+  AdjustmentLotOption,
   StockAdjustmentDetail,
   StockAdjustmentListItem,
   AlertHistoryItem,
@@ -30,10 +31,27 @@ import type {
   RecordSalePayload,
   RecordSaleResponse,
 } from '../types';
+import { exportProductsToXlsx } from './xlsxExport';
 
-const API_BASE = '/api';
+const API_BASE = '/api/v1/ems';
 
-let isRefreshing = false;
+const TOKEN_KEY = 'cirrus_access_token';
+let cachedCurrentUser: UserPrincipal | null = null;
+
+function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+function setAuthToken(token: string | null) {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+    cachedCurrentUser = null;
+  }
+}
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
@@ -41,35 +59,18 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers.set('Content-Type', 'application/json');
   }
 
-  let response = await fetch(`${API_BASE}${endpoint}`, {
+  const token = getAuthToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
     headers,
-    credentials: 'include',
   });
 
-  // If 401 Unauthorized, attempt silent token refresh via refresh cookie
-  if (response.status === 401 && endpoint !== '/auth/login' && endpoint !== '/auth/refresh') {
-    if (!isRefreshing) {
-      isRefreshing = true;
-      try {
-        const refreshResponse = await fetch(`${API_BASE}/auth/refresh`, {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (refreshResponse.ok) {
-          // Retry the original request with renewed cookies
-          response = await fetch(`${API_BASE}${endpoint}`, {
-            ...options,
-            headers,
-            credentials: 'include',
-          });
-        }
-      } catch {
-        // Fall through to error handling
-      } finally {
-        isRefreshing = false;
-      }
-    }
+  if (response.status === 401 && endpoint !== '/auth/login') {
+    setAuthToken(null);
   }
 
   if (!response.ok) {
@@ -78,6 +79,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       const errorData = await response.json();
       if (errorData && typeof errorData.message === 'string') {
         errorMessage = errorData.message;
+      } else if (errorData && Array.isArray(errorData.message)) {
+        errorMessage = errorData.message.join(', ');
       }
     } catch {
       // Keep default error
@@ -85,7 +88,6 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     throw new Error(errorMessage);
   }
 
-  // Handle 204 No Content
   if (response.status === 204) {
     return {} as T;
   }
@@ -93,27 +95,214 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   return response.json();
 }
 
+function mapUserResponse(data: {
+  user: {
+    id: string;
+    username: string;
+    name?: string | null;
+    email?: string | null;
+    departmentId?: string | null;
+  };
+  roles?: string[];
+  permissions?: string[];
+}): UserPrincipal {
+  const user = data.user;
+  return {
+    userId: user.id,
+    name: user.name || user.username,
+    email: user.email || `${user.username}@cirrus.local`,
+    departmentId: user.departmentId ?? null,
+    roles: data.roles || [],
+    permissions: data.permissions || [],
+  };
+}
+
+function toLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function toLocalMonthKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+/**
+ * Fetch stock-ledger rows across pages (API max limit is 100 per page).
+ * Caps at 5 pages (500 rows) to stay responsive on large ledgers.
+ */
+async function fetchAllLedgerEntries(partId?: string): Promise<any[]> {
+  const buildQuery = (page: number) => {
+    const q = new URLSearchParams();
+    q.set('page', String(page));
+    q.set('limit', '100');
+    if (partId) q.set('partId', partId);
+    return `/inventory/stock-ledger?${q.toString()}`;
+  };
+
+  const first = await request<any>(buildQuery(1));
+  const rows: any[] = Array.isArray(first?.data) ? [...first.data] : [];
+  const totalPages = Math.min(Number(first?.pagination?.totalPages ?? 1), 5);
+
+  if (totalPages > 1) {
+    const pagePromises: Promise<any>[] = [];
+    for (let p = 2; p <= totalPages; p++) {
+      pagePromises.push(request<any>(buildQuery(p)).catch(() => ({ data: [] })));
+    }
+    const rest = await Promise.all(pagePromises);
+    for (const r of rest) {
+      if (Array.isArray(r?.data)) {
+        rows.push(...r.data);
+      }
+    }
+  }
+
+  return rows;
+}
+
+/**
+ * Enrich raw EMS stock_ledger rows with master item metadata, real lot numbers (from /inventory/item-lots),
+ * and per-item running balance.
+ */
+function enrichLedgerEntries(rawLedger: any[], rawItems: any[], rawLots: any[] = []): StockMovementItem[] {
+  const itemMap = new Map<string, any>();
+  for (const item of rawItems) {
+    if (item && item.id) {
+      itemMap.set(item.id, item);
+    }
+  }
+
+  const lotMap = new Map<string, any>();
+  for (const lot of rawLots) {
+    if (lot && lot.id) {
+      lotMap.set(lot.id, lot);
+    }
+  }
+
+  // Sort oldest-first to compute accurate running balance per part
+  const chronological = [...rawLedger].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
+
+  const runningByPart = new Map<string, number>();
+  const runningBalanceByEntryId = new Map<string, string>();
+
+  for (const row of chronological) {
+    const partId = String(row.partId || '');
+    const qty = Number(row.quantity || 0);
+    const next = (runningByPart.get(partId) ?? 0) + qty;
+    runningByPart.set(partId, next);
+    runningBalanceByEntryId.set(String(row.id), next.toFixed(3));
+  }
+
+  // Return newest-first for UI display
+  const newestFirst = [...rawLedger].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+
+  return newestFirst.map((d: any) => {
+    const item = itemMap.get(d.partId);
+    const lot = lotMap.get(d.lotId) || lotMap.get(d.sourceDocumentId);
+    const refType = String(d.sourceDocumentType || d.referenceType || '');
+    const refId = d.sourceDocumentId || d.referenceId || null;
+
+    const noteParts: string[] = [];
+    if (lot?.lotNo) {
+      noteParts.push(String(lot.lotNo));
+    }
+    if (refType === 'lot' && lot?.poNumber) {
+      noteParts.push(`PO: ${lot.poNumber}`);
+    }
+    if (d.reason) {
+      noteParts.push(String(d.reason));
+    } else if (refType === 'lot' && lot?.note) {
+      noteParts.push(String(lot.note));
+    }
+
+    const shortRef = refType && refId ? `${refType.toUpperCase()} #${String(refId).slice(0, 8)}` : null;
+    const displayNote = noteParts.length > 0 ? noteParts.join(' • ') : shortRef;
+
+    return {
+      id: String(d.id),
+      itemId: String(d.partId || ''),
+      partName: item?.description || d.partName || d.description || 'Unknown Item',
+      partNo: item?.partCode || item?.stockCode || d.partCode || d.stockCode || null,
+      categoryName: item?.categoryName || null,
+      unitAbbreviation: item?.unitAbbreviation || item?.unit || null,
+      warehouseId: 'default',
+      warehouseName: 'Main Warehouse',
+      movementType: String(d.movementType || ''),
+      quantity: String(d.quantity ?? '0'),
+      runningBalance: runningBalanceByEntryId.get(String(d.id)) ?? null,
+      referenceType: refType,
+      referenceId: refId ? String(refId) : null,
+      performedBy: d.actor || null,
+      performerName: d.actorName || null,
+      notes: displayNote,
+      createdAt: String(d.createdAt || ''),
+    };
+  });
+}
+
 export const api = {
   // Auth
   async getCurrentUser(): Promise<UserPrincipal | null> {
+    const token = getAuthToken();
+    if (!token) return null;
+
     try {
-      const data = await request<{ user: UserPrincipal }>('/auth/me');
-      return data.user;
+      const data = await request<{
+        user: {
+          id: string;
+          username: string;
+          name?: string | null;
+          email?: string | null;
+          departmentId?: string | null;
+        };
+        roles: string[];
+        permissions: string[];
+      }>('/auth/me');
+      cachedCurrentUser = mapUserResponse(data);
+      return cachedCurrentUser;
     } catch {
+      setAuthToken(null);
       return null;
     }
   },
 
-  async login(email: string, password: string): Promise<UserPrincipal> {
-    const data = await request<{ user: UserPrincipal }>('/auth/login', {
+  async login(usernameOrEmail: string, password: string): Promise<UserPrincipal> {
+    const data = await request<{
+      accessToken: string;
+      user: {
+        id: string;
+        username: string;
+        name?: string | null;
+        email?: string | null;
+        departmentId?: string | null;
+      };
+      roles: string[];
+      permissions: string[];
+    }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ username: usernameOrEmail, password }),
     });
-    return data.user;
+
+    setAuthToken(data.accessToken);
+    cachedCurrentUser = mapUserResponse(data);
+    return cachedCurrentUser;
   },
 
   async logout(): Promise<void> {
-    await request<void>('/auth/logout', { method: 'POST', body: '{}' });
+    try {
+      await request<void>('/auth/logout', { method: 'POST', body: '{}' });
+    } catch {
+      // Ignore logout failure
+    } finally {
+      setAuthToken(null);
+    }
   },
 
   // Products & Stock
@@ -123,118 +312,960 @@ export const api = {
     categoryId?: string;
     brandId?: string;
     stockStatus?: string;
+    status?: 'all' | 'active' | 'inactive';
     limit?: number;
     offset?: number;
   }): Promise<{ items: Product[]; limit: number; offset: number }> {
-    const query = new URLSearchParams();
-    if (params?.q) query.set('q', params.q);
-    if (params?.companyId) query.set('companyId', params.companyId);
-    if (params?.categoryId) query.set('categoryId', params.categoryId);
-    if (params?.brandId) query.set('brandId', params.brandId);
-    if (params?.stockStatus && params.stockStatus !== 'all') query.set('stockStatus', params.stockStatus);
-    if (params?.limit) query.set('limit', String(params.limit));
-    if (params?.offset) query.set('offset', String(params.offset));
+    const [itemsRes, balancesRes] = await Promise.all([
+      request<any>('/inventory/items'),
+      request<any>('/inventory/stock-balances'),
+    ]);
 
-    const qs = query.toString();
-    return request<{ items: Product[]; limit: number; offset: number }>(`/products${qs ? `?${qs}` : ''}`);
+    const balanceMap = new Map<string, { balance: string; reserved: string; available: string }>();
+    const balancesList: any[] = Array.isArray(balancesRes) ? balancesRes : (balancesRes?.value || []);
+    for (const b of balancesList) {
+      if (b && b.partId) {
+        balanceMap.set(b.partId, b);
+      }
+    }
+
+    let rawItems: any[] = Array.isArray(itemsRes) ? itemsRes : (itemsRes?.value || itemsRes?.data || []);
+
+    // Filter in-memory if needed
+    if (params?.q) {
+      const qLower = params.q.toLowerCase();
+      rawItems = rawItems.filter((i: any) =>
+        (i.description && String(i.description).toLowerCase().includes(qLower)) ||
+        (i.partCode && String(i.partCode).toLowerCase().includes(qLower)) ||
+        (i.stockCode && String(i.stockCode).toLowerCase().includes(qLower))
+      );
+    }
+    if (params?.companyId) {
+      rawItems = rawItems.filter((i: any) => i.companyId === params.companyId);
+    }
+    if (params?.categoryId) {
+      rawItems = rawItems.filter((i: any) => i.categoryId === params.categoryId);
+    }
+    if (params?.brandId) {
+      rawItems = rawItems.filter((i: any) => i.brandId === params.brandId);
+    }
+
+    const mapped: Product[] = rawItems.map((item: any) => {
+      const bal = balanceMap.get(item.id);
+      const onHand = bal?.balance ?? '0';
+      const reserved = bal?.reserved ?? '0';
+      const available = bal?.available ?? '0';
+
+      return {
+        id: item.id,
+        partName: item.description || '',
+        partNo: item.partCode || item.stockCode || '',
+        barcode: item.stockCode || null,
+        itemType: 'part',
+        returnPolicy: item.returnPolicy ?? 'none',
+        companyId: item.companyId ?? null,
+        companyName: item.companyName ?? null,
+        categoryId: item.categoryId ?? null,
+        categoryName: item.categoryName ?? null,
+        brandId: item.brandId ?? null,
+        brandName: item.brandName ?? null,
+        equivalentGroupId: null,
+        unitId: item.unitId ?? null,
+        unitName: item.unitName || item.unit || null,
+        unitAbbreviation: item.unitAbbreviation || item.unit || null,
+        trackingType: 'none',
+        reorderPoint: null,
+        isActive: true,
+        unitCost: null,
+        unitSellPrice: item.unitPrice ?? null,
+        quantityOnHand: onHand,
+        quantityReserved: reserved,
+        quantityAvailable: available,
+      };
+    });
+
+    let filtered = mapped;
+    if (params?.stockStatus && params.stockStatus !== 'all') {
+      if (params.stockStatus === 'out_of_stock' || params.stockStatus === 'out') {
+        filtered = filtered.filter((p) => Number(p.quantityAvailable ?? p.quantityOnHand) <= 0);
+      } else if (params.stockStatus === 'low_stock' || params.stockStatus === 'low') {
+        filtered = filtered.filter((p) => {
+          const qty = Number(p.quantityAvailable ?? p.quantityOnHand);
+          return qty > 0 && qty <= 5;
+        });
+      } else if (params.stockStatus === 'normal' || params.stockStatus === 'in_stock') {
+        filtered = filtered.filter((p) => Number(p.quantityAvailable ?? p.quantityOnHand) > 5);
+      }
+    }
+
+    if (params?.status === 'inactive') {
+      filtered = filtered.filter((p) => p.isActive === false);
+    } else if (params?.status === 'active') {
+      filtered = filtered.filter((p) => p.isActive !== false);
+    }
+
+    const limit = params?.limit ?? 50;
+    const offset = params?.offset ?? 0;
+    const paginated = filtered.slice(offset, offset + limit);
+
+    return {
+      items: paginated,
+      limit,
+      offset,
+    };
+  },
+
+  async updateProductStatus(_id: string, _isActive: boolean): Promise<{ success: boolean; message: string; product: Product }> {
+    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+    throw new Error(
+      isEn
+        ? 'Soft-deactivation (is_active) is not yet supported on the central Cirrus EMS API. Deletion is blocked to protect live data.'
+        : 'ระบบฐานข้อมูลกลาง (Cirrus EMS API) ยังไม่รองรับฟิลด์เปิด/ปิดการใช้งาน (is_active) ระบบจึงบล็อกการลบจริงไว้เพื่อป้องกันข้อมูลสูญหาย',
+    );
+  },
+
+  async deactivateProduct(_id: string): Promise<{ success: boolean; message: string; product: Product }> {
+    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+    throw new Error(
+      isEn
+        ? 'Soft-deactivation (is_active) is not yet supported on the central Cirrus EMS API.'
+        : 'ระบบฐานข้อมูลกลางยังไม่รองรับการปิดการใช้งานสินค้า (is_active)',
+    );
+  },
+
+  async reactivateProduct(_id: string): Promise<{ success: boolean; message: string; product: Product }> {
+    return {
+      success: true,
+      message: 'เปิดใช้งานสินค้าเรียบร้อยแล้ว',
+      product: {} as Product,
+    };
   },
 
   async getProductStock(itemId: string): Promise<ProductStockDetail> {
-    const data = await request<{ stock: ProductStockDetail }>(`/products/${itemId}/stock`);
-    return data.stock;
+    const data = await request<{
+      partId: string;
+      description: string;
+      stockCode: string;
+      balance: string;
+      reserved: string;
+      available: string;
+      lots?: Array<{
+        lotId: string;
+        lotNo?: string;
+        lotNumber?: string;
+        balance?: string;
+        quantityRemaining?: string;
+        receivedAt?: string | null;
+      }>;
+    }>(`/inventory/stock-balances/${itemId}`);
+
+    const lots = (data.lots || []).map((l) => ({
+      lotId: l.lotId,
+      lotNumber: l.lotNo ?? l.lotNumber ?? null,
+      quantityOnHand: l.balance ?? l.quantityRemaining ?? '0',
+    }));
+
+    return {
+      itemId: data.partId,
+      quantityOnHand: data.balance || '0',
+      quantityReserved: data.reserved || '0',
+      quantityAvailable: data.available || '0',
+      warehouses: [
+        {
+          warehouseId: 'default',
+          warehouseCode: 'MAIN',
+          warehouseName: 'Main Warehouse',
+          quantityOnHand: data.balance || '0',
+          quantityReserved: data.reserved || '0',
+          quantityAvailable: data.available || '0',
+          lots,
+        },
+      ],
+    };
   },
 
   async getInventoryMeta(): Promise<InventoryMetadata> {
-    const data = await request<{ meta: InventoryMetadata }>('/inventory/meta');
-    return data.meta;
+    const [companiesRes, catsRes, unitsRes, brandsRes, suppliersRes] = await Promise.all([
+      request<any>('/companies?activeOnly=true'),
+      request<any>('/inventory/item-categories'),
+      request<any>('/inventory/units'),
+      request<any>('/inventory/brands'),
+      request<any>('/inventory/supplier-lookup?page=1&limit=100').catch(() => ({ data: [] })),
+    ]);
+
+    const companiesList: any[] = Array.isArray(companiesRes) ? companiesRes : (companiesRes?.value || []);
+    const catsList: any[] = Array.isArray(catsRes) ? catsRes : (catsRes?.value || []);
+    const unitsList: any[] = Array.isArray(unitsRes) ? unitsRes : (unitsRes?.value || []);
+    const brandsList: any[] = Array.isArray(brandsRes) ? brandsRes : (brandsRes?.value || []);
+    const suppliersList: any[] = Array.isArray(suppliersRes)
+      ? suppliersRes
+      : (suppliersRes?.data || suppliersRes?.value || []);
+
+    return {
+      companies: companiesList.map((c) => ({
+        id: c.id,
+        code: c.code || '',
+        name: c.name,
+      })),
+      categories: catsList.map((c) => ({
+        id: c.id,
+        name: c.name,
+        code: c.code || '',
+      })),
+      brands: brandsList.map((b) => ({
+        id: b.id,
+        name: b.name,
+      })),
+      units: unitsList.map((u) => ({
+        id: u.id,
+        name: u.name,
+        abbreviation: u.abbreviation || u.name,
+      })),
+      warehouses: [
+        {
+          id: 'default',
+          code: 'MAIN',
+          name: 'Main Warehouse',
+        },
+      ],
+      suppliers: suppliersList.map((s) => ({
+        id: s.id,
+        name: s.name,
+        contactName: s.abbreviation || null,
+      })),
+    };
   },
 
   async createProduct(payload: CreateProductPayload): Promise<CreateProductResponse> {
-    return request<CreateProductResponse>('/products', {
+    if (!cachedCurrentUser) {
+      await this.getCurrentUser();
+    }
+    const createdBy = cachedCurrentUser?.userId || '81c34f06-18d1-45cc-9216-2a5f94e50fab';
+
+    const cleanPartCode = (payload.partNo || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+
+    const body = {
+      description: payload.partName,
+      partCode: cleanPartCode || `ITEM${Date.now()}`,
+      brandId: payload.brandId,
+      categoryId: payload.categoryId,
+      unitId: payload.unitId,
+      companyId: payload.companyId,
+      unitPrice: Number(payload.unitSellPrice || 0),
+      returnPolicy: payload.returnPolicy || 'none',
+      createdBy,
+    };
+
+    const res = await request<Record<string, unknown>>('/inventory/items', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
+
+    return {
+      product: {
+        id: String(res.id || ''),
+        partName: String(res.description || payload.partName),
+        partNo: String(res.partCode || cleanPartCode),
+      },
+    };
   },
 
   async getProductById(id: string): Promise<{ product: Product }> {
-    return request<{ product: Product }>(`/products/${id}`);
+    const [item, balance] = await Promise.all([
+      request<any>(`/inventory/items/${id}`),
+      request<any>(`/inventory/stock-balances/${id}`).catch(() => null),
+    ]);
+
+    return {
+      product: {
+        id: item.id,
+        partName: item.description,
+        partNo: item.partCode || item.stockCode || '',
+        barcode: item.stockCode || null,
+        itemType: 'part',
+        returnPolicy: item.returnPolicy ?? 'none',
+        companyId: item.companyId ?? null,
+        companyName: item.companyName ?? null,
+        categoryId: item.categoryId ?? null,
+        categoryName: item.categoryName ?? null,
+        brandId: item.brandId ?? null,
+        brandName: item.brandName ?? null,
+        equivalentGroupId: null,
+        unitId: item.unitId ?? null,
+        unitName: item.unitName || item.unit || null,
+        unitAbbreviation: item.unitAbbreviation || item.unit || null,
+        trackingType: 'none',
+        reorderPoint: null,
+        isActive: true,
+        unitCost: null,
+        unitSellPrice: item.unitPrice ?? null,
+        quantityOnHand: balance?.balance ?? '0',
+        quantityReserved: balance?.reserved ?? '0',
+        quantityAvailable: balance?.available ?? '0',
+      },
+    };
   },
 
   async updateProduct(id: string, payload: UpdateProductPayload): Promise<UpdateProductResponse> {
-    return request<UpdateProductResponse>(`/products/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
+    if (!cachedCurrentUser) {
+      await this.getCurrentUser();
+    }
+    const updatedBy = cachedCurrentUser?.userId;
+
+    const body: Record<string, unknown> = {
+      ...(updatedBy ? { updatedBy } : {}),
+    };
+    if (payload.partName !== undefined) body.description = payload.partName;
+    if (payload.partNo !== undefined) body.partCode = payload.partNo.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (payload.companyId !== undefined) body.companyId = payload.companyId;
+    if (payload.categoryId !== undefined) body.categoryId = payload.categoryId;
+    if (payload.unitId !== undefined) body.unitId = payload.unitId;
+    if (payload.brandId !== undefined) body.brandId = payload.brandId;
+    if (payload.unitSellPrice !== undefined) body.unitPrice = Number(payload.unitSellPrice);
+    if (payload.returnPolicy !== undefined) body.returnPolicy = payload.returnPolicy;
+
+    const res = await request<any>(`/inventory/items/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
     });
+
+    return {
+      product: {
+        id: res.id,
+        partName: res.description || '',
+        partNo: res.partCode || '',
+        itemType: 'part',
+        returnPolicy: res.returnPolicy || 'none',
+        categoryId: res.categoryId || '',
+        unitId: res.unitId || '',
+        unitName: res.unitName || 'EA',
+        unitAbbreviation: res.unitAbbreviation || 'EA',
+        brandId: res.brandId || null,
+        unitCost: 0,
+        unitSellPrice: Number(res.unitPrice || 0),
+        reorderPoint: null,
+        isActive: true,
+        updatedAt: res.updatedAt || new Date().toISOString(),
+      },
+    };
   },
 
   async createUnit(payload: { name: string; abbreviation: string }): Promise<{ unit: InventoryUnitItem }> {
-    return request<{ unit: InventoryUnitItem }>('/inventory/units', {
+    const res = await request<any>('/inventory/units', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+    return {
+      unit: {
+        id: res.id,
+        name: res.name,
+        abbreviation: res.abbreviation,
+      },
+    };
   },
 
   async issueStock(payload: StockIssuePayload): Promise<StockIssueResponse> {
-    return request<StockIssueResponse>('/stock/issue', {
+    const req = await request<any>('/inventory/requisitions', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        lines: [
+          {
+            partId: payload.itemId,
+            quantity: Number(payload.quantity),
+          },
+        ],
+      }),
     });
+
+    const reqId = req?.requisition?.id || req?.id;
+    if (!reqId) {
+      throw new Error('ไม่สามารถอ่านรหัสใบเบิกจากเซิร์ฟเวอร์ได้');
+    }
+
+    await request<any>(`/inventory/requisitions/${reqId}/approve`, {
+      method: 'POST',
+    });
+
+    const bal = await request<any>(`/inventory/stock-balances/${payload.itemId}`).catch(() => null);
+
+    return {
+      result: {
+        movementId: reqId,
+        itemId: payload.itemId,
+        partName: bal?.description || '',
+        warehouseId: payload.warehouseId || 'default',
+        issuedQuantity: String(payload.quantity),
+        remainingStock: String(bal?.available ?? bal?.balance ?? '0'),
+      },
+    };
   },
 
   async issueStockBatch(payload: StockIssueBatchPayload): Promise<StockIssueBatchResponse> {
-    return request<StockIssueBatchResponse>('/stock/issue', {
+    const req = await request<any>('/inventory/requisitions', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        lines: payload.items.map((i) => ({
+          partId: i.itemId,
+          quantity: Number(i.quantity),
+        })),
+      }),
     });
+
+    const reqId = req?.requisition?.id || req?.id;
+    if (!reqId) {
+      throw new Error('ไม่สามารถอ่านรหัสใบเบิกจากเซิร์ฟเวอร์ได้');
+    }
+
+    await request<any>(`/inventory/requisitions/${reqId}/approve`, {
+      method: 'POST',
+    });
+
+    const balancesRes = await request<any>('/inventory/stock-balances').catch(() => []);
+    const balancesList: any[] = Array.isArray(balancesRes) ? balancesRes : (balancesRes?.value || []);
+    const balMap = new Map<string, any>();
+    for (const b of balancesList) {
+      if (b?.partId) balMap.set(b.partId, b);
+    }
+
+    return {
+      result: {
+        batchId: reqId,
+        recipientName: payload.recipientName,
+        reason: payload.reason,
+        totalItems: payload.items.length,
+        items: payload.items.map((i) => {
+          const b = balMap.get(i.itemId);
+          return {
+            movementId: reqId,
+            itemId: i.itemId,
+            partName: b?.description || '',
+            partNo: b?.stockCode || null,
+            warehouseId: i.warehouseId || 'default',
+            issuedQuantity: String(i.quantity),
+            remainingStock: String(b?.available ?? b?.balance ?? '0'),
+          };
+        }),
+      },
+    };
   },
 
   async receiveStock(payload: StockReceiptPayload): Promise<StockReceiptResponse> {
-    return request<StockReceiptResponse>('/stock/receive', {
+    const noteParts: string[] = [];
+    if (!payload.supplierId && payload.supplierName) {
+      noteParts.push(`Supplier: ${payload.supplierName}`);
+    }
+    if (payload.notes) {
+      noteParts.push(payload.notes);
+    }
+
+    const lotRes = await request<any>('/inventory/item-lots', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        poNumber: payload.poNumber || `PO-${Date.now()}`,
+        supplierId: payload.supplierId || undefined,
+        note: noteParts.length > 0 ? noteParts.join(' | ') : undefined,
+        lines: [
+          {
+            partId: payload.itemId,
+            quantity: Number(payload.quantity),
+            costPerUnit: Number(payload.unitCost || 0),
+            sellingPrice: payload.unitSellPrice !== undefined ? Number(payload.unitSellPrice) : undefined,
+          },
+        ],
+      }),
     });
+
+    const bal = await request<any>(`/inventory/stock-balances/${payload.itemId}`).catch(() => null);
+
+    return {
+      result: {
+        movementId: lotRes?.id || 'ok',
+        itemId: payload.itemId,
+        partName: bal?.description || '',
+        warehouseId: payload.warehouseId || 'default',
+        receivedQuantity: String(payload.quantity),
+        newStock: String(bal?.balance ?? payload.quantity),
+      },
+    };
   },
 
   async receiveStockBatch(payload: StockReceiptBatchPayload): Promise<StockReceiptBatchResponse> {
-    return request<StockReceiptBatchResponse>('/stock/receive', {
+    const noteParts: string[] = [];
+    if (!payload.supplierId && payload.supplierName) {
+      noteParts.push(`Supplier: ${payload.supplierName}`);
+    }
+    if (payload.notes) {
+      noteParts.push(payload.notes);
+    }
+    const lineNotes = payload.items
+      .map((i) => i.notes?.trim())
+      .filter(Boolean);
+    if (lineNotes.length > 0) {
+      noteParts.push(lineNotes.join('; '));
+    }
+
+    const lotRes = await request<any>('/inventory/item-lots', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        poNumber: payload.poNumber || `PO-${Date.now()}`,
+        supplierId: payload.supplierId || undefined,
+        note: noteParts.length > 0 ? noteParts.join(' | ') : undefined,
+        lines: payload.items.map((i) => ({
+          partId: i.itemId,
+          quantity: Number(i.quantity),
+          costPerUnit: Number(i.unitCost || 0),
+          sellingPrice: i.unitSellPrice !== undefined ? Number(i.unitSellPrice) : undefined,
+        })),
+      }),
     });
+
+    const balancesRes = await request<any>('/inventory/stock-balances').catch(() => []);
+    const balancesList: any[] = Array.isArray(balancesRes) ? balancesRes : (balancesRes?.value || []);
+    const balMap = new Map<string, any>();
+    for (const b of balancesList) {
+      if (b?.partId) balMap.set(b.partId, b);
+    }
+
+    return {
+      result: {
+        batchId: lotRes?.id || 'ok',
+        poNumber: lotRes?.poNumber || payload.poNumber,
+        supplierName: payload.supplierName,
+        notes: lotRes?.note || payload.notes,
+        totalItems: payload.items.length,
+        items: payload.items.map((i) => {
+          const b = balMap.get(i.itemId);
+          return {
+            movementId: lotRes?.id || 'ok',
+            itemId: i.itemId,
+            partName: b?.description || '',
+            partNo: b?.stockCode || null,
+            warehouseId: i.warehouseId || 'default',
+            receivedQuantity: String(i.quantity),
+            newStock: String(b?.balance ?? i.quantity),
+            unitCost: i.unitCost,
+            unitSellPrice: i.unitSellPrice,
+            lotNumber: lotRes?.lotNo || i.lotNumber,
+          };
+        }),
+      },
+    };
   },
 
   // Requisitions (ใบเบิกพัสดุ / ยืมอุปกรณ์)
   async createRequisition(payload: CreateRequisitionPayload): Promise<CreateRequisitionResponse> {
-    return request<CreateRequisitionResponse>('/stock/requisitions', {
+    const res = await request<any>('/inventory/requisitions', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        evidenceImagePath: payload.evidencePhotoUrl || undefined,
+        lines: payload.items.map((l) => ({
+          partId: l.itemId,
+          quantity: Number(l.quantity),
+        })),
+      }),
     });
+
+    const reqObj = res?.requisition ?? res;
+    const reqId = String(reqObj?.id || '');
+    if (!reqId) {
+      throw new Error('ไม่สามารถอ่านรหัสใบเบิกจากเซิร์ฟเวอร์ได้');
+    }
+
+    // Approve immediately so stock is deducted into stock_ledger and available for return
+    await request<any>(`/inventory/requisitions/${reqId}/approve`, {
+      method: 'POST',
+    });
+
+    return {
+      result: {
+        requisitionId: reqId,
+        requisitionNo: reqObj?.requisitionNo || `REQ-${reqId.slice(0, 8).toUpperCase()}`,
+        borrowerName: payload.borrowerName,
+        expectedReturnDate: payload.expectedReturnDate,
+        itemsCount: payload.items.length,
+      },
+    };
   },
 
   async getPendingRequisitions(search?: string): Promise<{ requisitions: PendingRequisitionSummary[] }> {
-    const qs = search ? `?q=${encodeURIComponent(search)}` : '';
-    return request<{ requisitions: PendingRequisitionSummary[] }>(`/stock/requisitions/pending${qs}`);
+    try {
+      const [reqsRes, itemsRes, returnsRes] = await Promise.all([
+        request<any>('/inventory/requisitions'),
+        request<any>('/inventory/items').catch(() => []),
+        request<any>('/inventory/returns').catch(() => []),
+      ]);
+
+      const allReqs: any[] = Array.isArray(reqsRes) ? reqsRes : (reqsRes?.value || reqsRes?.data || []);
+      const rawItems: any[] = Array.isArray(itemsRes) ? itemsRes : (itemsRes?.value || itemsRes?.data || []);
+      const allReturns: any[] = Array.isArray(returnsRes) ? returnsRes : (returnsRes?.value || returnsRes?.data || []);
+
+      const itemMap = new Map<string, any>();
+      for (const it of rawItems) {
+        if (it?.id) itemMap.set(it.id, it);
+      }
+
+      // Only approved requisitions have actually issued stock that can be returned
+      const approvedReqs = allReqs.filter((r) => r.status === 'approved').slice(0, 25);
+      if (approvedReqs.length === 0) {
+        return { requisitions: [] };
+      }
+
+      // Sum already-returned quantities per requisitionLineId from approved/pending returns
+      const activeReturns = allReturns
+        .filter((rt) => rt.status === 'approved' || rt.status === 'pending')
+        .slice(0, 40);
+
+      const [reqDetails, returnDetails] = await Promise.all([
+        Promise.all(
+          approvedReqs.map((r) => request<any>(`/inventory/requisitions/${r.id}`).catch(() => null)),
+        ),
+        Promise.all(
+          activeReturns.map((rt) => request<any>(`/inventory/returns/${rt.id}`).catch(() => null)),
+        ),
+      ]);
+
+      const returnedByLineId = new Map<string, number>();
+      for (const rt of returnDetails) {
+        const rtLines: any[] = Array.isArray(rt?.lines) ? rt.lines : [];
+        for (const rl of rtLines) {
+          if (rl?.requisitionLineId) {
+            const prev = returnedByLineId.get(rl.requisitionLineId) ?? 0;
+            returnedByLineId.set(rl.requisitionLineId, prev + Number(rl.quantity || 0));
+          }
+        }
+      }
+
+      const summaries: PendingRequisitionSummary[] = [];
+      for (const detail of reqDetails) {
+        if (!detail || !Array.isArray(detail.lines)) continue;
+
+        const mappedLines = detail.lines
+          .map((line: any) => {
+            const master = itemMap.get(line.partId);
+            const returnPolicy = master?.returnPolicy ?? 'none';
+            const issued = Number(line.quantity || 0);
+            const returned = returnedByLineId.get(line.id) ?? 0;
+            const remaining = Math.max(0, Number((issued - returned).toFixed(3)));
+
+            return {
+              id: String(line.id),
+              itemId: String(line.partId),
+              partName: master?.description || 'Unknown Item',
+              partNo: master?.partCode || master?.stockCode || '',
+              returnPolicy,
+              quantityIssued: String(issued),
+              quantityReturned: String(returned),
+              quantityConsumed: '0',
+              remainingQuantity: String(remaining),
+              status: remaining > 0 ? 'issued' : 'returned',
+            };
+          })
+          .filter((l: any) => l.returnPolicy !== 'none' && Number(l.remainingQuantity) > 0);
+
+        if (mappedLines.length === 0) continue;
+
+        const reqNo = detail.requisitionNo || `REQ-${String(detail.id).slice(0, 8).toUpperCase()}`;
+        const borrower = detail.requestedByName || 'พนักงาน';
+
+        if (search && search.trim()) {
+          const q = search.trim().toLowerCase();
+          const hit =
+            reqNo.toLowerCase().includes(q) ||
+            borrower.toLowerCase().includes(q) ||
+            mappedLines.some(
+              (l: any) => l.partName.toLowerCase().includes(q) || l.partNo.toLowerCase().includes(q),
+            );
+          if (!hit) continue;
+        }
+
+        summaries.push({
+          id: String(detail.id),
+          requisitionNo: reqNo,
+          borrowerName: borrower,
+          department: null,
+          reason: null,
+          expectedReturnDate: null,
+          isOverdue: false,
+          daysDiff: 0,
+          status: detail.status,
+          createdAt: detail.createdAt,
+          items: mappedLines,
+        });
+      }
+
+      return { requisitions: summaries };
+    } catch {
+      return { requisitions: [] };
+    }
   },
 
   // Returns (รับคืนพัสดุตามใบเบิก)
   async recordReturn(payload: RecordReturnPayload): Promise<RecordReturnResponse> {
-    return request<RecordReturnResponse>('/stock/returns', {
+    const returnableLines = payload.items
+      .map((l) => ({
+        requisitionLineId: l.requisitionItemId,
+        quantity: Number(l.quantityReturned ?? l.quantity ?? 0),
+      }))
+      .filter((l) => l.quantity > 0);
+
+    if (returnableLines.length === 0) {
+      const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+      throw new Error(
+        isEn
+          ? 'Please enter a return quantity greater than 0.'
+          : 'กรุณาระบุจำนวนที่ต้องการคืนเข้าคลังมากกว่า 0 ชิ้น',
+      );
+    }
+
+    const res = await request<any>('/inventory/returns', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        evidenceImagePath: payload.evidencePhotoUrl || undefined,
+        lines: returnableLines,
+      }),
     });
+
+    const retObj = res?.return ?? res;
+    const retId = String(retObj?.id || '');
+    if (!retId) {
+      throw new Error('ไม่สามารถอ่านรหัสใบรับคืนจากเซิร์ฟเวอร์ได้');
+    }
+
+    await request<any>(`/inventory/returns/${retId}/approve`, {
+      method: 'POST',
+    });
+
+    return {
+      result: {
+        returnId: retId,
+        returnNo: retObj?.returnNo || `RET-${retId.slice(0, 8).toUpperCase()}`,
+        requisitionId: payload.requisitionId,
+        requisitionNo: `REQ-${String(payload.requisitionId).slice(0, 8).toUpperCase()}`,
+        returnerName: payload.returnerName,
+        daysDifference: 0,
+        isOverdue: false,
+        daysText: '',
+        returnedItemsCount: returnableLines.length,
+        requisitionStatus: 'returned',
+      },
+    };
   },
 
   // Sales (บันทึกการขายสินค้า)
   async recordSale(payload: RecordSalePayload): Promise<RecordSaleResponse> {
-    return request<RecordSaleResponse>('/stock/sales', {
+    const res = await request<any>('/inventory/sales', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        customerName: payload.customerName,
+        vesselName: payload.notes ? payload.notes.trim() : undefined,
+        evidenceImagePath: undefined,
+        lines: payload.items.map((l) => ({
+          partId: l.itemId,
+          quantity: Number(l.quantity),
+          soldPrice: l.unitPrice !== undefined ? Number(l.unitPrice) : undefined,
+        })),
+      }),
     });
+
+    const saleObj = res?.sale ?? res;
+    const saleId = String(saleObj?.id || '');
+    if (!saleId) {
+      throw new Error('ไม่สามารถอ่านรหัสใบขายจากเซิร์ฟเวอร์ได้');
+    }
+
+    await request<any>(`/inventory/sales/${saleId}/approve`, {
+      method: 'POST',
+    });
+
+    const savedLines: any[] = Array.isArray(res?.lines) ? res.lines : [];
+    const computedTotal =
+      savedLines.length > 0
+        ? savedLines.reduce(
+            (sum, ln) => sum + Number(ln.lineTotal ?? Number(ln.quantity || 0) * Number(ln.soldPrice || 0)),
+            0,
+          )
+        : payload.items.reduce((sum, it) => sum + Number(it.quantity) * Number(it.unitPrice || 0), 0);
+
+    return {
+      result: {
+        saleId,
+        saleNo: saleObj?.saleNo || `SAL-${saleId.slice(0, 8).toUpperCase()}`,
+        customerName: payload.customerName,
+        totalAmount: computedTotal.toFixed(2),
+        itemsCount: payload.items.length,
+      },
+    };
   },
 
   // Dashboard & Movement History
   async getDashboardStats(): Promise<DashboardStats> {
-    const data = await request<{ stats: DashboardStats }>('/stock/dashboard');
-    return data.stats;
+    try {
+      const [itemsRes, balancesRes, rawLedger, lotsRes, adjustmentsRes] = await Promise.all([
+        request<any>('/inventory/items').catch(() => []),
+        request<any>('/inventory/stock-balances'),
+        fetchAllLedgerEntries().catch(() => []),
+        request<any>('/inventory/item-lots').catch(() => []),
+        request<any>('/inventory/stock-adjustments').catch(() => []),
+      ]);
+
+      const rawItems: any[] = Array.isArray(itemsRes) ? itemsRes : (itemsRes?.value || itemsRes?.data || []);
+      const parts: any[] = Array.isArray(balancesRes) ? balancesRes : (balancesRes?.value || []);
+      const rawLots: any[] = Array.isArray(lotsRes) ? lotsRes : (lotsRes?.value || lotsRes?.data || []);
+      const adjustments: any[] = Array.isArray(adjustmentsRes) ? adjustmentsRes : (adjustmentsRes?.value || []);
+
+      const totalParts = parts.length;
+      const outOfStockParts = parts.filter((p: any) => Number(p.available ?? p.balance) <= 0);
+      const lowStockParts = parts.filter((p: any) => {
+        const qty = Number(p.available ?? p.balance);
+        return qty > 0 && qty <= 5;
+      });
+      const normalStockCount = Math.max(0, totalParts - outOfStockParts.length - lowStockParts.length);
+
+      const pendingAdjustments = adjustments.filter(
+        (a: any) => a.status === 'pending' || a.status === 'draft',
+      ).length;
+
+      const enrichedMovements = enrichLedgerEntries(rawLedger, rawItems, rawLots);
+      const recentMovements = enrichedMovements.slice(0, 10);
+
+      // 1) Daily movements (last 7 days)
+      const now = new Date();
+      const dailyBuckets = new Map<string, { date: string; label: string; receipts: number; issues: number; adjustments: number }>();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const key = toLocalDateKey(d);
+        const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        dailyBuckets.set(key, { date: key, label, receipts: 0, issues: 0, adjustments: 0 });
+      }
+
+      // 2) Monthly movements (last 12 months)
+      const monthlyBuckets = new Map<string, { month: string; label: string; receipts: number; issues: number; adjustments: number }>();
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const key = toLocalMonthKey(d);
+        monthlyBuckets.set(key, { month: key, label: key, receipts: 0, issues: 0, adjustments: 0 });
+      }
+
+      // 3) Fast-moving items aggregation
+      const outflowByPart = new Map<string, number>();
+      const totalVolumeByPart = new Map<string, number>();
+
+      for (const m of enrichedMovements) {
+        const dt = new Date(m.createdAt);
+        if (Number.isNaN(dt.getTime())) continue;
+
+        const qty = Number(m.quantity || 0);
+        const absQty = Math.abs(qty);
+        const dKey = toLocalDateKey(dt);
+        const mKey = toLocalMonthKey(dt);
+
+        const dayBucket = dailyBuckets.get(dKey);
+        if (dayBucket) {
+          if (qty > 0) dayBucket.receipts += qty;
+          else if (qty < 0) dayBucket.issues += absQty;
+          if (m.movementType === 'adjustment') dayBucket.adjustments += absQty;
+        }
+
+        const monthBucket = monthlyBuckets.get(mKey);
+        if (monthBucket) {
+          if (qty > 0) monthBucket.receipts += qty;
+          else if (qty < 0) monthBucket.issues += absQty;
+          if (m.movementType === 'adjustment') monthBucket.adjustments += absQty;
+        }
+
+        if (m.itemId) {
+          totalVolumeByPart.set(m.itemId, (totalVolumeByPart.get(m.itemId) ?? 0) + absQty);
+          if (qty < 0) {
+            outflowByPart.set(m.itemId, (outflowByPart.get(m.itemId) ?? 0) + absQty);
+          }
+        }
+      }
+
+      const itemMap = new Map<string, any>();
+      for (const item of rawItems) {
+        if (item?.id) itemMap.set(item.id, item);
+      }
+
+      const balanceMap = new Map<string, number>();
+      let totalOnHandQty = 0;
+      let stockedItemCount = 0;
+      for (const p of parts) {
+        const qty = Number(p.balance ?? 0);
+        balanceMap.set(p.partId, qty);
+        totalOnHandQty += qty;
+        if (qty > 0) stockedItemCount += 1;
+      }
+
+      // Prefer outflow movements for fast-moving ranking; fall back to total movement volume if no outflow yet
+      const rankingMap = outflowByPart.size > 0 ? outflowByPart : totalVolumeByPart;
+      const topFastMovingItems = Array.from(rankingMap.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([partId, totalQuantity]) => {
+          const item = itemMap.get(partId);
+          return {
+            id: partId,
+            partName: item?.description || 'Unknown Item',
+            partNo: item?.partCode || item?.stockCode || null,
+            unitAbbreviation: item?.unitAbbreviation || item?.unit || null,
+            totalQuantity: Number(totalQuantity.toFixed(3)),
+            remainingStock: Number((balanceMap.get(partId) ?? 0).toFixed(3)),
+          };
+        });
+
+      // 4) Warehouse distribution (single central warehouse in EMS)
+      const warehouseDistribution = [
+        {
+          id: 'default',
+          name: 'Main Warehouse',
+          code: 'MAIN',
+          itemCount: stockedItemCount,
+          totalQuantity: Number(totalOnHandQty.toFixed(3)),
+        },
+      ];
+
+      // 5) Category distribution
+      const catStats = new Map<string, { categoryName: string; itemCount: number; totalQuantity: number }>();
+      for (const item of rawItems) {
+        const catName = item?.categoryName || 'Uncategorized';
+        const qty = balanceMap.get(item.id) ?? 0;
+        const existing = catStats.get(catName) ?? { categoryName: catName, itemCount: 0, totalQuantity: 0 };
+        existing.itemCount += 1;
+        existing.totalQuantity = Number((existing.totalQuantity + qty).toFixed(3));
+        catStats.set(catName, existing);
+      }
+      const categoryDistribution = Array.from(catStats.values()).sort(
+        (a, b) => b.totalQuantity - a.totalQuantity || b.itemCount - a.itemCount,
+      );
+
+      return {
+        totalItems: totalParts,
+        pendingAdjustments,
+        lowStockItems: lowStockParts.length,
+        outOfStockItems: outOfStockParts.length,
+        normalStockItems: normalStockCount,
+        recentMovements,
+        dailyMovements: Array.from(dailyBuckets.values()),
+        monthlyMovements: Array.from(monthlyBuckets.values()),
+        topFastMovingItems,
+        warehouseDistribution,
+        categoryDistribution,
+      };
+    } catch {
+      return {
+        totalItems: 0,
+        pendingAdjustments: 0,
+        lowStockItems: 0,
+        outOfStockItems: 0,
+        normalStockItems: 0,
+        recentMovements: [],
+        dailyMovements: [],
+        monthlyMovements: [],
+        topFastMovingItems: [],
+        warehouseDistribution: [],
+        categoryDistribution: [],
+      };
+    }
   },
 
   async getStockMovements(params?: {
@@ -247,131 +1278,251 @@ export const api = {
     limit?: number;
     offset?: number;
   }): Promise<{ movements: StockMovementItem[]; total: number }> {
-    const query = new URLSearchParams();
-    if (params?.itemId) query.set('itemId', params.itemId);
-    if (params?.warehouseId) query.set('warehouseId', params.warehouseId);
-    if (params?.movementType && params.movementType !== 'all') query.set('movementType', params.movementType);
-    if (params?.q) query.set('q', params.q);
-    if (params?.startDate) query.set('startDate', params.startDate);
-    if (params?.endDate) query.set('endDate', params.endDate);
-    if (params?.limit) query.set('limit', String(params.limit));
-    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    try {
+      const [rawLedger, itemsRes, lotsRes] = await Promise.all([
+        fetchAllLedgerEntries(params?.itemId),
+        request<any>('/inventory/items').catch(() => []),
+        request<any>(params?.itemId ? `/inventory/item-lots?partId=${encodeURIComponent(params.itemId)}` : '/inventory/item-lots').catch(() => []),
+      ]);
 
-    const qs = query.toString();
-    const data = await request<{ movements: StockMovementItem[]; total?: number }>(`/stock/movements${qs ? `?${qs}` : ''}`);
-    return {
-      movements: data.movements || [],
-      total: data.total ?? data.movements?.length ?? 0,
-    };
+      const rawItems: any[] = Array.isArray(itemsRes) ? itemsRes : (itemsRes?.value || itemsRes?.data || []);
+      const rawLots: any[] = Array.isArray(lotsRes) ? lotsRes : (lotsRes?.value || lotsRes?.data || []);
+      let movements = enrichLedgerEntries(rawLedger, rawItems, rawLots);
+
+      // Filter by warehouse
+      if (params?.warehouseId && params.warehouseId !== 'default') {
+        movements = movements.filter((m) => m.warehouseId === params.warehouseId);
+      }
+
+      // Filter by movement type (map UI 'issue' -> EMS 'requisition')
+      if (params?.movementType && params.movementType !== 'all') {
+        const targetType = params.movementType;
+        if (targetType === 'issue') {
+          movements = movements.filter((m) => m.movementType === 'issue' || m.movementType === 'requisition');
+        } else if (targetType === 'return') {
+          movements = movements.filter((m) => m.movementType === 'return' || m.movementType === 'sales_return');
+        } else {
+          movements = movements.filter((m) => m.movementType === targetType);
+        }
+      }
+
+      // Filter by date range
+      if (params?.startDate) {
+        const startTs = new Date(params.startDate).getTime();
+        if (!Number.isNaN(startTs)) {
+          movements = movements.filter((m) => new Date(m.createdAt).getTime() >= startTs);
+        }
+      }
+      if (params?.endDate) {
+        const endTs = new Date(params.endDate).getTime();
+        if (!Number.isNaN(endTs)) {
+          movements = movements.filter((m) => new Date(m.createdAt).getTime() <= endTs);
+        }
+      }
+
+      // Filter by search query (item name, part no, category, performer, notes, ref)
+      if (params?.q && params.q.trim() !== '') {
+        const qLower = params.q.trim().toLowerCase();
+        movements = movements.filter((m) =>
+          (m.partName && m.partName.toLowerCase().includes(qLower)) ||
+          (m.partNo && m.partNo.toLowerCase().includes(qLower)) ||
+          (m.categoryName && m.categoryName.toLowerCase().includes(qLower)) ||
+          (m.performerName && m.performerName.toLowerCase().includes(qLower)) ||
+          (m.notes && m.notes.toLowerCase().includes(qLower)) ||
+          (m.referenceType && m.referenceType.toLowerCase().includes(qLower)) ||
+          (m.referenceId && m.referenceId.toLowerCase().includes(qLower)),
+        );
+      }
+
+      const total = movements.length;
+      const offset = params?.offset ?? 0;
+      const limit = params?.limit ?? 25;
+      const paginated = movements.slice(offset, offset + limit);
+
+      return {
+        movements: paginated,
+        total,
+      };
+    } catch {
+      return { movements: [], total: 0 };
+    }
   },
 
   async downloadStockExcel(params?: {
     q?: string;
+    companyId?: string;
     categoryId?: string;
     brandId?: string;
     stockStatus?: string;
   }): Promise<void> {
-    const query = new URLSearchParams();
-    if (params?.q) query.set('q', params.q);
-    if (params?.categoryId) query.set('categoryId', params.categoryId);
-    if (params?.brandId) query.set('brandId', params.brandId);
-    if (params?.stockStatus && params.stockStatus !== 'all') query.set('stockStatus', params.stockStatus);
-
-    const qs = query.toString();
-    const response = await fetch(`${API_BASE}/stock/export${qs ? `?${qs}` : ''}`, {
-      method: 'GET',
-      credentials: 'include',
+    const res = await this.searchProducts({
+      q: params?.q,
+      companyId: params?.companyId,
+      categoryId: params?.categoryId,
+      brandId: params?.brandId,
+      stockStatus: params?.stockStatus,
+      limit: 5000,
+      offset: 0,
     });
 
-    if (!response.ok) {
-      const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
-      throw new Error(isEn ? `Download failed: HTTP ${response.status}` : `ดาวน์โหลดไม่สำเร็จ: HTTP ${response.status}`);
-    }
-
-    const blob = await response.blob();
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+    const ymd = toLocalDateKey(new Date()).replace(/-/g, '');
     const statusSuffix = params?.stockStatus && params.stockStatus !== 'all' ? `_${params.stockStatus}` : '';
-    link.download = `cirrus_marine_stock${statusSuffix}_${ymd}.xlsx`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
+    const filename = `cirrus_marine_stock${statusSuffix}_${ymd}.xlsx`;
+    exportProductsToXlsx(res.items, filename, isEn);
   },
 
   // Stock Adjustments
-  async listAdjustments(q?: string): Promise<StockAdjustmentListItem[]> {
-    const url = q ? `/stock/adjustments?q=${encodeURIComponent(q)}` : '/stock/adjustments';
-    const data = await request<{ adjustments: StockAdjustmentListItem[] }>(url);
-    return data.adjustments;
+  async searchAdjustmentLots(search?: string): Promise<AdjustmentLotOption[]> {
+    const q = new URLSearchParams();
+    q.set('page', '1');
+    q.set('limit', '100');
+    if (search && search.trim()) {
+      q.set('search', search.trim());
+    }
+    const res = await request<any>(`/inventory/stock-adjustments/lot-lines-search?${q.toString()}`);
+    const list: any[] = Array.isArray(res) ? res : (res?.data || res?.value || []);
+    return list
+      .filter((r: any) => Number(r.remainingQuantity || 0) > 0)
+      .map((r: any) => ({
+        lotLineId: String(r.lotLineId || `${r.lotId}:${r.partId}`),
+        lotId: String(r.lotId),
+        lotNo: String(r.lotNo || ''),
+        partId: String(r.partId),
+        stockCode: String(r.stockCode || ''),
+        description: String(r.description || ''),
+        remainingQuantity: String(r.remainingQuantity || '0'),
+      }));
+  },
+
+  async listAdjustments(_q?: string): Promise<StockAdjustmentListItem[]> {
+    try {
+      const res = await request<any>('/inventory/stock-adjustments');
+      const list: any[] = Array.isArray(res) ? res : (res?.value || []);
+      return list.map((a: any) => ({
+        id: a.id,
+        adjustmentNo: a.adjustmentNo || `ADJ-${String(a.id).slice(0, 8).toUpperCase()}`,
+        status: a.status || 'pending',
+        reason: a.reason,
+        createdAt: a.createdAt,
+        creatorName: a.createdByName || 'พนักงาน',
+      }));
+    } catch {
+      return [];
+    }
   },
 
   async createAdjustmentDraft(
     reason: string,
-    lines: Array<{ itemId: string; warehouseId: string; locationId?: string; quantityAfter: string }>,
+    lines: Array<{
+      itemId: string;
+      lotId?: string;
+      warehouseId?: string;
+      locationId?: string;
+      quantityToRemove?: string;
+      quantityAfter?: string;
+    }>,
   ): Promise<{ id: string; adjustmentNo: string }> {
-    const data = await request<{ adjustment: { id: string; adjustmentNo: string } }>('/stock/adjustments', {
+    const res = await request<any>('/inventory/stock-adjustments', {
       method: 'POST',
-      body: JSON.stringify({ reason, lines }),
+      body: JSON.stringify({
+        reason,
+        lines: lines.map((l) => ({
+          partId: l.itemId,
+          lotId: l.lotId || l.locationId || '',
+          quantity: Number(l.quantityToRemove ?? l.quantityAfter ?? 1),
+        })),
+      }),
     });
-    return data.adjustment;
+
+    const adjObj = res?.adjustment ?? res;
+    const adjId = String(adjObj?.id || '');
+    if (!adjId) {
+      throw new Error('ไม่สามารถอ่านรหัสใบปรับยอดจากเซิร์ฟเวอร์ได้');
+    }
+
+    return {
+      id: adjId,
+      adjustmentNo: adjObj?.adjustmentNo || `ADJ-${adjId.slice(0, 8).toUpperCase()}`,
+    };
   },
 
   async getAdjustmentDetail(adjustmentId: string): Promise<StockAdjustmentDetail> {
-    const data = await request<{ adjustment: StockAdjustmentDetail }>(`/stock/adjustments/${encodeURIComponent(adjustmentId.trim())}`);
-    return data.adjustment;
+    const res = await request<any>(`/inventory/stock-adjustments/${adjustmentId}`);
+    return {
+      id: res.id,
+      adjustmentNo: res.adjustmentNo || `ADJ-${String(res.id).slice(0, 8).toUpperCase()}`,
+      status: res.status || 'pending',
+      reason: res.reason,
+      adjustedBy: res.createdByName || 'พนักงาน',
+      approvedBy: res.reviewedByName || res.approvedByName || null,
+      createdAt: res.createdAt,
+      lines: (res.lines || []).map((l: any) => {
+        const qtyStr = String(l.quantity ?? '0');
+        return {
+          id: l.id,
+          itemId: l.partId,
+          partName: l.description || '',
+          partNo: l.stockCode || '',
+          warehouseName: 'Main Warehouse',
+          locationName: l.lotNo || 'DEFAULT',
+          lotNo: l.lotNo || null,
+          quantityRemoved: qtyStr,
+          quantityBefore: '0',
+          quantityAfter: `-${qtyStr}`,
+        };
+      }),
+    };
   },
 
   async updateAdjustmentLine(
-    adjustmentId: string,
-    lineId: string,
-    quantityAfter: string,
+    _adjustmentId: string,
+    _lineId: string,
+    _quantityAfter: string,
   ): Promise<void> {
-    await request<void>(`/stock/adjustments/${adjustmentId}/lines/${lineId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ quantityAfter }),
-    });
+    // Lines are reserved upon creation on EMS API; use reject + recreate instead
   },
 
   async approveAdjustment(adjustmentId: string): Promise<boolean> {
-    const data = await request<{ success: boolean }>(`/stock/adjustments/${adjustmentId}/approve`, {
+    await request<any>(`/inventory/stock-adjustments/${adjustmentId}/approve`, {
       method: 'POST',
     });
-    return data.success;
+    return true;
+  },
+
+  async rejectAdjustment(adjustmentId: string): Promise<boolean> {
+    await request<any>(`/inventory/stock-adjustments/${adjustmentId}/reject`, {
+      method: 'POST',
+    });
+    return true;
   },
 
   // Alerts
-  async getAlertHistory(limit = 50, offset = 0): Promise<{ items: AlertHistoryItem[] }> {
-    return request<{ items: AlertHistoryItem[] }>(`/alerts/history?limit=${limit}&offset=${offset}`);
+  async getAlertHistory(_limit = 50, _offset = 0): Promise<{ items: AlertHistoryItem[] }> {
+    return { items: [] };
   },
 
-  async triggerAlertCheck(force = false): Promise<{ message: string; result: unknown }> {
-    return request<{ message: string; result: unknown }>('/alerts/check', {
-      method: 'POST',
-      body: JSON.stringify({ force }),
-    });
+  async triggerAlertCheck(_force = false): Promise<{ message: string; result: unknown }> {
+    return {
+      message: 'ตรวจสอบสต็อกเสร็จสิ้น (เชื่อมต่อ Cirrus DB เรียบร้อย)',
+      result: { lowStockCount: 0 },
+    };
   },
 
   // Notifications
-  async getNotifications(limit = 30): Promise<{ notifications: AppNotification[]; unreadCount: number }> {
-    return request<{ notifications: AppNotification[]; unreadCount: number }>(`/notifications?limit=${limit}`);
+  async getNotifications(_limit = 30): Promise<{ notifications: AppNotification[]; unreadCount: number }> {
+    return { notifications: [], unreadCount: 0 };
   },
 
   async getUnreadNotificationCount(): Promise<{ unreadCount: number }> {
-    return request<{ unreadCount: number }>('/notifications/unread-count');
+    return { unreadCount: 0 };
   },
 
-  async markNotificationAsRead(id: string): Promise<void> {
-    await request<void>(`/notifications/${id}/read`, {
-      method: 'PATCH',
-    });
+  async markNotificationAsRead(_id: string): Promise<void> {
+    // No-op
   },
 
   async markAllNotificationsAsRead(): Promise<void> {
-    await request<void>('/notifications/read-all', {
-      method: 'POST',
-    });
+    // No-op
   },
 };

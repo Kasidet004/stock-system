@@ -3,7 +3,11 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
-import type { StockAdjustmentDetail, StockAdjustmentListItem, Product, InventoryWarehouseItem } from '../types';
+import type {
+  StockAdjustmentDetail,
+  StockAdjustmentListItem,
+  AdjustmentLotOption,
+} from '../types';
 import {
   ClipboardList,
   PlusCircle,
@@ -14,20 +18,21 @@ import {
   Clock,
   RefreshCw,
   Package,
-  Building2,
   X,
   FileText,
   Eye,
   Plus,
   Trash2,
   Layers,
+  XCircle,
 } from 'lucide-react';
 
 interface DraftLineItem {
   tempId: string;
+  lotLineKey: string; // `${lotId}:${partId}`
   itemId: string;
-  warehouseId: string;
-  quantityAfter: string;
+  lotId: string;
+  quantityToRemove: string;
 }
 
 function generateTempId(): string {
@@ -40,6 +45,7 @@ function generateTempId(): string {
 const ADJUSTMENT_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 function isDraftExpired(status: string, createdAt?: string): boolean {
+  if (status === 'expired') return true;
   if (!createdAt || (status !== 'draft' && status !== 'pending')) return false;
   const createdMs = Date.parse(createdAt);
   return !Number.isNaN(createdMs) && Date.now() - createdMs > ADJUSTMENT_EXPIRY_MS;
@@ -47,7 +53,8 @@ function isDraftExpired(status: string, createdAt?: string): boolean {
 
 export const AdjustmentsPage: React.FC = () => {
   const { isAdmin, hasPermission } = useAuth();
-  const { t, locale } = useLanguage();
+  const { t, language, locale } = useLanguage();
+  const isEn = language === 'en';
 
   // Adjustments List state
   const [adjustmentsList, setAdjustmentsList] = useState<StockAdjustmentListItem[]>([]);
@@ -60,7 +67,7 @@ export const AdjustmentsPage: React.FC = () => {
   const [loadingLookup, setLoadingLookup] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
 
-  // Create draft form state
+  // Create modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [reason, setReason] = useState('');
   const [draftLines, setDraftLines] = useState<DraftLineItem[]>([]);
@@ -68,18 +75,13 @@ export const AdjustmentsPage: React.FC = () => {
   const [createError, setCreateError] = useState<string | null>(null);
   const [createSuccess, setCreateSuccess] = useState<string | null>(null);
 
-  // Dropdown data
-  const [products, setProducts] = useState<Product[]>([]);
-  const [warehouses, setWarehouses] = useState<InventoryWarehouseItem[]>([]);
+  // Available stocked lot lines from GET /inventory/stock-adjustments/lot-lines-search
+  const [lotOptions, setLotOptions] = useState<AdjustmentLotOption[]>([]);
   const [loadingDropdowns, setLoadingDropdowns] = useState(false);
 
-  // Line update state
-  const [editingLineId, setEditingLineId] = useState<string | null>(null);
-  const [editQuantity, setEditQuantity] = useState('');
-  const [updatingLine, setUpdatingLine] = useState(false);
-
-  // Approval state
+  // Approval / Rejection state
   const [approving, setApproving] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
   const [approveMessage, setApproveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadAdjustmentsList = useCallback(async () => {
@@ -134,11 +136,12 @@ export const AdjustmentsPage: React.FC = () => {
             <span>{t.statusRejected}</span>
           </span>
         );
+      case 'expired':
       case 'cancelled':
         return (
           <span className={`${baseClass} bg-slate-100 text-slate-800 border border-slate-200`}>
             <X className={iconClass} />
-            <span>{t.statusCancelled}</span>
+            <span>{status === 'expired' ? t.adjStatusExpired : t.statusCancelled}</span>
           </span>
         );
       case 'draft':
@@ -159,48 +162,42 @@ export const AdjustmentsPage: React.FC = () => {
   const handleOpenCreateModal = async () => {
     setShowCreateModal(true);
     setCreateError(null);
-    let currentProds = products;
-    let currentWhs = warehouses;
+    setLoadingDropdowns(true);
 
-    if (currentProds.length === 0 || currentWhs.length === 0) {
-      setLoadingDropdowns(true);
-      try {
-        const [prodRes, metaRes] = await Promise.all([
-          api.searchProducts({ limit: 100 }),
-          api.getInventoryMeta(),
-        ]);
-        currentProds = prodRes.items;
-        currentWhs = metaRes.warehouses;
-        setProducts(currentProds);
-        setWarehouses(currentWhs);
-      } catch (err) {
-        console.error('Failed to load dropdown data', err);
-        setCreateError(t.adjErrLoadMeta);
-      } finally {
-        setLoadingDropdowns(false);
-      }
+    try {
+      const lots = await api.searchAdjustmentLots();
+      setLotOptions(lots);
+
+      const first = lots[0];
+      setDraftLines([
+        {
+          tempId: generateTempId(),
+          lotLineKey: first ? `${first.lotId}:${first.partId}` : '',
+          itemId: first?.partId ?? '',
+          lotId: first?.lotId ?? '',
+          quantityToRemove: '1',
+        },
+      ]);
+    } catch (err) {
+      console.error('Failed to load stocked lots for adjustment', err);
+      setCreateError(t.adjErrLoadMeta);
+    } finally {
+      setLoadingDropdowns(false);
     }
-
-    setDraftLines([
-      {
-        tempId: generateTempId(),
-        itemId: currentProds[0]?.id ?? '',
-        warehouseId: currentWhs[0]?.id ?? '',
-        quantityAfter: '',
-      },
-    ]);
   };
 
   const handleAddLine = () => {
-    const defaultProduct = products.length > 0 ? products[0].id : '';
-    const defaultWarehouse = warehouses.length > 0 ? warehouses[0].id : '';
+    const usedKeys = new Set(draftLines.map((d) => d.lotLineKey));
+    const nextOption = lotOptions.find((o) => !usedKeys.has(`${o.lotId}:${o.partId}`)) || lotOptions[0];
+
     setDraftLines((prev) => [
       ...prev,
       {
         tempId: generateTempId(),
-        itemId: defaultProduct,
-        warehouseId: defaultWarehouse,
-        quantityAfter: '',
+        lotLineKey: nextOption ? `${nextOption.lotId}:${nextOption.partId}` : '',
+        itemId: nextOption?.partId ?? '',
+        lotId: nextOption?.lotId ?? '',
+        quantityToRemove: '1',
       },
     ]);
   };
@@ -210,13 +207,25 @@ export const AdjustmentsPage: React.FC = () => {
     setDraftLines((prev) => prev.filter((l) => l.tempId !== tempId));
   };
 
-  const handleUpdateDraftLine = (
-    tempId: string,
-    field: 'itemId' | 'warehouseId' | 'quantityAfter',
-    value: string,
-  ) => {
+  const handleSelectLotOption = (tempId: string, compositeKey: string) => {
+    const found = lotOptions.find((o) => `${o.lotId}:${o.partId}` === compositeKey);
     setDraftLines((prev) =>
-      prev.map((l) => (l.tempId === tempId ? { ...l, [field]: value } : l)),
+      prev.map((l) =>
+        l.tempId === tempId
+          ? {
+              ...l,
+              lotLineKey: compositeKey,
+              itemId: found?.partId ?? '',
+              lotId: found?.lotId ?? '',
+            }
+          : l,
+      ),
+    );
+  };
+
+  const handleQuantityChange = (tempId: string, value: string) => {
+    setDraftLines((prev) =>
+      prev.map((l) => (l.tempId === tempId ? { ...l, quantityToRemove: value } : l)),
     );
   };
 
@@ -267,24 +276,40 @@ export const AdjustmentsPage: React.FC = () => {
 
     for (let i = 0; i < draftLines.length; i++) {
       const line = draftLines[i];
-      if (!line.itemId) {
-        setCreateError(`${t.issueItemNo} ${i + 1}: ${t.adjErrSelectProduct}`);
-        return;
-      }
-      if (!line.warehouseId) {
-        setCreateError(`${t.issueItemNo} ${i + 1}: ${t.adjErrSelectWarehouse}`);
-        return;
-      }
-      if (!line.quantityAfter || !decimalRegex.test(line.quantityAfter.trim())) {
-        setCreateError(`${t.issueItemNo} ${i + 1}: ${t.adjErrInvalidQty}`);
+      if (!line.itemId || !line.lotId) {
+        setCreateError(
+          isEn
+            ? `Line ${i + 1}: Please select an item and lot.`
+            : `${t.issueItemNo} ${i + 1}: กรุณาเลือกสินค้าและล็อตที่ต้องการปรับลด`,
+        );
         return;
       }
 
-      const targetKey = `${line.itemId}:${line.warehouseId}`;
-      if (targetSet.has(targetKey)) {
-        const prod = products.find((p) => p.id === line.itemId);
+      const qtyTrimmed = line.quantityToRemove.trim();
+      const qtyNum = Number(qtyTrimmed);
+      if (!qtyTrimmed || !decimalRegex.test(qtyTrimmed) || qtyNum <= 0) {
         setCreateError(
-          `${t.adjErrDuplicateLine} ("${prod?.partName || line.itemId}")`,
+          isEn
+            ? `Line ${i + 1}: Quantity to deduct must be greater than 0.`
+            : `${t.issueItemNo} ${i + 1}: กรุณาระบุจำนวนที่ต้องการตัดออกมากกว่า 0`,
+        );
+        return;
+      }
+
+      const opt = lotOptions.find((o) => o.lotId === line.lotId && o.partId === line.itemId);
+      if (opt && qtyNum > Number(opt.remainingQuantity)) {
+        setCreateError(
+          isEn
+            ? `Line ${i + 1}: Exceeds available lot quantity (${qtyNum} > ${opt.remainingQuantity}).`
+            : `${t.issueItemNo} ${i + 1}: จำนวนที่ตัดออกเกินยอดพร้อมใช้ในล็อต (${qtyNum} > ${opt.remainingQuantity})`,
+        );
+        return;
+      }
+
+      const targetKey = `${line.lotId}:${line.itemId}`;
+      if (targetSet.has(targetKey)) {
+        setCreateError(
+          `${t.adjErrDuplicateLine} ("${opt?.description || line.itemId} - ${opt?.lotNo || line.lotId}")`,
         );
         return;
       }
@@ -296,51 +321,23 @@ export const AdjustmentsPage: React.FC = () => {
       const result = await api.createAdjustmentDraft(
         reason.trim(),
         draftLines.map((l) => ({
-          itemId: l.itemId.trim(),
-          warehouseId: l.warehouseId.trim(),
-          quantityAfter: l.quantityAfter.trim(),
+          itemId: l.itemId,
+          lotId: l.lotId,
+          quantityToRemove: l.quantityToRemove.trim(),
         })),
       );
 
       setCreateSuccess(`${t.adjCreateSuccessPrefix}: ${result.adjustmentNo} (${draftLines.length} ${t.itemsUnit})`);
-      // Auto-load created draft
       const detail = await api.getAdjustmentDetail(result.id);
       setAdjustment(detail);
-
-      // Reload list
       loadAdjustmentsList();
 
-      // Reset form
       setReason('');
-      setDraftLines([
-        {
-          tempId: generateTempId(),
-          itemId: products[0]?.id ?? '',
-          warehouseId: warehouses[0]?.id ?? '',
-          quantityAfter: '',
-        },
-      ]);
       setShowCreateModal(false);
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : t.adjErrCreateFallback);
     } finally {
       setCreating(false);
-    }
-  };
-
-  const handleUpdateLine = async (lineId: string) => {
-    if (!adjustment || !editQuantity.trim()) return;
-    setUpdatingLine(true);
-    try {
-      await api.updateAdjustmentLine(adjustment.id, lineId, editQuantity.trim());
-      const updated = await api.getAdjustmentDetail(adjustment.id);
-      setAdjustment(updated);
-      setEditingLineId(null);
-      loadAdjustmentsList();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : t.adjErrUpdateQty);
-    } finally {
-      setUpdatingLine(false);
     }
   };
 
@@ -374,6 +371,41 @@ export const AdjustmentsPage: React.FC = () => {
     }
   };
 
+  const handleReject = async () => {
+    if (!adjustment) return;
+    const confirmMsg = isEn
+      ? `Reject this stock adjustment request (${adjustment.adjustmentNo}) and release reserved stock?`
+      : `ยืนยันการปฏิเสธใบปรับยอดสต็อก (${adjustment.adjustmentNo}) และคืนยอดที่จองไว้หรือไม่?`;
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
+    setRejecting(true);
+    setApproveMessage(null);
+
+    try {
+      await api.rejectAdjustment(adjustment.id);
+      setApproveMessage({
+        type: 'success',
+        text: isEn
+          ? `Adjustment ${adjustment.adjustmentNo} has been rejected.`
+          : `ปฏิเสธใบปรับยอด ${adjustment.adjustmentNo} และคืนยอดจองเรียบร้อยแล้ว`,
+      });
+      const updated = await api.getAdjustmentDetail(adjustment.id);
+      setAdjustment(updated);
+      loadAdjustmentsList();
+    } catch (err) {
+      setApproveMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : t.error,
+      });
+    } finally {
+      setRejecting(false);
+    }
+  };
+
+  const canCreate = hasPermission('stock_adjustments.create') || hasPermission('inventory.create') || hasPermission('inventory.update') || isAdmin;
+
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Header */}
@@ -392,7 +424,7 @@ export const AdjustmentsPage: React.FC = () => {
           </div>
         </div>
 
-        {hasPermission('inventory.create') && (
+        {canCreate && (
           <button
             onClick={handleOpenCreateModal}
             className="flex items-center gap-2 px-4 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all self-start sm:self-auto cursor-pointer"
@@ -410,7 +442,7 @@ export const AdjustmentsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Adjustments History / Drafts Table Card */}
+      {/* Adjustments History Table Card */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <div className="flex items-center gap-2">
@@ -461,11 +493,10 @@ export const AdjustmentsPage: React.FC = () => {
               className="h-9 text-xs sm:text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg px-3 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 cursor-pointer transition-all"
             >
               <option value="all">{t.adjFilterStatusAll}</option>
-              <option value="draft">{t.statusDraft}</option>
               <option value="pending">{t.statusPendingApproval}</option>
               <option value="approved">{t.statusApproved}</option>
               <option value="rejected">{t.statusRejected}</option>
-              <option value="cancelled">{t.statusCancelled}</option>
+              <option value="expired">{t.adjStatusExpired}</option>
             </select>
           </div>
         </div>
@@ -496,8 +527,26 @@ export const AdjustmentsPage: React.FC = () => {
                 ))
               ) : filteredList.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                    {adjustmentsList.length === 0 ? t.adjNoData : t.adjNoMatchSearch}
+                  <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                      <ClipboardList className="w-6 h-6" />
+                    </div>
+                    <p className="font-semibold text-sm text-slate-600">
+                      {adjustmentsList.length === 0 ? t.adjNoData : t.adjNoMatchSearch}
+                    </p>
+                    {(filterSearch || filterStatus !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilterSearch('');
+                          setFilterStatus('all');
+                        }}
+                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>{t.prodClearFilters}</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -506,8 +555,9 @@ export const AdjustmentsPage: React.FC = () => {
                   return (
                     <tr
                       key={item.id}
-                      className={`hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-sky-50/60 border-l-2 border-l-sky-600 font-medium' : ''
-                        }`}
+                      className={`hover:bg-slate-50/80 transition-colors ${
+                        isSelected ? 'bg-sky-50/60 border-l-2 border-l-sky-600 font-medium' : ''
+                      }`}
                     >
                       <td className="px-5 py-3.5 font-mono font-bold text-slate-800 whitespace-nowrap tabular-nums">
                         {item.adjustmentNo}
@@ -527,7 +577,7 @@ export const AdjustmentsPage: React.FC = () => {
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <div className="inline-flex items-center justify-center gap-1.5 flex-wrap">
                           {renderStatusBadge(item.status, 'sm')}
-                          {isDraftExpired(item.status, item.createdAt) && (
+                          {item.status !== 'expired' && isDraftExpired(item.status, item.createdAt) && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                               <AlertCircle className="w-3 h-3 text-rose-500" />
                               <span>{t.adjStatusExpired}</span>
@@ -538,13 +588,18 @@ export const AdjustmentsPage: React.FC = () => {
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <button
                           onClick={() => handleSelectAdjustment(item.id)}
-                          className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors shadow-sm cursor-pointer ${isSelected
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors shadow-sm cursor-pointer ${
+                            isSelected
                               ? 'bg-[#0B192C] text-white'
                               : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
-                            }`}
+                          }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>{(item.status === 'draft' || item.status === 'pending') ? t.adjBtnViewOrApprove : t.adjBtnViewDetail}</span>
+                          <span>
+                            {item.status === 'draft' || item.status === 'pending'
+                              ? t.adjBtnViewOrApprove
+                              : t.adjBtnViewDetail}
+                          </span>
                         </button>
                       </td>
                     </tr>
@@ -571,171 +626,136 @@ export const AdjustmentsPage: React.FC = () => {
           adjustment.createdAt ?? adjustmentsList.find((a) => a.id === adjustment.id)?.createdAt,
         );
         return (
-        <div className="bg-white rounded-xl border border-slate-200/90 ring-1 ring-sky-500/10 shadow-md overflow-hidden animate-fadeIn">
-          {/* Status banner */}
-          <div className="p-6 bg-slate-50/70 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-3 flex-wrap">
-                <span className="text-lg sm:text-xl font-bold font-mono text-slate-900 tabular-nums">
-                  {adjustment.adjustmentNo}
-                </span>
-                {renderStatusBadge(adjustment.status, 'md')}
-                {isSelectedExpired && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200">
-                    <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-                    <span>{t.adjStatusExpired}</span>
+          <div className="bg-white rounded-xl border border-slate-200/90 ring-1 ring-sky-500/10 shadow-md overflow-hidden animate-fadeIn">
+            {/* Status banner */}
+            <div className="p-6 bg-slate-50/70 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="text-lg sm:text-xl font-bold font-mono text-slate-900 tabular-nums">
+                    {adjustment.adjustmentNo}
                   </span>
+                  {renderStatusBadge(adjustment.status, 'md')}
+                  {adjustment.status !== 'expired' && isSelectedExpired && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                      <span>{t.adjStatusExpired}</span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-slate-600 mt-2">
+                  <strong className="text-slate-700">{t.adjReasonHeader}</strong> {adjustment.reason}
+                </p>
+                {adjustment.approvedBy && (
+                  <p className="text-xs text-slate-500 mt-1">
+                    {isEn ? 'Reviewed by:' : 'ผู้พิจารณา:'} <span className="font-semibold text-slate-700">{adjustment.approvedBy}</span>
+                  </p>
                 )}
               </div>
-              <p className="text-sm text-slate-600 mt-2">
-                <strong className="text-slate-700">{t.adjReasonHeader}</strong> {adjustment.reason}
-              </p>
+
+              {/* Admin Approval / Rejection actions */}
+              {(adjustment.status === 'draft' || adjustment.status === 'pending') && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {isAdmin ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleReject}
+                        disabled={approving || rejecting || isSelectedExpired}
+                        className="flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-sm font-semibold rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {rejecting ? (
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <XCircle className="w-4 h-4" />
+                        )}
+                        <span>{isEn ? 'Reject' : 'ปฏิเสธคำขอ'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleApprove}
+                        disabled={approving || rejecting || isSelectedExpired}
+                        title={isSelectedExpired ? t.adjExpiredNoticeTitle : undefined}
+                        className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {approving ? (
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4" />
+                        )}
+                        <span>{t.adjBtnAdminApprove}</span>
+                      </button>
+                    </>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 px-3 py-2 rounded-xl border border-amber-200">
+                      <ShieldAlert className="w-4 h-4" />
+                      <span>{t.adjAdminOnlyApprove}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Admin Approval action */}
-            {(adjustment.status === 'draft' || adjustment.status === 'pending') && (
-              <div>
-                {isAdmin ? (
-                  <button
-                    onClick={handleApprove}
-                    disabled={approving || isSelectedExpired}
-                    title={isSelectedExpired ? t.adjExpiredNoticeTitle : undefined}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {approving ? (
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-4 h-4" />
-                    )}
-                    <span>{t.adjBtnAdminApprove}</span>
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 px-3 py-2 rounded-xl border border-amber-200">
-                    <ShieldAlert className="w-4 h-4" />
-                    <span>{t.adjAdminOnlyApprove}</span>
-                  </div>
-                )}
+            {isSelectedExpired && (adjustment.status === 'draft' || adjustment.status === 'pending' || adjustment.status === 'expired') && (
+              <div className="p-4 bg-rose-50 border-b border-rose-200 flex items-start gap-2.5 text-rose-800">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="text-xs sm:text-sm space-y-0.5">
+                  <div className="font-semibold">{t.adjExpiredNoticeTitle}</div>
+                  <div className="text-rose-700">{t.adjExpiredNoticeDesc}</div>
+                </div>
               </div>
             )}
-          </div>
 
-          {isSelectedExpired && (
-            <div className="p-4 bg-rose-50 border-b border-rose-200 flex items-start gap-2.5 text-rose-800">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="text-xs sm:text-sm space-y-0.5">
-                <div className="font-semibold">{t.adjExpiredNoticeTitle}</div>
-                <div className="text-rose-700">{t.adjExpiredNoticeDesc}</div>
-              </div>
-            </div>
-          )}
-
-          {approveMessage && (
-            <div
-              className={`p-4 text-sm border-b ${approveMessage.type === 'success'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-rose-50 text-rose-800 border-rose-200'
+            {approveMessage && (
+              <div
+                className={`p-4 text-sm border-b ${
+                  approveMessage.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-rose-50 text-rose-800 border-rose-200'
                 }`}
-            >
-              {approveMessage.text}
-            </div>
-          )}
+              >
+                {approveMessage.text}
+              </div>
+            )}
 
-          {/* Lines Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50/90 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
-                <tr>
-                  <th className="px-6 py-3.5">{t.adjTablePartHeader}</th>
-                  <th className="px-6 py-3.5">{t.adjTableWarehouseHeader}</th>
-                  <th className="px-6 py-3.5 text-right">{t.adjTableColBefore}</th>
-                  <th className="px-6 py-3.5 text-right">{t.adjTableColAfter}</th>
-                  <th className="px-6 py-3.5 text-right">{t.adjTableColDiff}</th>
-                  {(adjustment.status === 'draft' || adjustment.status === 'pending') && !isSelectedExpired && hasPermission('inventory.update') && (
-                    <th className="px-6 py-3.5 text-center">{t.actions}</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {adjustment.lines.map((line) => {
-                  const before = parseFloat(line.quantityBefore);
-                  const after = parseFloat(line.quantityAfter);
-                  const diffVal = after - before;
-                  const isEditing = editingLineId === line.id;
-
-                  return (
-                    <tr key={line.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="font-semibold text-slate-800">{line.partName}</div>
-                        <div className="text-xs font-mono text-slate-400 mt-0.5">{line.partNo}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-slate-700 font-medium">{line.warehouseName}</div>
-                        <div className="text-xs text-slate-400 mt-0.5">{t.adjLocationPrefix} {line.locationName}</div>
-                      </td>
-                      <td className="px-6 py-4 text-right font-mono font-medium text-slate-600 tabular-nums">
-                        {line.quantityBefore}
-                      </td>
-                      <td className="px-6 py-4 text-right tabular-nums">
-                        {isEditing ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <input
-                              type="text"
-                              value={editQuantity}
-                              onChange={(e) => setEditQuantity(e.target.value)}
-                              className="w-24 px-2.5 py-1 text-right font-mono text-sm border border-sky-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                              placeholder="0.000"
-                            />
-                            <button
-                              onClick={() => handleUpdateLine(line.id)}
-                              disabled={updatingLine}
-                              className="p-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer"
-                              title={t.save}
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => setEditingLineId(null)}
-                              className="p-1.5 bg-slate-200 text-slate-600 rounded-lg hover:bg-slate-300 transition-colors cursor-pointer"
-                              title={t.cancel}
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="font-mono font-bold text-slate-900">{line.quantityAfter}</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right font-mono font-bold tabular-nums">
-                        <span className={diffVal > 0 ? 'text-emerald-600' : diffVal < 0 ? 'text-rose-600' : 'text-slate-400'}>
-                          {diffVal > 0 ? `+${diffVal.toFixed(3)}` : diffVal.toFixed(3)}
-                        </span>
-                      </td>
-                      {(adjustment.status === 'draft' || adjustment.status === 'pending') && !isSelectedExpired && hasPermission('inventory.update') && (
-                        <td className="px-6 py-4 text-center">
-                          {!isEditing && (
-                            <button
-                              onClick={() => {
-                                setEditingLineId(line.id);
-                                setEditQuantity(line.quantityAfter);
-                              }}
-                              className="text-xs text-sky-600 hover:text-sky-700 font-semibold hover:underline cursor-pointer"
-                            >
-                              {t.adjBtnEditQty}
-                            </button>
-                          )}
+            {/* Lines Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-slate-600">
+                <thead className="bg-slate-50/90 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
+                  <tr>
+                    <th className="px-6 py-3.5">{t.adjTablePartHeader}</th>
+                    <th className="px-6 py-3.5">{isEn ? 'Lot / Warehouse' : 'ล็อตสินค้า / คลัง'}</th>
+                    <th className="px-6 py-3.5 text-right">{isEn ? 'Deducted Qty' : 'จำนวนที่ปรับลด'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {adjustment.lines.map((line) => {
+                    const removedNum = Math.abs(parseFloat(line.quantityRemoved ?? line.quantityAfter ?? '0'));
+                    return (
+                      <tr key={line.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="font-semibold text-slate-800">{line.partName}</div>
+                          <div className="text-xs font-mono text-slate-400 mt-0.5">{line.partNo}</div>
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="px-6 py-4">
+                          <div className="text-slate-800 font-mono font-semibold">{line.lotNo || line.locationName}</div>
+                          <div className="text-xs text-slate-400 mt-0.5">{line.warehouseName}</div>
+                        </td>
+                        <td className="px-6 py-4 text-right font-mono font-bold tabular-nums">
+                          <span className="text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200/70">
+                            -{removedNum.toFixed(3)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
         );
       })()}
 
-      {/* Create Draft Modal */}
+      {/* Create Adjustment Modal (Lot-based Stock Deduction) */}
       {showCreateModal && typeof document !== 'undefined' && createPortal(
         <div
           onClick={(e) => {
@@ -752,7 +772,11 @@ export const AdjustmentsPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-slate-900">{t.adjModalTitle}</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">{t.adjModalSubtitle}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {isEn
+                      ? 'Select a stocked Lot and specify the quantity to deduct (e.g. damaged, expired, or lost items).'
+                      : 'เลือกสินค้าจาก Lot ที่มีสต็อกคงเหลือ และระบุจำนวนที่ต้องการตัดออก (เช่น ชำรุด เสื่อมสภาพ หรือสูญหาย)'}
+                  </p>
                 </div>
               </div>
               <button
@@ -779,7 +803,23 @@ export const AdjustmentsPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* เหตุผลการปรับสต็อก */}
+                  {lotOptions.length === 0 && (
+                    <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-bold">
+                          {isEn ? 'No stocked lots available' : 'ยังไม่มี Lot สินค้าที่มียอดคงเหลือพร้อมตัด'}
+                        </div>
+                        <div className="text-amber-800 mt-0.5">
+                          {isEn
+                            ? 'Please receive stock into a Lot first (Receive Stock) before creating a stock deduction adjustment.'
+                            : 'กรุณารับสินค้าเข้าคลัง (Receive Stock) เพื่อให้มี Lot คงเหลือก่อนสร้างใบปรับลดสต็อก (หากต้องการเพิ่มสต็อก ให้ใช้ปุ่มรับสินค้าเข้าคลังแทน)'}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Adjustment Reason */}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       {t.adjReasonLabel}
@@ -797,7 +837,6 @@ export const AdjustmentsPage: React.FC = () => {
                         t.adjQuickReasonMonthly,
                         t.adjQuickReasonDamage,
                         t.adjQuickReasonLost,
-                        t.adjQuickReasonSurplus,
                       ].map((r) => (
                         <button
                           key={r}
@@ -811,7 +850,7 @@ export const AdjustmentsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* รายการสินค้าในใบปรับปรุง */}
+                  {/* Line Items */}
                   <div className="space-y-3 pt-2">
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                       <div className="flex items-center gap-2">
@@ -823,7 +862,8 @@ export const AdjustmentsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleAddLine}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-semibold transition-colors border border-sky-200/80 cursor-pointer"
+                        disabled={lotOptions.length === 0}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-semibold transition-colors border border-sky-200/80 cursor-pointer disabled:opacity-50"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>{t.adjBtnAddLine}</span>
@@ -832,10 +872,15 @@ export const AdjustmentsPage: React.FC = () => {
 
                     <div className="space-y-3">
                       {draftLines.map((line, idx) => {
-                        const prod = products.find((p) => p.id === line.itemId);
-                        const currentQty = prod ? Number(prod.quantityOnHand) : 0;
-                        const newQty = line.quantityAfter !== '' && !isNaN(Number(line.quantityAfter)) ? Number(line.quantityAfter) : null;
-                        const diff = newQty !== null ? newQty - currentQty : null;
+                        const selectedOpt = lotOptions.find(
+                          (o) => `${o.lotId}:${o.partId}` === line.lotLineKey,
+                        );
+                        const availQty = selectedOpt ? Number(selectedOpt.remainingQuantity) : 0;
+                        const removeQty =
+                          line.quantityToRemove !== '' && !isNaN(Number(line.quantityToRemove))
+                            ? Number(line.quantityToRemove)
+                            : null;
+                        const afterQty = removeQty !== null ? availQty - removeQty : null;
 
                         return (
                           <div
@@ -862,68 +907,72 @@ export const AdjustmentsPage: React.FC = () => {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                              {/* Product Select */}
-                              <div className="md:col-span-5">
+                              {/* Stocked Lot + Item Select */}
+                              <div className="md:col-span-8">
                                 <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center gap-1">
                                   <Package className="w-3 h-3 text-sky-600" />
-                                  <span>{t.adjSelectProduct}</span>
+                                  <span>{isEn ? 'Item & Lot to Deduct' : 'เลือกสินค้าและ Lot ที่ต้องการปรับลด'} *</span>
                                 </label>
                                 <select
                                   required
-                                  value={line.itemId}
-                                  onChange={(e) => handleUpdateDraftLine(line.tempId, 'itemId', e.target.value)}
+                                  value={line.lotLineKey}
+                                  disabled={lotOptions.length === 0}
+                                  onChange={(e) => handleSelectLotOption(line.tempId, e.target.value)}
                                   className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-xs text-slate-800 transition-all"
                                 >
-                                  {products.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                      [{p.partNo || 'NO-SKU'}] {p.partName}
-                                    </option>
-                                  ))}
+                                  {lotOptions.length === 0 ? (
+                                    <option value="">{isEn ? 'No stocked lots' : 'ไม่มี Lot คงเหลือ'}</option>
+                                  ) : (
+                                    lotOptions.map((o) => {
+                                      const compositeKey = `${o.lotId}:${o.partId}`;
+                                      return (
+                                        <option key={o.lotLineId || compositeKey} value={compositeKey}>
+                                          [{o.stockCode}] {o.description} — Lot: {o.lotNo} ({isEn ? 'Available' : 'พร้อมตัด'}: {o.remainingQuantity})
+                                        </option>
+                                      );
+                                    })
+                                  )}
                                 </select>
-                                {prod && (
-                                  <div className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
-                                    {t.adjSystemStock} <span className="font-semibold text-slate-700 font-mono">{prod.quantityOnHand} {prod.unitAbbreviation || t.itemsUnit}</span>
+                                {selectedOpt && (
+                                  <div className="mt-1.5 text-[11px] text-slate-500 tabular-nums flex items-center gap-3 flex-wrap">
+                                    <span>
+                                      Lot: <strong className="font-mono text-slate-700">{selectedOpt.lotNo}</strong>
+                                    </span>
+                                    <span>
+                                      {isEn ? 'Available in Lot:' : 'ยอดพร้อมตัดในล็อต:'}{' '}
+                                      <strong className="font-mono text-emerald-700">{selectedOpt.remainingQuantity}</strong>
+                                    </span>
                                   </div>
                                 )}
                               </div>
 
-                              {/* Warehouse Select */}
+                              {/* Quantity to Remove */}
                               <div className="md:col-span-4">
-                                <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center gap-1">
-                                  <Building2 className="w-3 h-3 text-sky-600" />
-                                  <span>{t.adjSelectWarehouse}</span>
-                                </label>
-                                <select
-                                  required
-                                  value={line.warehouseId}
-                                  onChange={(e) => handleUpdateDraftLine(line.tempId, 'warehouseId', e.target.value)}
-                                  className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-xs text-slate-800 transition-all"
-                                >
-                                  {warehouses.map((w) => (
-                                    <option key={w.id} value={w.id}>
-                                      {w.name} ({w.code})
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              {/* New Quantity */}
-                              <div className="md:col-span-3">
                                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                                  {t.adjCountedQty}
+                                  {isEn ? 'Qty to Deduct' : 'จำนวนที่ต้องการตัดออก'} *
                                 </label>
                                 <input
-                                  type="text"
+                                  type="number"
+                                  step="any"
+                                  min="0.001"
+                                  max={availQty > 0 ? availQty : undefined}
                                   required
-                                  value={line.quantityAfter}
-                                  onChange={(e) => handleUpdateDraftLine(line.tempId, 'quantityAfter', e.target.value)}
-                                  placeholder={t.adjQtyPlaceholder}
+                                  disabled={lotOptions.length === 0}
+                                  value={line.quantityToRemove}
+                                  onChange={(e) => handleQuantityChange(line.tempId, e.target.value)}
+                                  placeholder="1"
                                   className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none font-mono text-xs text-slate-800 tabular-nums transition-all"
                                 />
-                                {diff !== null && (
+                                {afterQty !== null && selectedOpt && (
                                   <div className="mt-1.5 text-[11px] tabular-nums">
-                                    <span className={`font-mono font-bold px-1.5 py-0.5 rounded ${diff > 0 ? 'bg-emerald-50 text-emerald-700' : diff < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'}`}>
-                                      {diff > 0 ? `+${diff.toFixed(3)}` : diff < 0 ? `${diff.toFixed(3)}` : '±0.000'}
+                                    <span
+                                      className={`font-mono font-bold px-1.5 py-0.5 rounded ${
+                                        afterQty < 0
+                                          ? 'bg-rose-100 text-rose-700'
+                                          : 'bg-slate-100 text-slate-700'
+                                      }`}
+                                    >
+                                      {isEn ? 'Remaining after:' : 'คงเหลือหลังตัด:'} {afterQty.toFixed(3)}
                                     </span>
                                   </div>
                                 )}
@@ -934,14 +983,16 @@ export const AdjustmentsPage: React.FC = () => {
                       })}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleAddLine}
-                      className="w-full py-2.5 border-2 border-dashed border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 text-slate-500 hover:text-sky-600 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>{t.adjAddLineToDraft}</span>
-                    </button>
+                    {lotOptions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleAddLine}
+                        className="w-full py-2.5 border-2 border-dashed border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 text-slate-500 hover:text-sky-600 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>{t.adjAddLineToDraft}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -960,7 +1011,7 @@ export const AdjustmentsPage: React.FC = () => {
                     </button>
                     <button
                       type="submit"
-                      disabled={creating}
+                      disabled={creating || lotOptions.length === 0}
                       className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       {creating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}

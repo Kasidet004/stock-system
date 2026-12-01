@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
-import { Sidebar, TopBar, type ActiveTab } from './components/Navbar';
+import { ToastProvider } from './context/ToastContext';
+import { Sidebar, TopBar, type ActiveTab, type SidebarBadges } from './components/Navbar';
+import { CommandPalette } from './components/CommandPalette';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProductsPage } from './pages/ProductsPage';
@@ -9,6 +11,7 @@ import { MovementsPage } from './pages/MovementsPage';
 import { AdjustmentsPage } from './pages/AdjustmentsPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { api } from './lib/api';
 import { Anchor, RefreshCw } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
@@ -17,8 +20,40 @@ const MainLayout: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [productSearchQuery, setProductSearchQuery] = useState<string>('');
   const [productStockStatus, setProductStockStatus] = useState<'all' | 'normal' | 'low_stock' | 'out_of_stock'>('all');
+  const [productQuickAction, setProductQuickAction] = useState<'receive' | 'issue' | 'add' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [commandOpen, setCommandOpen] = useState<boolean>(false);
+  const [badges, setBadges] = useState<SidebarBadges>({});
+
+  const refreshBadges = useCallback(async () => {
+    if (!user) return;
+    try {
+      const stats = await api.getDashboardStats();
+      setBadges({
+        lowStockCount: (stats.lowStockItems ?? 0) + (stats.outOfStockItems ?? 0),
+        pendingAdjustments: stats.pendingAdjustments ?? 0,
+      });
+    } catch {
+      // ignore background badge refresh failures
+    }
+  }, [user]);
+
+  useEffect(() => {
+    refreshBadges();
+  }, [refreshBadges, activeTab]);
+
+  useEffect(() => {
+    if (!user) return;
+    const handleGlobalShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalShortcut);
+    return () => window.removeEventListener('keydown', handleGlobalShortcut);
+  }, [user]);
 
   const handleSelectTab = (
     tab: ActiveTab,
@@ -28,6 +63,13 @@ const MainLayout: React.FC = () => {
     setProductSearchQuery(query ?? '');
     setProductStockStatus(statusFilter ?? 'all');
     setActiveTab(tab);
+  };
+
+  const handleQuickAction = (action: 'receive' | 'issue' | 'add') => {
+    setProductSearchQuery('');
+    setProductStockStatus('all');
+    setProductQuickAction(action);
+    setActiveTab('products');
   };
 
   if (loading) {
@@ -66,6 +108,7 @@ const MainLayout: React.FC = () => {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        badges={badges}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -73,6 +116,7 @@ const MainLayout: React.FC = () => {
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommand={() => setCommandOpen(true)}
         />
 
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:px-0 print:py-0">
@@ -81,6 +125,8 @@ const MainLayout: React.FC = () => {
             <ProductsPage
               initialSearch={productSearchQuery}
               initialStockStatus={productStockStatus}
+              initialQuickAction={productQuickAction}
+              onQuickActionHandled={() => setProductQuickAction(null)}
             />
           )}
           {activeTab === 'movements' && <MovementsPage />}
@@ -100,6 +146,12 @@ const MainLayout: React.FC = () => {
           </div>
         </footer>
       </div>
+      <CommandPalette
+        isOpen={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        onSelectTab={(tab, q) => handleSelectTab(tab, q)}
+        onQuickAction={handleQuickAction}
+      />
     </div>
   );
 };
@@ -108,9 +160,11 @@ export const App: React.FC = () => {
   return (
     <ErrorBoundary>
       <LanguageProvider>
-        <AuthProvider>
-          <MainLayout />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <MainLayout />
+          </AuthProvider>
+        </ToastProvider>
       </LanguageProvider>
     </ErrorBoundary>
   );

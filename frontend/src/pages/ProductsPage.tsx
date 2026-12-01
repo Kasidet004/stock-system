@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import type { Product, ProductStockDetail, StockMovementItem } from '../types';
 import {
@@ -25,6 +26,9 @@ import {
   ShoppingBag,
   Pencil,
   Eye,
+  Ban,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
@@ -36,23 +40,35 @@ import { EditProductModal } from '../components/EditProductModal';
 export interface ProductsPageProps {
   initialSearch?: string;
   initialStockStatus?: 'all' | 'normal' | 'low_stock' | 'out_of_stock';
+  initialQuickAction?: 'receive' | 'issue' | 'add' | null;
+  onQuickActionHandled?: () => void;
 }
 
 export const ProductsPage: React.FC<ProductsPageProps> = ({
   initialSearch = '',
   initialStockStatus = 'all',
+  initialQuickAction = null,
+  onQuickActionHandled,
 }) => {
   const { hasPermission } = useAuth();
   const { t, locale } = useLanguage();
+  const { showToast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [stockStatus, setStockStatus] = useState<'all' | 'normal' | 'low_stock' | 'out_of_stock'>(initialStockStatus);
+  const [activeStatus, setActiveStatus] = useState<'all' | 'active' | 'inactive'>('active');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
   const [companies, setCompanies] = useState<{ id: string; name: string; code: string }[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [copiedSkuId, setCopiedSkuId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const limit = 15;
+
+  // Status Confirmation Modal
+  const [confirmStatusModal, setConfirmStatusModal] = useState<{ product: Product; newStatus: boolean } | null>(null);
+  const [togglingStatus, setTogglingStatus] = useState(false);
+  const [statusActionError, setStatusActionError] = useState<string | null>(null);
 
   // Add Product Modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -92,13 +108,20 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       .catch((err) => console.error('Failed to load companies for filter', err));
   }, []);
 
-  const loadProducts = useCallback(async (query: string, pageNum: number, status: string = 'all', companyId: string = 'all') => {
+  const loadProducts = useCallback(async (
+    query: string,
+    pageNum: number,
+    status: string = 'all',
+    companyId: string = 'all',
+    activeFilter: 'all' | 'active' | 'inactive' = 'active',
+  ) => {
     setLoading(true);
     try {
       const data = await api.searchProducts({
         q: query || undefined,
         companyId: companyId !== 'all' ? companyId : undefined,
         stockStatus: status !== 'all' ? status : undefined,
+        status: activeFilter,
         limit,
         offset: pageNum * limit,
       });
@@ -116,13 +139,74 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, [initialStockStatus]);
 
   useEffect(() => {
-    loadProducts(searchTerm, page, stockStatus, selectedCompanyId);
-  }, [loadProducts, searchTerm, page, stockStatus, selectedCompanyId]);
+    if (!initialQuickAction) return;
+    if (initialQuickAction === 'receive') {
+      setReceiveTargetProduct(null);
+      setShowReceiveModal(true);
+    } else if (initialQuickAction === 'issue') {
+      setIssueTargetProduct(null);
+      setShowIssueModal(true);
+    } else if (initialQuickAction === 'add') {
+      setShowAddModal(true);
+    }
+    onQuickActionHandled?.();
+  }, [initialQuickAction, onQuickActionHandled]);
+
+  useEffect(() => {
+    loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
+  }, [loadProducts, searchTerm, page, stockStatus, selectedCompanyId, activeStatus]);
+
+  const hasActiveFilters =
+    searchTerm.trim() !== '' || stockStatus !== 'all' || activeStatus !== 'active' || selectedCompanyId !== 'all';
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setStockStatus('all');
+    setActiveStatus('active');
+    setSelectedCompanyId('all');
+    setPage(0);
+  };
+
+  const handleCopySku = async (product: Product) => {
+    if (!product.partNo || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(product.partNo);
+      setCopiedSkuId(product.id);
+      showToast({ type: 'info', title: t.prodCopiedSku, description: product.partNo });
+      setTimeout(() => {
+        setCopiedSkuId((prev) => (prev === product.id ? null : prev));
+      }, 1800);
+    } catch {
+      // ignore clipboard error
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    loadProducts(searchTerm, 0, stockStatus, selectedCompanyId);
+    loadProducts(searchTerm, 0, stockStatus, selectedCompanyId, activeStatus);
+  };
+
+  const handleConfirmToggleStatus = async () => {
+    if (!confirmStatusModal) return;
+    setTogglingStatus(true);
+    setStatusActionError(null);
+    try {
+      await api.updateProductStatus(confirmStatusModal.product.id, confirmStatusModal.newStatus);
+      const toggledName = confirmStatusModal.product.partName;
+      const toggledToActive = confirmStatusModal.newStatus;
+      setConfirmStatusModal(null);
+      showToast({
+        type: 'success',
+        title: toggledToActive ? t.prodToastReactivated : t.prodToastDeactivated,
+        description: toggledName,
+      });
+      await loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
+    } catch (err) {
+      setStatusActionError(err instanceof Error ? err.message : t.prodErrToggleStatus);
+    } finally {
+      setTogglingStatus(false);
+    }
   };
 
   const handleOpenStockDetail = async (product: Product) => {
@@ -155,10 +239,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       setExporting(true);
       await api.downloadStockExcel({
         q: searchTerm || undefined,
+        companyId: selectedCompanyId !== 'all' ? selectedCompanyId : undefined,
         stockStatus: stockStatus !== 'all' ? stockStatus : undefined,
       });
+      showToast({ type: 'success', title: t.prodToastExportSuccess });
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.prodErrExport);
+      showToast({ type: 'error', title: err instanceof Error ? err.message : t.prodErrExport });
     } finally {
       setExporting(false);
     }
@@ -246,7 +332,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           </button>
 
           <button
-            onClick={() => loadProducts(searchTerm, page, stockStatus)}
+            onClick={() => loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus)}
             className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -255,31 +341,110 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         </div>
       </div>
 
-      {/* Search & Stock Status Filters */}
+      {/* Search & Filters */}
       <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3">
-        <form onSubmit={handleSearchSubmit} className="flex gap-2.5">
-          <div className="relative flex-1">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <Search className="w-4 h-4" />
+        {/* Row 1: Search Input + Company Filter + Active/Inactive Segmented Control */}
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          <form onSubmit={handleSearchSubmit} className="flex-1 flex gap-2">
+            <div className="relative flex-1">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <Search className="w-4 h-4" />
+              </div>
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={t.prodSearchPlaceholder}
+                className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setPage(0);
+                  }}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t.prodSearchPlaceholder}
-              className="w-full h-10 pl-10 pr-4 bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
-            />
-          </div>
-          <button
-            type="submit"
-            className="h-10 px-5 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold rounded-lg text-sm shadow-sm transition-all whitespace-nowrap cursor-pointer"
-          >
-            {t.search}
-          </button>
-        </form>
+            <button
+              type="submit"
+              className="h-10 px-5 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold rounded-lg text-sm shadow-sm transition-all whitespace-nowrap cursor-pointer"
+            >
+              {t.search}
+            </button>
+          </form>
 
-        {/* Filter Chips for Stock Status & Company */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {companies.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <select
+                  value={selectedCompanyId}
+                  onChange={(e) => {
+                    setSelectedCompanyId(e.target.value);
+                    setPage(0);
+                  }}
+                  aria-label={t.prodCompanyFilterLabel}
+                  className="h-10 px-2.5 bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all cursor-pointer"
+                >
+                  <option value="all">{t.prodCompanyAll}</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} - {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Active Status Segmented Toggle */}
+            <div className="bg-slate-100 p-1 rounded-lg inline-flex items-center gap-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => { setActiveStatus('active'); setPage(0); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
+                  activeStatus === 'active'
+                    ? 'bg-white text-emerald-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span>{t.prodStatusActive}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActiveStatus('inactive'); setPage(0); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
+                  activeStatus === 'inactive'
+                    ? 'bg-white text-rose-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                <span>{t.prodStatusInactive}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActiveStatus('all'); setPage(0); }}
+                className={`px-2.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
+                  activeStatus === 'all'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {t.prodStatusAllShort}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: Stock Status Filter Chips & Clear Action */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-slate-500 mr-1.5 flex items-center gap-1.5">
               <Filter className="w-3.5 h-3.5 text-slate-400" />
@@ -334,29 +499,15 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
             </button>
           </div>
 
-          {/* Company Filter Dropdown */}
-          {companies.length > 0 && (
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-500 flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                <span>บริษัท:</span>
-              </span>
-              <select
-                value={selectedCompanyId}
-                onChange={(e) => {
-                  setSelectedCompanyId(e.target.value);
-                  setPage(0);
-                }}
-                className="h-8 px-2.5 bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all cursor-pointer"
-              >
-                <option value="all">ทุกบริษัท (All)</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} - {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>{t.prodClearFilters}</span>
+            </button>
           )}
         </div>
       </div>
@@ -392,22 +543,43 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               ) : products.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
-                    {t.prodNoData}
+                    <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                      <Package className="w-6 h-6" />
+                    </div>
+                    <div className="text-sm font-semibold text-slate-600">{t.prodNoData}</div>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>{t.prodClearFilters}</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (
                 products.map((p) => {
                   const availableNum = Number(p.quantityAvailable ?? p.quantityOnHand);
                   const reorderNum = p.reorderPoint !== null ? Number(p.reorderPoint) : null;
+                  const effectiveLowThreshold = reorderNum ?? 5;
                   const isOutOfStock = availableNum <= 0;
-                  const isLowStock = !isOutOfStock && reorderNum !== null && availableNum <= reorderNum;
+                  const isLowStock = !isOutOfStock && availableNum <= effectiveLowThreshold;
                   const stockRatioPct =
                     reorderNum !== null && reorderNum > 0
                       ? Math.max(isOutOfStock ? 0 : 8, Math.min(100, Math.round((availableNum / (reorderNum * 2)) * 100)))
                       : null;
 
                   return (
-                    <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr
+                      key={p.id}
+                      className={
+                        p.isActive === false
+                          ? 'bg-slate-50/60 opacity-75 hover:opacity-100 transition-all'
+                          : 'hover:bg-slate-50/70 transition-colors'
+                      }
+                    >
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           {p.companyCode && (
@@ -425,9 +597,19 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                             </span>
                           )}
                           {p.partNo ? (
-                            <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/60 tabular-nums">
-                              {p.partNo}
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopySku(p)}
+                              title={t.prodCopySkuTitle}
+                              className="group/sku inline-flex items-center gap-1 font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/60 hover:border-sky-200 tabular-nums transition-colors cursor-pointer"
+                            >
+                              <span>{p.partNo}</span>
+                              {copiedSkuId === p.id ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3 text-slate-400 opacity-0 group-hover/sku:opacity-100 transition-opacity" />
+                              )}
+                            </button>
                           ) : (
                             <span className="text-slate-400">-</span>
                           )}
@@ -497,7 +679,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                         {p.reorderPoint ? `${p.reorderPoint} ${p.unitAbbreviation || ''}` : '-'}
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                        {isOutOfStock ? (
+                        {p.isActive === false ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300 whitespace-nowrap">
+                            <Ban className="w-3.5 h-3.5 text-slate-500" />
+                            {t.prodStatusInactive}
+                          </span>
+                        ) : isOutOfStock ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 whitespace-nowrap">
                             <XCircle className="w-3.5 h-3.5 text-rose-600" />
                             {t.statusOutOfStock}
@@ -516,7 +703,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                       </td>
                       <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <div className="inline-flex items-center justify-center gap-1.5">
-                          {hasPermission('inventory.create') && (
+                          {hasPermission('inventory.create') && p.isActive !== false && (
                             <>
                               <div className="inline-flex items-center rounded-lg border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden divide-x divide-slate-200/80">
                                 <button
@@ -557,18 +744,41 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                             <Eye className="w-4 h-4" />
                           </button>
                           {hasPermission('inventory.update') && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditTargetProduct(p);
-                                setShowEditModal(true);
-                              }}
-                              title={t.prodBtnEdit}
-                              aria-label={t.prodBtnEdit}
-                              className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-500 hover:text-sky-700 hover:bg-sky-50 hover:border-sky-200 transition-colors cursor-pointer"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditTargetProduct(p);
+                                  setShowEditModal(true);
+                                }}
+                                title={t.prodBtnEdit}
+                                aria-label={t.prodBtnEdit}
+                                className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-500 hover:text-sky-700 hover:bg-sky-50 hover:border-sky-200 transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              {p.isActive !== false ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmStatusModal({ product: p, newStatus: false })}
+                                  title={t.prodDeactivateBtn}
+                                  aria-label={t.prodDeactivateBtn}
+                                  className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
+                                >
+                                  <Ban className="w-4 h-4" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmStatusModal({ product: p, newStatus: true })}
+                                  title={t.prodReactivateBtn}
+                                  aria-label={t.prodReactivateBtn}
+                                  className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-200 transition-colors cursor-pointer"
+                                >
+                                  <RotateCcw className="w-4 h-4" />
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -631,7 +841,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           <XCircle className="w-3 h-3 text-rose-600" />
                           {t.statusOutOfStock}
                         </span>
-                      ) : selectedProduct.reorderPoint !== null && Number(stockDetail.quantityAvailable) <= Number(selectedProduct.reorderPoint) ? (
+                      ) : Number(stockDetail.quantityAvailable) <= (selectedProduct.reorderPoint !== null ? Number(selectedProduct.reorderPoint) : 5) ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                           <AlertTriangle className="w-3 h-3 text-amber-600" />
                           {t.statusLowStock}
@@ -948,7 +1158,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           setEditTargetProduct(null);
         }}
         onSuccess={async () => {
-          loadProducts(searchTerm, page, stockStatus);
+          loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
           if (selectedProduct) {
             try {
               const res = await api.getProductById(selectedProduct.id);
@@ -961,6 +1171,91 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         }}
         product={editTargetProduct}
       />
+
+      {/* Confirm Deactivate / Reactivate Modal */}
+      {confirmStatusModal && createPortal(
+        <div
+          onClick={() => !togglingStatus && setConfirmStatusModal(null)}
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-md p-6 overflow-hidden animate-scale-up space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  confirmStatusModal.newStatus
+                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                    : 'bg-rose-50 text-rose-600 border border-rose-200'
+                }`}
+              >
+                {confirmStatusModal.newStatus ? (
+                  <CheckCircle2 className="w-5 h-5" />
+                ) : (
+                  <Ban className="w-5 h-5" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-base font-bold text-slate-900">
+                  {confirmStatusModal.newStatus
+                    ? t.prodConfirmReactivateTitle
+                    : t.prodConfirmDeactivateTitle}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  {t.prodConfirmItemLabel}:{' '}
+                  <span className="font-semibold text-slate-800">
+                    {confirmStatusModal.product.partName}
+                  </span>{' '}
+                  {confirmStatusModal.product.partNo && (
+                    <span className="font-mono text-slate-500">
+                      ({confirmStatusModal.product.partNo})
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-slate-500 mt-2">
+                  {confirmStatusModal.newStatus
+                    ? t.prodConfirmReactivateDesc
+                    : t.prodConfirmDeactivateDesc}
+                </p>
+              </div>
+            </div>
+
+            {statusActionError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs">
+                {statusActionError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmStatusModal(null)}
+                disabled={togglingStatus}
+                className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmToggleStatus}
+                disabled={togglingStatus}
+                className={`px-4 py-2 text-white rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center gap-2 cursor-pointer ${
+                  confirmStatusModal.newStatus
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                {togglingStatus && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {confirmStatusModal.newStatus ? t.prodConfirmReactivateAction : t.prodConfirmDeactivateAction}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 };

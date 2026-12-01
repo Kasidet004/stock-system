@@ -15,10 +15,16 @@ import {
   Menu,
   X,
   ChevronRight,
+  Search,
 } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 
 export type ActiveTab = 'dashboard' | 'products' | 'movements' | 'adjustments' | 'alerts';
+
+export interface SidebarBadges {
+  lowStockCount?: number;
+  pendingAdjustments?: number;
+}
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -27,12 +33,14 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  badges?: SidebarBadges;
 }
 
 interface TopBarProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   onOpenMobileMenu: () => void;
+  onOpenCommand?: () => void;
 }
 
 interface NavbarProps {
@@ -47,16 +55,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  badges,
 }) => {
   const { user, logout } = useAuth();
   const { t } = useLanguage();
 
-  const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
-    { id: 'dashboard', label: t.navDashboard, icon: <LayoutDashboard className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'products', label: t.navProducts, icon: <Boxes className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'movements', label: t.navMovements, icon: <ArrowLeftRight className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'adjustments', label: t.navAdjustments, icon: <ClipboardList className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'alerts', label: t.navAlerts, icon: <BellRing className="w-[18px] h-[18px] shrink-0" /> },
+  const navGroups: Array<{
+    title: string;
+    items: Array<{
+      id: ActiveTab;
+      label: string;
+      icon: React.ReactNode;
+      badgeCount?: number;
+      badgeTone?: 'amber' | 'sky';
+    }>;
+  }> = [
+    {
+      title: t.navGroupOverview,
+      items: [
+        { id: 'dashboard', label: t.navDashboard, icon: <LayoutDashboard className="w-[18px] h-[18px] shrink-0" /> },
+      ],
+    },
+    {
+      title: t.navGroupInventory,
+      items: [
+        {
+          id: 'products',
+          label: t.navProducts,
+          icon: <Boxes className="w-[18px] h-[18px] shrink-0" />,
+          badgeCount: badges?.lowStockCount,
+          badgeTone: 'amber',
+        },
+        { id: 'movements', label: t.navMovements, icon: <ArrowLeftRight className="w-[18px] h-[18px] shrink-0" /> },
+        {
+          id: 'adjustments',
+          label: t.navAdjustments,
+          icon: <ClipboardList className="w-[18px] h-[18px] shrink-0" />,
+          badgeCount: badges?.pendingAdjustments,
+          badgeTone: 'sky',
+        },
+      ],
+    },
+    {
+      title: t.navGroupControl,
+      items: [
+        { id: 'alerts', label: t.navAlerts, icon: <BellRing className="w-[18px] h-[18px] shrink-0" /> },
+      ],
+    },
   ];
 
   const displayName = user?.name || user?.email || '';
@@ -66,7 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const isCompact = !isMobile && collapsed;
 
     return (
-      <div className="flex flex-col h-full bg-[#0B192C] text-slate-300 select-none">
+      <div className="flex flex-col h-full bg-gradient-to-b from-[#0B192C] via-[#0D1E36] to-[#081322] text-slate-300 select-none">
         {/* Brand Header */}
         <div className={`h-14 px-3.5 border-b border-slate-800/80 flex items-center ${isCompact ? 'justify-center' : 'justify-between'} shrink-0`}>
           {!isCompact && (
@@ -112,31 +157,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                title={isCompact ? item.label : undefined}
-                className={`relative w-full flex items-center ${isCompact ? 'justify-center px-2' : 'gap-3 px-3'} py-2.5 rounded-lg text-[13px] transition-all cursor-pointer group ${
-                  isActive
-                    ? 'bg-white/10 text-white font-semibold shadow-sm'
-                    : 'text-slate-300/90 hover:text-white hover:bg-white/5 font-medium'
-                }`}
-              >
-                {isActive && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-sky-400" />
-                )}
-                <span className={isActive ? 'text-sky-400' : 'text-slate-400 group-hover:text-slate-200 transition-colors'}>
-                  {item.icon}
-                </span>
-                {!isCompact && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
+        <nav className="flex-1 px-2.5 py-4 space-y-4 overflow-y-auto">
+          {navGroups.map((group, groupIdx) => (
+            <div key={group.title} className="space-y-1">
+              {!isCompact ? (
+                <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400/70">
+                  {group.title}
+                </div>
+              ) : (
+                groupIdx > 0 && <div className="mx-3 my-2 border-t border-slate-800/80" />
+              )}
+              {group.items.map((item) => {
+                const isActive = activeTab === item.id;
+                const count = item.badgeCount ?? 0;
+                const badgeClass =
+                  item.badgeTone === 'amber'
+                    ? 'bg-amber-400/20 text-amber-300 border-amber-400/30'
+                    : 'bg-sky-400/20 text-sky-300 border-sky-400/30';
+                const dotClass = item.badgeTone === 'amber' ? 'bg-amber-400' : 'bg-sky-400';
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectTab(item.id)}
+                    title={isCompact ? item.label : undefined}
+                    className={`relative w-full flex items-center ${isCompact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-[13px] transition-all cursor-pointer group ${
+                      isActive
+                        ? 'bg-white/10 text-white font-semibold shadow-sm'
+                        : 'text-slate-300/90 hover:text-white hover:bg-white/5 font-medium'
+                    }`}
+                  >
+                    {isActive && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-sky-400" />
+                    )}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={isActive ? 'text-sky-400' : 'text-slate-400 group-hover:text-slate-200 transition-colors'}>
+                        {item.icon}
+                      </span>
+                      {!isCompact && <span className="truncate">{item.label}</span>}
+                    </div>
+                    {!isCompact && count > 0 && (
+                      <span className={`ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold border tabular-nums shrink-0 ${badgeClass}`}>
+                        {count > 99 ? '99+' : count}
+                      </span>
+                    )}
+                    {isCompact && count > 0 && (
+                      <span className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-[#0B192C] ${dotClass}`} />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         {/* Bottom User Profile & Logout */}
@@ -219,6 +292,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeTab,
   onSelectTab,
   onOpenMobileMenu,
+  onOpenCommand,
 }) => {
   const { logout } = useAuth();
   const { language, toggleLanguage, t } = useLanguage();
@@ -260,8 +334,35 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
         </div>
 
-        {/* Right: Notification Bell, Language Segmented Toggle, Mobile Logout */}
+        {/* Right: Quick Command Trigger, Notification Bell, Language Segmented Toggle, Mobile Logout */}
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenCommand && (
+            <>
+              <button
+                type="button"
+                onClick={onOpenCommand}
+                className="hidden md:flex items-center justify-between gap-4 w-56 lg:w-64 px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-slate-100 border border-slate-200/80 hover:border-slate-300 text-xs text-slate-500 transition-all cursor-pointer"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="truncate">{t.cmdSearchPlaceholder}</span>
+                </span>
+                <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-slate-400 shrink-0">
+                  Ctrl K
+                </kbd>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCommand}
+                title={t.cmdSearchPlaceholder}
+                aria-label={t.cmdSearchPlaceholder}
+                className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            </>
+          )}
+
           <NotificationBell onSelectTab={onSelectTab} />
 
           {/* Language Segmented Pill */}

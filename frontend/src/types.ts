@@ -27,6 +27,7 @@ export interface Product {
   unitAbbreviation: string | null;
   trackingType: string;
   reorderPoint: string | null;
+  isActive?: boolean;
   unitCost?: string | number | null;
   unitSellPrice?: string | number | null;
   quantityOnHand: string;
@@ -93,6 +94,16 @@ export interface ProductStockDetail {
   warehouses: WarehouseStockDetail[];
 }
 
+export interface AdjustmentLotOption {
+  lotLineId: string;
+  lotId: string;
+  lotNo: string;
+  partId: string;
+  stockCode: string;
+  description: string;
+  remainingQuantity: string;
+}
+
 export interface StockAdjustmentLine {
   id: string;
   itemId: string;
@@ -100,6 +111,8 @@ export interface StockAdjustmentLine {
   partName: string;
   warehouseName: string;
   locationName: string;
+  lotNo?: string | null;
+  quantityRemoved?: string;
   quantityBefore: string;
   quantityAfter: string;
 }
@@ -357,6 +370,7 @@ export interface StockReceiptPayload {
   unitSellPrice?: number;
   poNumber?: string;
   lotNumber?: string;
+  supplierId?: string;
   supplierName?: string;
   notes?: string;
 }
@@ -385,6 +399,7 @@ export interface StockReceiptBatchItemPayload {
 
 export interface StockReceiptBatchPayload {
   poNumber?: string;
+  supplierId?: string;
   supplierName?: string;
   warehouseId?: string;
   notes?: string;
