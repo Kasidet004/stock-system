@@ -198,13 +198,27 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   };
 
-  // Check if any item has quantity > available stock
+  // Sum requested quantities per (productId, warehouseId) to prevent duplicate rows from exceeding stock
+  const requestedByKey = items.reduce<Record<string, number>>((acc, it) => {
+    if (!it.productId || !it.warehouseId) return acc;
+    const qty = Number(it.quantity);
+    if (!isNaN(qty) && qty > 0) {
+      const key = `${it.productId}::${it.warehouseId}`;
+      acc[key] = (acc[key] || 0) + qty;
+    }
+    return acc;
+  }, {});
+
+  // Check if any item has quantity > available stock (including cumulative duplicate rows)
   const hasInvalidStock = items.some((it) => {
     const qty = Number(it.quantity);
     if (isNaN(qty) || qty <= 0) return true;
+    if (!it.productId || !it.warehouseId) return false;
     const whStock = it.productDetail?.warehouses.find((w) => w.warehouseId === it.warehouseId);
     const available = whStock ? Number(whStock.quantityAvailable) : 0;
-    return qty > available;
+    const key = `${it.productId}::${it.warehouseId}`;
+    const totalRequested = requestedByKey[key] ?? qty;
+    return available <= 0 || qty > available || totalRequested > available;
   });
 
   const totalPieces = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
@@ -236,9 +250,17 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       }
       const whStock = it.productDetail?.warehouses.find((w) => w.warehouseId === it.warehouseId);
       const available = whStock ? Number(whStock.quantityAvailable) : 0;
+      const key = `${it.productId}::${it.warehouseId}`;
+      const totalRequested = requestedByKey[key] ?? qtyNum;
       if (qtyNum > available) {
         setError(
           `${t.issueItemNo} ${i + 1} (${it.product?.partName}): ${t.issueErrOverStock} (${qtyNum} / ${available})`,
+        );
+        return;
+      }
+      if (totalRequested > available) {
+        setError(
+          `${t.issueItemNo} ${i + 1} (${it.product?.partName}): ${t.issueErrOverStock} (${t.total} ${totalRequested} / ${available})`,
         );
         return;
       }
@@ -467,7 +489,17 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       ? Number(selectedWhStock.quantityAvailable)
                       : 0;
                     const itemQtyNum = Number(item.quantity);
-                    const isItemOver = itemQtyNum > availableInWh;
+                    const rowKey =
+                      item.productId && item.warehouseId
+                        ? `${item.productId}::${item.warehouseId}`
+                        : '';
+                    const totalRequestedForKey = rowKey
+                      ? (requestedByKey[rowKey] ?? itemQtyNum)
+                      : itemQtyNum;
+                    const isCumulativeOver =
+                      totalRequestedForKey > availableInWh && itemQtyNum <= availableInWh;
+                    const isItemOver =
+                      itemQtyNum > availableInWh || totalRequestedForKey > availableInWh;
 
                     return (
                       <div
@@ -526,6 +558,9 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                             onChange={(prod) => handleSelectProduct(idx, prod)}
                             initialProduct={item.product}
                             fallbackProducts={products}
+                            disabledProductIds={items
+                              .filter((other, i) => i !== idx && other.productId)
+                              .map((other) => other.productId)}
                             disabled={submitting}
                           />
                         </div>
@@ -610,7 +645,13 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                         {isItemOver && (
                           <p className="text-[11px] text-rose-600 font-medium pt-1 flex items-center gap-1.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            <span>{t.issueOverStockWarning} ({itemQtyNum} / {availableInWh})</span>
+                            <span>
+                              {t.issueOverStockWarning} (
+                              {isCumulativeOver
+                                ? `${t.total} ${totalRequestedForKey}`
+                                : itemQtyNum}{' '}
+                              / {availableInWh})
+                            </span>
                           </p>
                         )}
                       </div>

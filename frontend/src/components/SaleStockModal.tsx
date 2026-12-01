@@ -518,6 +518,9 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                           initialProduct={item.product}
                           onChange={(prod: Product | null) => handleSelectProduct(index, prod)}
                           fallbackProducts={products}
+                          disabledProductIds={items
+                            .filter((other, i) => i !== index && other.productId)
+                            .map((other) => other.productId)}
                           disabled={submitting}
                         />
                         {item.product && (

@@ -41,9 +41,9 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   const [evidencePhotoUrl, setEvidencePhotoUrl] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
 
-  // Per-item return amounts, consumed amounts and conditions
+  // Per-item return amounts and conditions
   const [returnItemsState, setReturnItemsState] = useState<
-    Record<string, { quantity: string; quantityConsumed: string; condition: 'good' | 'damaged' | 'lost'; notes: string }>
+    Record<string, { quantity: string; condition: 'good' | 'damaged' | 'lost'; notes: string }>
   >({});
 
   const [submitting, setSubmitting] = useState(false);
@@ -82,13 +82,12 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     setSelectedReq(found);
     if (found) {
       setReturnerName(found.borrowerName);
-      // Initialize return and consumed quantities
-      const initial: Record<string, { quantity: string; quantityConsumed: string; condition: 'good' | 'damaged' | 'lost'; notes: string }> = {};
+      // Initialize return quantities
+      const initial: Record<string, { quantity: string; condition: 'good' | 'damaged' | 'lost'; notes: string }> = {};
       found.items.forEach((item) => {
         const remaining = Number(item.remainingQuantity);
         initial[item.id] = {
           quantity: remaining > 0 ? String(remaining) : '0',
-          quantityConsumed: '0',
           condition: 'good',
           notes: '',
         };
@@ -107,34 +106,12 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     }));
   };
 
-  const handleConsumedChange = (itemId: string, val: string) => {
-    setReturnItemsState((prev) => ({
-      ...prev,
-      [itemId]: {
-        ...prev[itemId],
-        quantityConsumed: val,
-      },
-    }));
-  };
-
-  const handleQuickAllConsumed = (itemId: string, remaining: number) => {
-    setReturnItemsState((prev) => ({
-      ...prev,
-      [itemId]: {
-        ...prev[itemId],
-        quantity: '0',
-        quantityConsumed: String(remaining),
-      },
-    }));
-  };
-
   const handleQuickAllReturned = (itemId: string, remaining: number) => {
     setReturnItemsState((prev) => ({
       ...prev,
       [itemId]: {
         ...prev[itemId],
         quantity: String(remaining),
-        quantityConsumed: '0',
       },
     }));
   };
@@ -173,18 +150,17 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       const state = returnItemsState[item.id];
       if (!state) continue;
       const returnQty = Number(state.quantity || 0);
-      const consumedQty = Number(state.quantityConsumed || 0);
 
-      if (returnQty < 0 || consumedQty < 0) {
+      if (isNaN(returnQty) || returnQty < 0) {
         setError(`${t.returnErrNegativeQty} ("${item.partName}")`);
         return;
       }
 
-      if (returnQty > 0 || consumedQty > 0) {
+      if (returnQty > 0) {
         const maxRemaining = Number(item.remainingQuantity);
-        if (returnQty + consumedQty > maxRemaining) {
+        if (returnQty > maxRemaining) {
           setError(
-            `${t.returnErrExceedRemaining} (${returnQty} + ${consumedQty} > ${maxRemaining} ${t.unitPieces}: "${item.partName}")`,
+            `${t.returnErrExceedRemaining} (${returnQty} > ${maxRemaining} ${t.unitPieces}: "${item.partName}")`,
           );
           return;
         }
@@ -192,7 +168,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           requisitionItemId: item.id,
           quantity: returnQty,
           quantityReturned: returnQty,
-          quantityConsumed: consumedQty,
+          quantityConsumed: 0,
           condition: state.condition,
           notes: state.notes.trim() || undefined,
         });
@@ -396,35 +372,30 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                       <Layers className="w-3.5 h-3.5 text-violet-600" />
                       <span>{t.returnItemsTitle}</span>
                     </label>
-                    <span className="text-[11px] text-slate-400">
-                      * {t.returnConsumedHint}
-                    </span>
                   </div>
                   <div className="border border-slate-200/80 rounded-xl overflow-x-auto">
-                    <table className="w-full text-left text-xs min-w-[980px]">
+                    <table className="w-full text-left text-xs min-w-[760px]">
                       <thead className="bg-slate-50/90 text-slate-500 font-semibold border-b border-slate-200/80 leading-snug">
                         <tr>
                           <th className="p-3 min-w-[200px]">{t.movColItem}</th>
                           <th className="px-2 py-3 text-center w-[84px]">{t.movBadgeIssue}</th>
-                          <th className="px-2 py-3 text-center text-emerald-600 w-[78px]">{t.movBadgeReturn}</th>
-                          <th className="px-2 py-3 text-center text-blue-600 w-[116px]">{t.returnConsumedLabel}</th>
+                          <th className="px-2 py-3 text-center text-emerald-600 w-[84px]">{t.movBadgeReturn}</th>
                           <th className="px-2 py-3 text-center font-bold text-amber-600 w-[106px]">{t.movColBalance}</th>
-                          <th className="px-2 py-3 text-center w-[112px]">{t.returnQtyLabel}</th>
-                          <th className="px-2 py-3 text-center w-[116px]">{t.returnConsumedLabel}</th>
-                          <th className="px-2.5 py-3 text-center w-[144px]">{t.returnConditionLabel}</th>
-                          <th className="px-2.5 py-3 text-center w-[104px]">{t.actions}</th>
+                          <th className="px-2 py-3 text-center w-[116px]">{t.returnQtyLabel}</th>
+                          <th className="px-2.5 py-3 text-center w-[150px]">{t.returnConditionLabel}</th>
+                          <th className="px-2.5 py-3 text-center w-[112px]">{t.actions}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {selectedReq.items.map((item) => {
                           const state = returnItemsState[item.id] || {
                             quantity: '0',
-                            quantityConsumed: '0',
                             condition: 'good',
                             notes: '',
                           };
                           const maxRemaining = Number(item.remainingQuantity);
-                          const consumedAlready = Number(item.quantityConsumed || 0);
+                          const enteredQty = Number(state.quantity || 0);
+                          const isOverRemaining = enteredQty > maxRemaining || enteredQty < 0;
                           return (
                             <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
                               <td className="p-3 min-w-[200px]">
@@ -448,10 +419,9 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                               </td>
                               <td className="px-2 py-3 text-center text-slate-600 font-mono tabular-nums whitespace-nowrap">{Number(item.quantityIssued)}</td>
                               <td className="px-2 py-3 text-center text-emerald-600 font-mono tabular-nums whitespace-nowrap">{Number(item.quantityReturned)}</td>
-                              <td className="px-2 py-3 text-center text-blue-600 font-mono tabular-nums whitespace-nowrap">{consumedAlready}</td>
                               <td className="px-2 py-3 text-center font-bold text-amber-600 font-mono tabular-nums whitespace-nowrap">{maxRemaining}</td>
                               {maxRemaining === 0 ? (
-                                <td colSpan={4} className="p-3 text-center bg-slate-50/50">
+                                <td colSpan={3} className="p-3 text-center bg-slate-50/50">
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                     {t.returnCompletedBadge}
@@ -467,21 +437,14 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                       step="any"
                                       value={state.quantity}
                                       onChange={(e) => handleQuantityChange(item.id, e.target.value)}
-                                      className="w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800"
+                                      className={`w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums rounded-lg border focus:outline-none focus:ring-2 transition-all ${
+                                        isOverRemaining
+                                          ? 'border-rose-400 bg-rose-50/40 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500'
+                                          : 'bg-white border-slate-200/90 hover:border-slate-300 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800'
+                                      }`}
                                     />
                                   </td>
-                                  <td className="px-2 py-3 text-center">
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      max={maxRemaining}
-                                      step="any"
-                                      value={state.quantityConsumed}
-                                      onChange={(e) => handleConsumedChange(item.id, e.target.value)}
-                                      className="w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-blue-600"
-                                    />
-                                  </td>
-                                  <td className="px-2.5 py-3 text-center w-[144px]">
+                                  <td className="px-2.5 py-3 text-center w-[150px]">
                                     <select
                                       value={state.condition}
                                       onChange={(e) => handleConditionChange(item.id, e.target.value as 'good' | 'damaged' | 'lost')}
@@ -492,25 +455,15 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                       <option value="lost">{t.returnConditionLost}</option>
                                     </select>
                                   </td>
-                                  <td className="px-2.5 py-3 text-center w-[104px]">
-                                    <div className="flex flex-col gap-1.5 items-center">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleQuickAllConsumed(item.id, maxRemaining)}
-                                        className="w-full px-2 py-1 text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200/70 transition-colors cursor-pointer whitespace-nowrap"
-                                        title={`${t.returnQuickAllConsumedTitle} (${maxRemaining} ${t.unitUnits})`}
-                                      >
-                                        {t.returnQuickAllConsumedBtn}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleQuickAllReturned(item.id, maxRemaining)}
-                                        className="w-full px-2 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded border border-emerald-200/70 transition-colors cursor-pointer whitespace-nowrap"
-                                        title={`${t.returnQuickAllReturnedTitle} (${maxRemaining} ${t.unitUnits})`}
-                                      >
-                                        {t.returnQuickAllReturnedBtn}
-                                      </button>
-                                    </div>
+                                  <td className="px-2.5 py-3 text-center w-[112px]">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickAllReturned(item.id, maxRemaining)}
+                                      className="w-full px-2.5 py-1.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200/70 transition-colors cursor-pointer whitespace-nowrap"
+                                      title={`${t.returnQuickAllReturnedTitle} (${maxRemaining} ${t.unitUnits})`}
+                                    >
+                                      {t.returnQuickAllReturnedBtn}
+                                    </button>
                                   </td>
                                 </>
                               )}

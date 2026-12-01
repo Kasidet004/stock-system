@@ -10,6 +10,7 @@ export interface ProductComboboxProps {
   onChange: (product: Product | null) => void;
   initialProduct?: Product | null;
   fallbackProducts?: Product[];
+  disabledProductIds?: string[];
   disabled?: boolean;
   required?: boolean;
   label?: string;
@@ -21,12 +22,14 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
   onChange,
   initialProduct,
   fallbackProducts = [],
+  disabledProductIds = [],
   disabled = false,
   required = false,
   label,
   onCreateProductRequested,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const disabledIdSet = new Set(disabledProductIds.filter((id) => id && id !== value));
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Product[]>([]);
@@ -177,6 +180,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
   }, [query, isOpen, fallbackProducts]);
 
   const handleSelect = (product: Product) => {
+    if (disabledIdSet.has(product.id)) return;
     setSelectedProduct(product);
     onChange(product);
     setIsOpen(false);
@@ -349,15 +353,23 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
             <>
               {searchResults.map((product, idx) => {
                 const isSelected = selectedProduct?.id === product.id;
-                const isHighlighted = idx === highlightedIndex;
+                const isDisabledOption = disabledIdSet.has(product.id);
+                const isHighlighted = !isDisabledOption && idx === highlightedIndex;
 
                 return (
                   <div
                     key={product.id}
-                    onClick={() => handleSelect(product)}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                    className={`p-3 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                      isHighlighted ? 'bg-sky-50/70' : 'hover:bg-slate-50'
+                    onClick={() => {
+                      if (!isDisabledOption) handleSelect(product);
+                    }}
+                    onMouseEnter={() => {
+                      if (!isDisabledOption) setHighlightedIndex(idx);
+                    }}
+                    aria-disabled={isDisabledOption}
+                    className={`p-3 transition-colors flex items-center justify-between gap-3 ${
+                      isDisabledOption
+                        ? 'opacity-55 bg-slate-50/70 cursor-not-allowed'
+                        : `cursor-pointer ${isHighlighted ? 'bg-sky-50/70' : 'hover:bg-slate-50'}`
                     } ${isSelected ? 'bg-sky-50 border-l-2 border-sky-500' : ''}`}
                   >
                     <div className="min-w-0 flex-1">
@@ -376,7 +388,13 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
                       </div>
                     </div>
 
-                    {isSelected && <Check className="w-4 h-4 text-sky-600 shrink-0" />}
+                    {isDisabledOption ? (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 shrink-0">
+                        {language === 'en' ? 'Selected' : 'เลือกแล้ว'}
+                      </span>
+                    ) : (
+                      isSelected && <Check className="w-4 h-4 text-sky-600 shrink-0" />
+                    )}
                   </div>
                 );
               })}
