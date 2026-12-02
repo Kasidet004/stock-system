@@ -645,26 +645,34 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                   </div>
                 </div>
 
-                {/* Active / Inactive Status Toggle */}
-                <div className="p-3.5 bg-slate-50 border border-slate-200/90 rounded-xl flex items-center justify-between">
+                {/* Active / Inactive Status Toggle (disabled until central API supports is_active) */}
+                <div className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl flex items-center justify-between opacity-75">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-800">
-                      สถานะการใช้งานสินค้า
-                    </label>
+                    <div className="flex items-center gap-2">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        {isEn ? 'Item Active Status' : 'สถานะการใช้งานสินค้า'}
+                      </label>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600">
+                        {isEn ? 'Pending API' : 'รอ API กลาง'}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      {formData.isActive
-                        ? 'สินค้าเปิดใช้งานอยู่ (สามารถนำไปเบิกจ่าย/ปรับยอดสต็อกได้)'
-                        : 'ปิดการใช้งานสินค้านี้ (ซ่อนจากระบบเบิกจ่ายและไม่สามารถทำรายการได้)'}
+                      {isEn
+                        ? 'Soft-deactivation (is_active) is waiting for central EMS API support.'
+                        : 'รอฝั่ง API กลางเพิ่มฟิลด์ is_active จึงจะสามารถเปิด/ปิดการใช้งานสินค้าได้'}
                     </p>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
+                  <label
+                    className="relative inline-flex items-center cursor-not-allowed"
+                    title={isEn ? 'Waiting for central API (is_active)' : 'รอ API กลางรองรับฟิลด์ is_active'}
+                  >
                     <input
                       type="checkbox"
                       checked={formData.isActive}
-                      onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                      disabled
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500/60"></div>
                   </label>
                 </div>
               </>

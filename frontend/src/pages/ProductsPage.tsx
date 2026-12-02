@@ -772,10 +772,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                               {p.isActive !== false ? (
                                 <button
                                   type="button"
-                                  onClick={() => setConfirmStatusModal({ product: p, newStatus: false })}
-                                  title={t.prodDeactivateBtn}
+                                  disabled
+                                  title={
+                                    locale.startsWith('en')
+                                      ? 'Waiting for central EMS API to support is_active'
+                                      : 'รอ API กลางรองรับฟิลด์เปิด/ปิดใช้งานสินค้า (is_active)'
+                                  }
                                   aria-label={t.prodDeactivateBtn}
-                                  className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
+                                  className="p-1.5 bg-slate-50 border border-slate-200/80 rounded-lg text-slate-300 opacity-60 cursor-not-allowed"
                                 >
                                   <Ban className="w-4 h-4" />
                                 </button>
