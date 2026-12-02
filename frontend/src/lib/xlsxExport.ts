@@ -397,7 +397,10 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
     .map((ref) => `<mergeCell ref="${ref}"/>`)
     .join('')}</mergeCells>`;
 
-  const autoFilterXml = `<autoFilter ref="A${headerRowNum}:${lastCol}${lastDataRow}"/>`;
+  const autoFilterXml =
+    items.length > 0
+      ? `<autoFilter ref="A${headerRowNum}:${lastCol}${lastDataRow}"/>`
+      : '';
 
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -666,15 +669,17 @@ export function exportMovementsToXlsx(
     const inflow = q > 0 ? q : 0;
     const outflow = q < 0 ? Math.abs(q) : 0;
     const runningBal = Number(m.itemTotalRunningBalance ?? m.runningBalance ?? 0) || 0;
-    const dt = m.createdAt
-      ? new Date(m.createdAt).toLocaleString(isEn ? 'en-US' : 'th-TH', {
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : '-';
+    const parsedDt = m.createdAt ? new Date(m.createdAt) : null;
+    const dt =
+      parsedDt && !Number.isNaN(parsedDt.getTime())
+        ? parsedDt.toLocaleString(isEn ? 'en-US' : 'th-TH', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : m.createdAt || '-';
 
     const typeMeta = formatTypeLabel(m.movementType);
     const whRef = [m.warehouseName || 'Main Warehouse', m.referenceId]
@@ -713,8 +718,8 @@ export function exportMovementsToXlsx(
       cellStr(`E${r}`, '', STYLE.TOTAL_LABEL),
       cellStr(`F${r}`, '', STYLE.TOTAL_LABEL),
       cellStr(`G${r}`, totalLabel, STYLE.TOTAL_LABEL),
-      cellFormula(`H${r}`, `SUBTOTAL(9,H${firstDataRow}:H${lastDataRow})`, totalInflow, STYLE.TOTAL_QTY),
-      cellFormula(`I${r}`, `SUBTOTAL(9,I${firstDataRow}:I${lastDataRow})`, totalOutflow, STYLE.TOTAL_QTY),
+      cellFormula(`H${r}`, `SUBTOTAL(9,H${firstDataRow}:H${lastDataRow})`, Number(totalInflow.toFixed(3)), STYLE.TOTAL_QTY),
+      cellFormula(`I${r}`, `SUBTOTAL(9,I${firstDataRow}:I${lastDataRow})`, Number(totalOutflow.toFixed(3)), STYLE.TOTAL_QTY),
       cellStr(`J${r}`, '', STYLE.TOTAL_LABEL),
       cellStr(`K${r}`, '', STYLE.TOTAL_LABEL),
       cellStr(`L${r}`, '', STYLE.TOTAL_LABEL),

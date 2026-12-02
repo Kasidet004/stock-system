@@ -558,5 +558,49 @@ export interface RecordSaleResponse {
   };
 }
 
+export type InventoryRequestKind = 'requisition' | 'return' | 'sale';
+
+export interface InventoryRequestRecord {
+  id: string;
+  kind: InventoryRequestKind;
+  docNo: string;
+  actorName: string;
+  customerName?: string | null;
+  vesselName?: string | null;
+  status: 'pending' | 'approved' | 'rejected' | 'expired' | string;
+  createdAt: string;
+  expiresAt: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  evidenceImagePath: string | null;
+}
+
+export interface InventoryRequestLineItem {
+  id: string;
+  partId: string;
+  partName: string;
+  partNo: string;
+  quantity: string;
+  unitPriceSnapshot?: string | null;
+}
+
+export interface InventoryRequestDetail extends InventoryRequestRecord {
+  lines: InventoryRequestLineItem[];
+}
+
+export interface StockReservationRecord {
+  id: string;
+  sourceType: 'requisition' | 'sale' | string;
+  sourceLineId: string;
+  partId: string;
+  partName: string;
+  partNo: string;
+  lotId: string;
+  lotNo: string;
+  quantity: string;
+  status: 'active' | 'released' | 'consumed' | string;
+  createdAt: string;
+}
+
 
 

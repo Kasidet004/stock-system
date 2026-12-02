@@ -34,6 +34,8 @@ async function compressImageFile(file: File, maxDim = 1200, quality = 0.82): Pro
         resolve(file);
         return;
       }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
       canvas.toBlob(
         (blob) => {
@@ -73,8 +75,8 @@ export const AuthImage: React.FC<AuthImageProps> = ({ storageKey, alt, className
   useEffect(() => {
     let active = true;
     setFailed(false);
+    setSrc('');
     if (!storageKey) {
-      setSrc('');
       return;
     }
     api.fetchInventoryImageUrl(storageKey)
@@ -120,8 +122,16 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
   const { language } = useLanguage();
   const isEn = language === 'en';
   const inputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0];
@@ -137,16 +147,21 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
     setUploading(true);
     try {
       const compressed = await compressImageFile(rawFile);
+      if (!mountedRef.current) return;
       if (compressed.size > 5 * 1024 * 1024) {
         setError(isEn ? 'Image exceeds the 5 MB limit.' : 'ไฟล์รูปมีขนาดเกิน 5 MB');
         return;
       }
       const res = await api.uploadInventoryImage(compressed);
+      if (!mountedRef.current) return;
       onChange(res.storageKey);
     } catch (err) {
+      if (!mountedRef.current) return;
       setError(err instanceof Error ? err.message : isEn ? 'Upload failed' : 'อัปโหลดรูปไม่สำเร็จ');
     } finally {
-      setUploading(false);
+      if (mountedRef.current) {
+        setUploading(false);
+      }
     }
   };
 

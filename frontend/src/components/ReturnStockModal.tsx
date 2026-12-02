@@ -75,6 +75,8 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           } else {
             setSelectedReq(null);
             setSelectedReqId('');
+            setReturnerName('');
+            setReturnItemsState({});
           }
         })
         .catch((err) => setError(err instanceof Error ? err.message : t.returnErrLoadReqs))
@@ -134,6 +136,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successResult) return;
     if (!selectedReq) {
       setError(t.returnErrSelectReq);
       return;
@@ -190,10 +193,15 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     setError(null);
 
     try {
+      const parsedReturnDate = actualReturnDate ? new Date(`${actualReturnDate}T00:00:00`) : null;
+      const safeActualReturnDate =
+        parsedReturnDate && !Number.isNaN(parsedReturnDate.getTime())
+          ? parsedReturnDate.toISOString()
+          : undefined;
       const res = await api.recordReturn({
         requisitionId: selectedReq.id,
         returnerName: returnerName.trim(),
-        actualReturnDate: actualReturnDate ? new Date(actualReturnDate).toISOString() : undefined,
+        actualReturnDate: safeActualReturnDate,
         evidencePhotoUrl: evidencePhotoUrl.trim() || undefined,
         notes: notes.trim() || undefined,
         items: itemsToReturn,
@@ -231,7 +239,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   return createPortal(
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !submitting) onClose();
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
@@ -255,7 +263,8 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+            disabled={submitting}
+            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40"
           >
             <X className="w-5 h-5" />
           </button>
@@ -442,6 +451,9 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                       max={maxRemaining}
                                       step="any"
                                       value={state.quantity}
+                                      onKeyDown={(e) => {
+                                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                                      }}
                                       onChange={(e) => handleQuantityChange(item.id, e.target.value)}
                                       className={`w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums rounded-lg border focus:outline-none focus:ring-2 transition-all ${
                                         isOverRemaining

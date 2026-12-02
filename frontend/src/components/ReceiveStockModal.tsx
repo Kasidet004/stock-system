@@ -307,7 +307,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     ? createPortal(
       <div
         onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
+          if (e.target === e.currentTarget && !submitting && !showAddProductModal) onClose();
         }}
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
@@ -395,7 +395,8 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                       <button
                         type="button"
                         onClick={handleAutoGeneratePo}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/70 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                        disabled={submitting}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/70 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         title={t.receiveAutoPoTitle}
                       >
                         <Sparkles className="w-3 h-3" />

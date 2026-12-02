@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -72,11 +72,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   // Inline Lot Edit state inside Stock Detail Modal
   const [editingLotId, setEditingLotId] = useState<string | null>(null);
   const [lotEditSupplierId, setLotEditSupplierId] = useState<string>('');
+  const [lotEditSupplierName, setLotEditSupplierName] = useState<string | null>(null);
   const [lotEditNote, setLotEditNote] = useState<string>('');
   const [lotEditPoNo, setLotEditPoNo] = useState<string | null>(null);
   const [loadingLotEdit, setLoadingLotEdit] = useState(false);
   const [savingLotEdit, setSavingLotEdit] = useState(false);
   const [lotEditError, setLotEditError] = useState<string | null>(null);
+  const lotEditReqIdRef = useRef(0);
+  const detailReqIdRef = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [copiedSkuId, setCopiedSkuId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -128,18 +131,25 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, []);
 
   const handleStartEditLot = async (lotId: string) => {
+    const reqId = ++lotEditReqIdRef.current;
     setEditingLotId(lotId);
     setLotEditError(null);
+    setLotEditSupplierName(null);
     setLoadingLotEdit(true);
     try {
       const detail = await api.getLotDetail(lotId);
+      if (lotEditReqIdRef.current !== reqId) return;
       setLotEditSupplierId(detail.supplierId || '');
+      setLotEditSupplierName(detail.supplierName || null);
       setLotEditNote(detail.note || '');
       setLotEditPoNo(detail.poNumber);
     } catch (err) {
+      if (lotEditReqIdRef.current !== reqId) return;
       setLotEditError(err instanceof Error ? err.message : 'โหลดข้อมูล Lot ไม่สำเร็จ');
     } finally {
-      setLoadingLotEdit(false);
+      if (lotEditReqIdRef.current === reqId) {
+        setLoadingLotEdit(false);
+      }
     }
   };
 
@@ -275,6 +285,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   };
 
   const handleOpenStockDetail = async (product: Product) => {
+    const reqId = ++detailReqIdRef.current;
+    lotEditReqIdRef.current += 1;
+    setEditingLotId(null);
+    setLotEditError(null);
     setSelectedProduct(product);
     setModalTab('warehouses');
     setLoadingDetail(true);
@@ -284,20 +298,50 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         api.getProductStock(product.id),
         api.getStockMovements({ itemId: product.id, limit: 30 }),
       ]);
+      if (detailReqIdRef.current !== reqId) return;
       setStockDetail(detail);
       setMovements(movs.movements);
     } catch (err) {
+      if (detailReqIdRef.current !== reqId) return;
       console.error('Failed to load stock detail or movements', err);
     } finally {
-      setLoadingDetail(false);
+      if (detailReqIdRef.current === reqId) {
+        setLoadingDetail(false);
+      }
     }
   };
 
   const handleCloseDetail = () => {
+    detailReqIdRef.current += 1;
+    lotEditReqIdRef.current += 1;
     setSelectedProduct(null);
     setStockDetail(null);
     setMovements([]);
+    setEditingLotId(null);
+    setLotEditSupplierId('');
+    setLotEditSupplierName(null);
+    setLotEditNote('');
+    setLotEditPoNo(null);
+    setLotEditError(null);
+    setLoadingLotEdit(false);
   };
+
+  useEffect(() => {
+    if (!selectedProduct) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !savingLotEdit) {
+        if (editingLotId) {
+          lotEditReqIdRef.current += 1;
+          setEditingLotId(null);
+          setLotEditError(null);
+        } else {
+          handleCloseDetail();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedProduct, editingLotId, savingLotEdit]);
 
   const handleExport = async () => {
     try {
@@ -1134,7 +1178,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                                     <strong className="text-emerald-700">{lot.quantityOnHand}</strong>
                                   </span>
                                 </div>
-                                {!isEditingThis && (
+                                {!isEditingThis && hasPermission('inventory.update') && (
                                   <button
                                     type="button"
                                     onClick={() => void handleStartEditLot(lot.lotId)}
@@ -1177,6 +1221,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                                             <option value="">
                                               {locale.startsWith('en') ? '— No supplier —' : '— ไม่ระบุซัพพลายเออร์ —'}
                                             </option>
+                                            {lotEditSupplierId && !suppliers.some((s) => s.id === lotEditSupplierId) && (
+                                              <option value={lotEditSupplierId}>
+                                                {lotEditSupplierName || lotEditSupplierId.slice(0, 8)}
+                                              </option>
+                                            )}
                                             {suppliers.map((s) => (
                                               <option key={s.id} value={s.id}>
                                                 {s.name}

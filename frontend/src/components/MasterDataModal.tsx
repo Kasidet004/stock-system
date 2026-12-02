@@ -96,11 +96,18 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) onClose();
+      if (e.key === 'Escape' && !saving) {
+        if (editingId) {
+          setEditingId(null);
+          setError(null);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, saving, onClose]);
+  }, [isOpen, saving, editingId, onClose]);
 
   if (!isOpen) return null;
 
@@ -163,7 +170,11 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
   };
 
   const handleSaveEdit = async () => {
-    if (!editingId || !editName.trim()) return;
+    if (!editingId) return;
+    if (!editName.trim()) {
+      setError(isEn ? 'Name is required.' : 'กรุณาระบุชื่อ');
+      return;
+    }
     setError(null);
     setSuccessMsg(null);
     setSaving(true);
@@ -186,8 +197,8 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
         });
       }
       setEditingId(null);
-      setSuccessMsg(isEn ? 'Updated successfully.' : 'อัปเดตข้อมูลเรียบร้อยแล้ว');
       await loadAll();
+      setSuccessMsg(isEn ? 'Updated successfully.' : 'อัปเดตข้อมูลเรียบร้อยแล้ว');
       onUpdated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : isEn ? 'Failed to update' : 'ไม่สามารถแก้ไขข้อมูลได้');

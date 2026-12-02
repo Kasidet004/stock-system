@@ -108,7 +108,9 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectTab 
       const searchParams = queryIdx >= 0 ? new URLSearchParams(notif.link.slice(queryIdx + 1)) : null;
       const statusParam = searchParams?.get('status') || undefined;
 
-      if (notif.link.includes('adjustments')) {
+      if (notif.link.includes('requests')) {
+        onSelectTab('requests', '', undefined, statusParam || 'pending');
+      } else if (notif.link.includes('adjustments')) {
         onSelectTab('adjustments', '', undefined, statusParam || 'all');
       } else if (notif.link.includes('products')) {
         const validStockStatus =

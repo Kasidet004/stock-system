@@ -116,7 +116,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
     setPrintedAt(now.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }));
 
     const prevTitle = document.title;
-    const ymd = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
     document.title = `Cirrus_Marine_Dashboard_${chartPeriod}_${ymd}`;
 
     let restored = false;
@@ -130,7 +130,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
     requestAnimationFrame(() => {
       window.print();
-      setTimeout(restoreTitle, 1000);
+      window.setTimeout(restoreTitle, 60000);
     });
   };
 
@@ -970,7 +970,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
         <button
           onClick={handleExport}
-          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-between gap-4 cursor-pointer"
+          disabled={exporting}
+          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-between gap-4 cursor-pointer disabled:opacity-50"
         >
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-[#0B192C] group-hover:text-white group-hover:border-[#0B192C] transition-colors flex items-center justify-center shrink-0">

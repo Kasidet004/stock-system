@@ -6,6 +6,7 @@ import {
   Boxes,
   ArrowLeftRight,
   ClipboardList,
+  FileCheck2,
   BellRing,
   PackagePlus,
   PackageMinus,
@@ -45,7 +46,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onQuickAction,
 }) => {
   const { hasPermission } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [query, setQuery] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
@@ -99,6 +100,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const q = query.trim().toLowerCase();
     const list: PaletteEntry[] = [];
 
+    // Order MUST match visual sections order: product -> action -> nav
+    for (const prod of products) {
+      list.push({
+        key: `prod-${prod.id}`,
+        section: 'product',
+        label: prod.partName,
+        sublabel: [prod.partNo, prod.categoryName].filter(Boolean).join(' • '),
+        badge: `${prod.quantityAvailable ?? prod.quantityOnHand} ${prod.unitAbbreviation || ''}`.trim(),
+        icon: <Package className="w-4 h-4 text-slate-500" />,
+        onExecute: () => {
+          onClose();
+          onSelectTab('products', prod.partNo || prod.partName);
+        },
+      });
+    }
+
     if (hasPermission('inventory.create')) {
       const quickActions: PaletteEntry[] = [
         {
@@ -146,6 +163,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       { id: 'dashboard', label: t.navDashboard, icon: <LayoutDashboard className="w-4 h-4 text-sky-600" /> },
       { id: 'products', label: t.navProducts, icon: <Boxes className="w-4 h-4 text-sky-600" /> },
       { id: 'movements', label: t.navMovements, icon: <ArrowLeftRight className="w-4 h-4 text-sky-600" /> },
+      { id: 'requests', label: language === 'en' ? 'Stock Requests' : 'คำขอเบิก / อนุมัติ', icon: <FileCheck2 className="w-4 h-4 text-sky-600" /> },
       { id: 'adjustments', label: t.navAdjustments, icon: <ClipboardList className="w-4 h-4 text-sky-600" /> },
       { id: 'alerts', label: t.navAlerts, icon: <BellRing className="w-4 h-4 text-sky-600" /> },
     ];
@@ -165,23 +183,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }
     }
 
-    for (const prod of products) {
-      list.push({
-        key: `prod-${prod.id}`,
-        section: 'product',
-        label: prod.partName,
-        sublabel: [prod.partNo, prod.categoryName].filter(Boolean).join(' • '),
-        badge: `${prod.quantityAvailable ?? prod.quantityOnHand} ${prod.unitAbbreviation || ''}`.trim(),
-        icon: <Package className="w-4 h-4 text-slate-500" />,
-        onExecute: () => {
-          onClose();
-          onSelectTab('products', prod.partNo || prod.partName);
-        },
-      });
-    }
-
     return list;
-  }, [query, products, hasPermission, t, onClose, onQuickAction, onSelectTab]);
+  }, [query, products, hasPermission, t, language, onClose, onQuickAction, onSelectTab]);
 
   useEffect(() => {
     setSelectedIndex(0);

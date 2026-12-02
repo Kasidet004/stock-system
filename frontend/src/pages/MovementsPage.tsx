@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../lib/api';
 import { exportMovementsToXlsx } from '../lib/xlsxExport';
 import { useLanguage } from '../context/LanguageContext';
@@ -53,8 +53,11 @@ export const MovementsPage: React.FC = () => {
     api.getInventoryMeta().then(setMeta).catch(() => {});
   }, []);
 
+  const fetchReqIdRef = useRef(0);
+
   // Fetch Movements
   const fetchMovements = useCallback(async () => {
+    const reqId = ++fetchReqIdRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -69,29 +72,41 @@ export const MovementsPage: React.FC = () => {
         offset,
       });
 
+      if (fetchReqIdRef.current !== reqId) return;
       setMovements(res.movements);
       setTotalCount(res.total);
     } catch (err: unknown) {
+      if (fetchReqIdRef.current !== reqId) return;
       setError(err instanceof Error ? err.message : t.movErrLoad);
     } finally {
-      setLoading(false);
+      if (fetchReqIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
-  }, [page, pageSize, warehouseId, movementType, searchTerm, startDate, endDate]);
+  }, [page, pageSize, warehouseId, movementType, searchTerm, startDate, endDate, t.movErrLoad]);
 
   useEffect(() => {
-    fetchMovements();
-  }, [fetchMovements]);
+    const timer = window.setTimeout(() => {
+      void fetchMovements();
+    }, searchTerm ? 250 : 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchMovements, searchTerm]);
 
-  // Quick stats calculation from currently loaded movements
-  const totalInflow = movements
-    .filter((m) => Number(m.quantity) > 0)
-    .reduce((sum, m) => sum + Number(m.quantity), 0);
+  // Quick stats calculation from currently loaded movements (rounded to 3 decimals)
+  const roundQty = (n: number) => Math.round(n * 1000) / 1000;
+  const totalInflow = roundQty(
+    movements
+      .filter((m) => Number(m.quantity) > 0)
+      .reduce((sum, m) => sum + Number(m.quantity), 0),
+  );
 
-  const totalOutflow = movements
-    .filter((m) => Number(m.quantity) < 0)
-    .reduce((sum, m) => sum + Math.abs(Number(m.quantity)), 0);
+  const totalOutflow = roundQty(
+    movements
+      .filter((m) => Number(m.quantity) < 0)
+      .reduce((sum, m) => sum + Math.abs(Number(m.quantity)), 0),
+  );
 
-  const netChange = totalInflow - totalOutflow;
+  const netChange = roundQty(totalInflow - totalOutflow);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
@@ -110,6 +125,7 @@ export const MovementsPage: React.FC = () => {
   const formatDateTime = (dateStr: string) => {
     try {
       const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return dateStr || '-';
       return d.toLocaleDateString(language === 'th' ? 'th-TH' : 'en-US', {
         year: 'numeric',
         month: 'short',
@@ -118,7 +134,7 @@ export const MovementsPage: React.FC = () => {
         minute: '2-digit',
       });
     } catch {
-      return dateStr;
+      return dateStr || '-';
     }
   };
 
@@ -298,7 +314,9 @@ export const MovementsPage: React.FC = () => {
           <div>
             <div className="text-xs font-semibold text-slate-500">{t.movNetChange}</div>
             <div className={`text-xl font-bold font-mono tabular-nums mt-0.5 ${netChange >= 0 ? 'text-slate-900' : 'text-amber-600'}`}>
-              {netChange >= 0 ? `+${netChange.toLocaleString(locale)}` : netChange.toLocaleString(locale)}
+              {netChange >= 0
+                ? `+${netChange.toLocaleString(locale, { maximumFractionDigits: 3 })}`
+                : netChange.toLocaleString(locale, { maximumFractionDigits: 3 })}
             </div>
             <div className="text-[11px] text-slate-400">{t.movUnitText}</div>
           </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -64,11 +64,27 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   // Load metadata and populate form when modal opens
   useEffect(() => {
-    if (!isOpen || !product) return;
+    if (!isOpen || !product) {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      return;
+    }
 
+    let active = true;
     setError(null);
     setSuccessMessage(null);
     setShowNewUnitForm(false);
@@ -82,6 +98,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       api.getProductById(product.id).catch(() => null),
     ])
       .then(([m, detailedRes]) => {
+        if (!active) return;
         setMeta(m);
 
         const current = detailedRes?.product || product;
@@ -105,10 +122,17 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         });
       })
       .catch((err) => {
+        if (!active) return;
         console.error('Failed to load product details or metadata', err);
         setError(err instanceof Error ? err.message : t.prodErrLoadMeta);
       })
-      .finally(() => setLoadingMeta(false));
+      .finally(() => {
+        if (active) setLoadingMeta(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [isOpen, product]);
 
   // Close on Escape key
@@ -230,11 +254,12 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         unitSellPrice: Number(formData.unitSellPrice) || 0,
         reorderPoint: formData.reorderPoint !== '' ? Number(formData.reorderPoint) : null,
         isActive: formData.isActive,
-        imagePath: formData.imagePath || undefined,
+        imagePath: formData.imagePath,
       });
 
       setSuccessMessage(t.prodEditSuccess);
-      setTimeout(() => {
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
         onSuccess();
         onClose();
       }, 700);

@@ -32,6 +32,10 @@ import type {
   RecordReturnResponse,
   RecordSalePayload,
   RecordSaleResponse,
+  InventoryRequestKind,
+  InventoryRequestRecord,
+  InventoryRequestDetail,
+  StockReservationRecord,
 } from '../types';
 import { exportProductsToXlsx } from './xlsxExport';
 
@@ -44,10 +48,15 @@ let cachedCurrentUser: UserPrincipal | null = null;
 let lastFetchedNotificationIds: string[] = [];
 const imageObjectUrlCache = new Map<string, string>();
 
+function getReadNotifsStorageKey(): string {
+  const uid = cachedCurrentUser?.userId;
+  return uid ? `${READ_NOTIFS_KEY}_${uid}` : READ_NOTIFS_KEY;
+}
+
 function getLocalReadNotificationIds(): Set<string> {
   if (typeof window === 'undefined') return new Set();
   try {
-    const raw = localStorage.getItem(READ_NOTIFS_KEY);
+    const raw = localStorage.getItem(getReadNotifsStorageKey());
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? new Set(parsed.filter((x) => typeof x === 'string')) : new Set();
@@ -60,10 +69,24 @@ function saveLocalReadNotificationIds(ids: Set<string>) {
   if (typeof window === 'undefined') return;
   try {
     const arr = Array.from(ids).slice(-200);
-    localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(arr));
+    localStorage.setItem(getReadNotifsStorageKey(), JSON.stringify(arr));
   } catch {
     // Ignore storage quota errors
   }
+}
+
+function clearSessionCaches() {
+  lastFetchedNotificationIds = [];
+  if (typeof window !== 'undefined' && window.URL?.revokeObjectURL) {
+    for (const url of imageObjectUrlCache.values()) {
+      try {
+        window.URL.revokeObjectURL(url);
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+  }
+  imageObjectUrlCache.clear();
 }
 
 function normalizeNotificationType(raw: unknown): AppNotification['type'] {
@@ -86,6 +109,7 @@ function setAuthToken(token: string | null) {
   } else {
     localStorage.removeItem(TOKEN_KEY);
     cachedCurrentUser = null;
+    clearSessionCaches();
   }
 }
 
@@ -1568,22 +1592,105 @@ export const api = {
     const currentUserId = cachedCurrentUser?.userId || 'current';
     const nowIso = new Date().toISOString();
 
-    const [serverNotifRes, itemsRes, balancesRes, adjustmentsRes] = await Promise.allSettled([
+    const [serverNotifRes, itemsRes, balancesRes, adjustmentsRes, reqsRes, retsRes, salesRes] = await Promise.allSettled([
       request<any[]>('/overview/notifications'),
       request<any[]>('/inventory/items'),
       request<any[]>('/inventory/stock-balances'),
       request<any[]>('/inventory/stock-adjustments'),
+      request<any[]>('/inventory/requisitions'),
+      request<any[]>('/inventory/returns'),
+      request<any[]>('/inventory/sales'),
     ]);
 
     const smartAlerts: AppNotification[] = [];
 
+    // 0. Live Pending Inventory Requests Alerts (Requisitions / Returns / Sales)
+    const pendingReqs =
+      reqsRes.status === 'fulfilled' && Array.isArray(reqsRes.value)
+        ? reqsRes.value.filter((r: any) => String(r.status).toLowerCase() === 'pending')
+        : [];
+    const pendingRets =
+      retsRes.status === 'fulfilled' && Array.isArray(retsRes.value)
+        ? retsRes.value.filter((r: any) => String(r.status).toLowerCase() === 'pending')
+        : [];
+    const pendingSales =
+      salesRes.status === 'fulfilled' && Array.isArray(salesRes.value)
+        ? salesRes.value.filter((r: any) => String(r.status).toLowerCase() === 'pending')
+        : [];
+
+    if (pendingReqs.length > 0) {
+      const fingerprint = pendingReqs.map((r: any) => r.id).sort().join(',');
+      const id = `smart:pending-reqs:${fingerprint}`;
+      const preview = pendingReqs
+        .slice(0, 3)
+        .map((r: any) => r.requestedByName || `REQ-${String(r.id).slice(0, 6).toUpperCase()}`)
+        .join(', ');
+      const extra = pendingReqs.length > 3 ? ` และอีก ${pendingReqs.length - 3} ใบ` : '';
+      smartAlerts.push({
+        id,
+        userId: currentUserId,
+        moduleId: 'inventory',
+        title: `คำขอเบิกอะไหล่รออนุมัติ (${pendingReqs.length} รายการ)`,
+        message: `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติจ่ายของ`,
+        type: 'reminder',
+        isRead: readIds.has(id),
+        link: '/requests?status=pending',
+        createdAt: pendingReqs[0]?.createdAt || nowIso,
+      });
+    }
+
+    if (pendingRets.length > 0) {
+      const fingerprint = pendingRets.map((r: any) => r.id).sort().join(',');
+      const id = `smart:pending-rets:${fingerprint}`;
+      const preview = pendingRets
+        .slice(0, 3)
+        .map((r: any) => r.returnedByName || `RET-${String(r.id).slice(0, 6).toUpperCase()}`)
+        .join(', ');
+      const extra = pendingRets.length > 3 ? ` และอีก ${pendingRets.length - 3} ใบ` : '';
+      smartAlerts.push({
+        id,
+        userId: currentUserId,
+        moduleId: 'inventory',
+        title: `คำขอคืนพัสดุรออนุมัติ (${pendingRets.length} รายการ)`,
+        message: `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติรับคืน`,
+        type: 'reminder',
+        isRead: readIds.has(id),
+        link: '/requests?status=pending',
+        createdAt: pendingRets[0]?.createdAt || nowIso,
+      });
+    }
+
+    if (pendingSales.length > 0) {
+      const fingerprint = pendingSales.map((r: any) => r.id).sort().join(',');
+      const id = `smart:pending-sales:${fingerprint}`;
+      const preview = pendingSales
+        .slice(0, 3)
+        .map((r: any) => r.customerName || r.createdByName || `SAL-${String(r.id).slice(0, 6).toUpperCase()}`)
+        .join(', ');
+      const extra = pendingSales.length > 3 ? ` และอีก ${pendingSales.length - 3} ใบ` : '';
+      smartAlerts.push({
+        id,
+        userId: currentUserId,
+        moduleId: 'inventory',
+        title: `คำขอขายสินค้ารออนุมัติ (${pendingSales.length} รายการ)`,
+        message: `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติรายการขาย`,
+        type: 'reminder',
+        isRead: readIds.has(id),
+        link: '/requests?status=pending',
+        createdAt: pendingSales[0]?.createdAt || nowIso,
+      });
+    }
+
     // 1. Live Stock Smart Alerts (Out of stock & Low stock <= 5)
-    if (itemsRes.status === 'fulfilled' && Array.isArray(itemsRes.value)) {
+    // Require BOTH items and stock-balances to succeed so a transient balance outage never triggers false out-of-stock alerts
+    if (
+      itemsRes.status === 'fulfilled' &&
+      Array.isArray(itemsRes.value) &&
+      balancesRes.status === 'fulfilled' &&
+      Array.isArray(balancesRes.value)
+    ) {
       const items = itemsRes.value;
-      const balances =
-        balancesRes.status === 'fulfilled' && Array.isArray(balancesRes.value)
-          ? balancesRes.value
-          : [];
+      const balances = balancesRes.value;
       const balMap = new Map<string, number>();
       for (const b of balances) {
         const key = b.partId || b.itemId || b.id;
@@ -1791,7 +1898,7 @@ export const api = {
   ): Promise<InventoryUnitItem> {
     const body: Record<string, string> = {};
     if (payload.name !== undefined) body.name = payload.name.trim();
-    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim().toUpperCase();
+    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim();
     const res = await request<any>(`/inventory/units/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
@@ -1900,5 +2007,191 @@ export const api = {
     const objectUrl = window.URL.createObjectURL(blob);
     imageObjectUrlCache.set(storageKey, objectUrl);
     return objectUrl;
+  },
+
+  // Inventory Requests (Requisitions / Returns / Sales) & Stock Reservations
+  async listInventoryRequests(kind: InventoryRequestKind): Promise<InventoryRequestRecord[]> {
+    const endpoint =
+      kind === 'requisition'
+        ? '/inventory/requisitions'
+        : kind === 'return'
+        ? '/inventory/returns'
+        : '/inventory/sales';
+    const prefix = kind === 'requisition' ? 'REQ' : kind === 'return' ? 'RET' : 'SAL';
+
+    const list = await request<any[]>(endpoint);
+    if (!Array.isArray(list)) return [];
+
+    return list.map((r: any) => ({
+      id: String(r.id),
+      kind,
+      docNo: `${prefix}-${String(r.id).slice(0, 8).toUpperCase()}`,
+      actorName:
+        r.requestedByName ||
+        r.returnedByName ||
+        r.createdByName ||
+        r.customerName ||
+        '-',
+      customerName: r.customerName ?? null,
+      vesselName: r.vesselName ?? null,
+      status: String(r.status || 'pending').toLowerCase(),
+      createdAt: r.createdAt || new Date().toISOString(),
+      expiresAt: r.expiresAt ?? null,
+      reviewedByName: r.reviewedByName ?? null,
+      reviewedAt: r.reviewedAt ?? null,
+      evidenceImagePath: r.evidenceImagePath ?? null,
+    }));
+  },
+
+  async getInventoryRequestDetail(
+    kind: InventoryRequestKind,
+    id: string,
+  ): Promise<InventoryRequestDetail> {
+    const endpoint =
+      kind === 'requisition'
+        ? `/inventory/requisitions/${id}`
+        : kind === 'return'
+        ? `/inventory/returns/${id}`
+        : `/inventory/sales/${id}`;
+    const prefix = kind === 'requisition' ? 'REQ' : kind === 'return' ? 'RET' : 'SAL';
+
+    const [res, itemsRes] = await Promise.all([
+      request<any>(endpoint),
+      request<any[]>('/inventory/items').catch(() => []),
+    ]);
+
+    const itemMap = new Map<string, any>();
+    if (Array.isArray(itemsRes)) {
+      for (const it of itemsRes) itemMap.set(it.id, it);
+    }
+
+    const head = res?.requisition || res?.return || res?.sale || res;
+    const rawLines: any[] = Array.isArray(res?.lines) ? res.lines : [];
+
+    // For return requests, lines only contain requisitionLineId (no partId) — resolve via parent requisition
+    const reqLineMap = new Map<string, any>();
+    if (kind === 'return' && head?.requisitionId) {
+      try {
+        const parentReq = await request<any>(`/inventory/requisitions/${head.requisitionId}`);
+        const parentLines: any[] = Array.isArray(parentReq?.lines) ? parentReq.lines : [];
+        for (const pl of parentLines) {
+          if (pl?.id) reqLineMap.set(String(pl.id), pl);
+        }
+      } catch {
+        // Fallback cleanly if parent requisition cannot be fetched
+      }
+    }
+
+    return {
+      id: String(head.id || id),
+      kind,
+      docNo: `${prefix}-${String(head.id || id).slice(0, 8).toUpperCase()}`,
+      actorName:
+        head.requestedByName ||
+        head.returnedByName ||
+        head.createdByName ||
+        head.customerName ||
+        '-',
+      customerName: head.customerName ?? null,
+      vesselName: head.vesselName ?? null,
+      status: String(head.status || 'pending').toLowerCase(),
+      createdAt: head.createdAt || new Date().toISOString(),
+      expiresAt: head.expiresAt ?? null,
+      reviewedByName: head.reviewedByName ?? null,
+      reviewedAt: head.reviewedAt ?? null,
+      evidenceImagePath: head.evidenceImagePath ?? null,
+      lines: rawLines.map((l: any) => {
+        const reqLine = l.requisitionLineId ? reqLineMap.get(String(l.requisitionLineId)) : null;
+        const partId = String(l.partId || l.itemId || reqLine?.partId || reqLine?.itemId || l.requisitionLineId || '');
+        const it = itemMap.get(partId);
+        return {
+          id: String(l.id),
+          partId,
+          partName: l.description || it?.description || partId.slice(0, 8),
+          partNo: l.partCode || l.stockCode || it?.partCode || it?.stockCode || '-',
+          quantity: String(l.quantity ?? '0'),
+          unitPriceSnapshot:
+            l.unitPriceSnapshot ??
+            l.soldPrice ??
+            l.originalPrice ??
+            l.unitPrice ??
+            reqLine?.unitPriceSnapshot ??
+            null,
+        };
+      }),
+    };
+  },
+
+  async approveInventoryRequest(kind: InventoryRequestKind, id: string): Promise<void> {
+    const base =
+      kind === 'requisition'
+        ? '/inventory/requisitions'
+        : kind === 'return'
+        ? '/inventory/returns'
+        : '/inventory/sales';
+    await request<any>(`${base}/${id}/approve`, { method: 'POST' });
+  },
+
+  async rejectInventoryRequest(kind: InventoryRequestKind, id: string): Promise<void> {
+    const base =
+      kind === 'requisition'
+        ? '/inventory/requisitions'
+        : kind === 'return'
+        ? '/inventory/returns'
+        : '/inventory/sales';
+    await request<any>(`${base}/${id}/reject`, { method: 'POST' });
+  },
+
+  async listStockReservations(status?: string): Promise<StockReservationRecord[]> {
+    const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+    const [resList, itemsList, lotsList] = await Promise.all([
+      request<any[]>(`/stock-reservations${qs}`),
+      request<any[]>('/inventory/items').catch(() => []),
+      request<any[]>('/inventory/item-lots').catch(() => []),
+    ]);
+
+    if (!Array.isArray(resList)) return [];
+
+    const itemMap = new Map<string, any>();
+    if (Array.isArray(itemsList)) {
+      for (const it of itemsList) itemMap.set(it.id, it);
+    }
+    const lotMap = new Map<string, any>();
+    if (Array.isArray(lotsList)) {
+      for (const lot of lotsList) lotMap.set(lot.id, lot);
+    }
+
+    return resList.map((r: any) => {
+      const it = itemMap.get(r.partId);
+      const lot = lotMap.get(r.lotId);
+      return {
+        id: String(r.id),
+        sourceType: String(r.sourceType || 'requisition'),
+        sourceLineId: String(r.sourceLineId || ''),
+        partId: String(r.partId || ''),
+        partName: it?.description || String(r.partId || '').slice(0, 8),
+        partNo: it?.partCode || it?.stockCode || '-',
+        lotId: String(r.lotId || ''),
+        lotNo: lot?.lotNo || String(r.lotId || '').slice(0, 8),
+        quantity: String(r.quantity ?? '0'),
+        status: String(r.status || 'active').toLowerCase(),
+        createdAt: r.createdAt || new Date().toISOString(),
+      };
+    });
+  },
+
+  async getPendingRequestsCount(): Promise<number> {
+    const [reqs, rets, sales] = await Promise.allSettled([
+      request<any[]>('/inventory/requisitions'),
+      request<any[]>('/inventory/returns'),
+      request<any[]>('/inventory/sales'),
+    ]);
+    let count = 0;
+    for (const r of [reqs, rets, sales]) {
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+        count += r.value.filter((x: any) => String(x.status).toLowerCase() === 'pending').length;
+      }
+    }
+    return count;
   },
 };

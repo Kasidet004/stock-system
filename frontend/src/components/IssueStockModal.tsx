@@ -80,10 +80,13 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   // Set initial product when opened
   useEffect(() => {
     if (isOpen) {
+      let active = true;
       setError(null);
       setSuccessMessage(null);
       setRecipientName('');
       setReason('');
+      setExpectedReturnDate('');
+      setEvidencePhotoUrl('');
 
       const prod = preselectedProduct || (products.length > 0 ? products[0] : null);
       const initialRow: IssueItemRow = {
@@ -93,7 +96,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         productDetail: null,
         warehouseId: defaultWarehouseId || (meta?.warehouses[0]?.id || ''),
         quantity: '1',
-        loadingStock: false,
+        loadingStock: Boolean(prod?.id),
       };
 
       setItems([initialRow]);
@@ -102,6 +105,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       if (prod?.id) {
         api.getProductStock(prod.id)
           .then((detail) => {
+            if (!active) return;
             setItems((prev) =>
               prev.map((row) => {
                 if (row.productId === prod.id) {
@@ -111,14 +115,21 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                     if (withStock) whId = withStock.warehouseId;
                     else if (!whId) whId = detail.warehouses[0].warehouseId;
                   }
-                  return { ...row, productDetail: detail, warehouseId: whId };
+                  return { ...row, productDetail: detail, warehouseId: whId, loadingStock: false };
                 }
                 return row;
               }),
             );
           })
-          .catch((err) => console.error('Failed to load stock detail for item', err));
+          .catch((err) => {
+            if (!active) return;
+            console.error('Failed to load stock detail for item', err);
+            setItems((prev) => prev.map((row) => (row.productId === prod.id ? { ...row, loadingStock: false } : row)));
+          });
       }
+      return () => {
+        active = false;
+      };
     }
   }, [isOpen, preselectedProduct]);
 
@@ -221,6 +232,8 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   const resolveWarehouseId = (it: IssueItemRow): string =>
     it.warehouseId || it.productDetail?.warehouses[0]?.warehouseId || defaultWarehouseId || '';
 
+  const roundQty = (n: number) => Math.round(n * 1000) / 1000;
+
   // Sum requested quantities per (productId, warehouseId) to prevent duplicate rows from exceeding stock
   const requestedByKey = items.reduce<Record<string, number>>((acc, it) => {
     if (!it.productId) return acc;
@@ -228,13 +241,14 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     const qty = Number(it.quantity);
     if (!isNaN(qty) && qty > 0) {
       const key = `${it.productId}::${whId}`;
-      acc[key] = (acc[key] || 0) + qty;
+      acc[key] = roundQty((acc[key] || 0) + qty);
     }
     return acc;
   }, {});
 
   // Check if any item has quantity > available stock (including cumulative duplicate rows)
   const hasInvalidStock = items.some((it) => {
+    if (it.loadingStock) return false;
     const qty = Number(it.quantity);
     if (isNaN(qty) || qty <= 0) return true;
     if (!it.productId) return false;
@@ -246,7 +260,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     return available <= 0 || qty > available || totalRequested > available;
   });
 
-  const totalPieces = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
+  const totalPieces = roundQty(items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,11 +308,16 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
 
     setSubmitting(true);
     try {
+      const parsedReturnDate = expectedReturnDate ? new Date(`${expectedReturnDate}T00:00:00`) : null;
+      const safeExpectedReturnDate =
+        parsedReturnDate && !Number.isNaN(parsedReturnDate.getTime())
+          ? parsedReturnDate.toISOString()
+          : undefined;
       const payload = {
         borrowerName: recipientName.trim(),
         warehouseId: defaultWarehouseId || undefined,
         reason: reason.trim() || undefined,
-        expectedReturnDate: expectedReturnDate ? new Date(expectedReturnDate).toISOString() : undefined,
+        expectedReturnDate: safeExpectedReturnDate,
         evidencePhotoUrl: evidencePhotoUrl.trim() || undefined,
         items: items.map((it) => ({
           itemId: it.productId,
@@ -323,7 +342,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     ? createPortal(
       <div
         onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
+          if (e.target === e.currentTarget && !submitting) onClose();
         }}
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >

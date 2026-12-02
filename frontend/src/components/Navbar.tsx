@@ -16,13 +16,15 @@ import {
   X,
   ChevronRight,
   Search,
+  FileCheck2,
 } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 
-export type ActiveTab = 'dashboard' | 'products' | 'movements' | 'adjustments' | 'alerts';
+export type ActiveTab = 'dashboard' | 'products' | 'movements' | 'requests' | 'adjustments' | 'alerts';
 
 export interface SidebarBadges {
   lowStockCount?: number;
+  pendingRequests?: number;
   pendingAdjustments?: number;
 }
 
@@ -63,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   badges,
 }) => {
   const { user, logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const navGroups: Array<{
     title: string;
@@ -92,6 +94,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           badgeTone: 'amber',
         },
         { id: 'movements', label: t.navMovements, icon: <ArrowLeftRight className="w-[18px] h-[18px] shrink-0" /> },
+        {
+          id: 'requests',
+          label: language === 'en' ? 'Stock Requests' : 'คำขอเบิก / อนุมัติ',
+          icon: <FileCheck2 className="w-[18px] h-[18px] shrink-0" />,
+          badgeCount: badges?.pendingRequests,
+          badgeTone: 'amber',
+        },
         {
           id: 'adjustments',
           label: t.navAdjustments,
@@ -306,6 +315,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     dashboard: t.navDashboard,
     products: t.navProducts,
     movements: t.navMovements,
+    requests: language === 'en' ? 'Stock Requests' : 'คำขอเบิก / อนุมัติ',
     adjustments: t.navAdjustments,
     alerts: t.navAlerts,
   };

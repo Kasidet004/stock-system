@@ -112,10 +112,14 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
     const q = filterSearch.toLowerCase().trim();
     const matchesSearch =
       !q ||
-      item.adjustmentNo.toLowerCase().includes(q) ||
-      item.reason.toLowerCase().includes(q) ||
+      (item.adjustmentNo || '').toLowerCase().includes(q) ||
+      (item.reason || '').toLowerCase().includes(q) ||
       (item.creatorName && item.creatorName.toLowerCase().includes(q));
-    const matchesStatus = filterStatus === 'all' || item.status === filterStatus;
+    const matchesStatus =
+      filterStatus === 'all' ||
+      (filterStatus === 'expired'
+        ? item.status === 'expired' || isDraftExpired(item.status, item.createdAt)
+        : item.status === filterStatus);
     return matchesSearch && matchesStatus;
   });
 
@@ -775,7 +779,8 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {adjustment.lines.map((line) => {
-                    const removedNum = Math.abs(parseFloat(line.quantityRemoved ?? line.quantityAfter ?? '0'));
+                    const parsedRemoved = parseFloat(line.quantityRemoved || line.quantityAfter || '0');
+                    const removedNum = Number.isFinite(parsedRemoved) ? Math.abs(parsedRemoved) : 0;
                     return (
                       <tr key={line.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-6 py-4">

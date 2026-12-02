@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { MovementsPage } from './pages/MovementsPage';
+import { RequestsPage } from './pages/RequestsPage';
 import { AdjustmentsPage } from './pages/AdjustmentsPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -31,9 +32,13 @@ const MainLayout: React.FC = () => {
   const refreshBadges = useCallback(async () => {
     if (!user) return;
     try {
-      const stats = await api.getDashboardStats();
+      const [stats, pendingRequests] = await Promise.all([
+        api.getDashboardStats(),
+        api.getPendingRequestsCount().catch(() => 0),
+      ]);
       setBadges({
         lowStockCount: (stats.lowStockItems ?? 0) + (stats.outOfStockItems ?? 0),
+        pendingRequests,
         pendingAdjustments: stats.pendingAdjustments ?? 0,
       });
     } catch {
@@ -136,6 +141,13 @@ const MainLayout: React.FC = () => {
             />
           )}
           {activeTab === 'movements' && <MovementsPage />}
+          {activeTab === 'requests' && (
+            <RequestsPage
+              initialStatus={adjustmentFilterStatus}
+              filterNonce={filterNonce}
+              onStatusChanged={refreshBadges}
+            />
+          )}
           {activeTab === 'adjustments' && (
             <AdjustmentsPage
               initialFilterStatus={adjustmentFilterStatus}
