@@ -18,6 +18,7 @@ import {
   Hash,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
+import { ImageUploadField } from './ImageUploadField';
 
 export interface IssueItemRow {
   rowId: string;
@@ -467,16 +468,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                     <p className="text-[11px] text-slate-400 mt-1">{t.returnConsumedHint}</p>
                   </div>
                   <div>
-                    <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
-                      <span>{t.issuePhotoUrl}</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={t.issuePhotoUrlPlaceholder}
+                    <ImageUploadField
+                      label={t.issuePhotoUrl}
                       value={evidencePhotoUrl}
-                      onChange={(e) => setEvidencePhotoUrl(e.target.value)}
+                      onChange={setEvidencePhotoUrl}
                       disabled={submitting}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                     />
                   </div>
                 </div>

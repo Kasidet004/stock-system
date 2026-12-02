@@ -29,6 +29,8 @@ import {
   Ban,
   Copy,
   Check,
+  Database,
+  Layers,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
@@ -36,6 +38,8 @@ import { ReturnStockModal } from '../components/ReturnStockModal';
 import { SaleStockModal } from '../components/SaleStockModal';
 import { AddProductModal } from '../components/AddProductModal';
 import { EditProductModal } from '../components/EditProductModal';
+import { MasterDataModal } from '../components/MasterDataModal';
+import { AuthImage } from '../components/ImageUploadField';
 
 export interface ProductsPageProps {
   initialSearch?: string;
@@ -62,6 +66,17 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const [activeStatus, setActiveStatus] = useState<'all' | 'active' | 'inactive'>('active');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
   const [companies, setCompanies] = useState<{ id: string; name: string; code: string }[]>([]);
+  const [suppliers, setSuppliers] = useState<{ id: string; name: string; contactName?: string | null }[]>([]);
+  const [showMasterDataModal, setShowMasterDataModal] = useState(false);
+
+  // Inline Lot Edit state inside Stock Detail Modal
+  const [editingLotId, setEditingLotId] = useState<string | null>(null);
+  const [lotEditSupplierId, setLotEditSupplierId] = useState<string>('');
+  const [lotEditNote, setLotEditNote] = useState<string>('');
+  const [lotEditPoNo, setLotEditPoNo] = useState<string | null>(null);
+  const [loadingLotEdit, setLoadingLotEdit] = useState(false);
+  const [savingLotEdit, setSavingLotEdit] = useState(false);
+  const [lotEditError, setLotEditError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [copiedSkuId, setCopiedSkuId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -107,9 +122,50 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     api.getInventoryMeta()
       .then((m) => {
         if (m.companies) setCompanies(m.companies);
+        if (m.suppliers) setSuppliers(m.suppliers);
       })
       .catch((err) => console.error('Failed to load companies for filter', err));
   }, []);
+
+  const handleStartEditLot = async (lotId: string) => {
+    setEditingLotId(lotId);
+    setLotEditError(null);
+    setLoadingLotEdit(true);
+    try {
+      const detail = await api.getLotDetail(lotId);
+      setLotEditSupplierId(detail.supplierId || '');
+      setLotEditNote(detail.note || '');
+      setLotEditPoNo(detail.poNumber);
+    } catch (err) {
+      setLotEditError(err instanceof Error ? err.message : 'โหลดข้อมูล Lot ไม่สำเร็จ');
+    } finally {
+      setLoadingLotEdit(false);
+    }
+  };
+
+  const handleSaveLotEdit = async () => {
+    if (!editingLotId) return;
+    setSavingLotEdit(true);
+    setLotEditError(null);
+    try {
+      await api.updateLot(editingLotId, {
+        supplierId: lotEditSupplierId || null,
+        note: lotEditNote.trim() || null,
+      });
+      showToast({
+        type: 'success',
+        title: locale.startsWith('en') ? 'Lot updated' : 'อัปเดตข้อมูล Lot เรียบร้อยแล้ว',
+      });
+      setEditingLotId(null);
+      if (selectedProduct) {
+        void handleOpenStockDetail(selectedProduct);
+      }
+    } catch (err) {
+      setLotEditError(err instanceof Error ? err.message : 'บันทึกข้อมูล Lot ไม่สำเร็จ');
+    } finally {
+      setSavingLotEdit(false);
+    }
+  };
 
   const loadProducts = useCallback(async (
     query: string,
@@ -329,6 +385,18 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 <span>{t.prodBtnAdd}</span>
               </button>
             </>
+          )}
+
+          {hasPermission('inventory.update') && (
+            <button
+              type="button"
+              onClick={() => setShowMasterDataModal(true)}
+              className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/90 hover:border-sky-200 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all cursor-pointer"
+              title={locale.startsWith('en') ? 'Manage Brands, Categories & Units' : 'จัดการแบรนด์ หมวดหมู่ และหน่วยนับ'}
+            >
+              <Database className="w-4 h-4 text-sky-600" />
+              <span>{locale.startsWith('en') ? 'Master Data' : 'ข้อมูลหลัก'}</span>
+            </button>
           )}
 
           <button
@@ -956,6 +1024,32 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-6 flex-1">
+              {selectedProduct.imagePath && (
+                <div className="flex items-center gap-4 p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl">
+                  <AuthImage
+                    storageKey={selectedProduct.imagePath}
+                    alt={selectedProduct.partName}
+                    className="w-20 h-20 rounded-lg object-cover border border-slate-200 shrink-0"
+                  />
+                  <div className="text-xs text-slate-600 space-y-1 min-w-0">
+                    <div className="font-semibold text-slate-800 truncate">{selectedProduct.partName}</div>
+                    {selectedProduct.barcode && (
+                      <div className="font-mono text-[11px] text-slate-500">
+                        Stock Code: <span className="font-semibold text-slate-700">{selectedProduct.barcode}</span>
+                      </div>
+                    )}
+                    {selectedProduct.unitSellPrice !== null && selectedProduct.unitSellPrice !== undefined && (
+                      <div className="font-mono text-[11px] text-slate-500">
+                        {locale.startsWith('en') ? 'Unit Price:' : 'ราคาขาย:'}{' '}
+                        <span className="font-semibold text-slate-800">
+                          ฿{Number(selectedProduct.unitSellPrice).toLocaleString(locale, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {modalTab === 'warehouses' ? (
                 <div>
                   <div className="grid grid-cols-3 gap-3 mb-6">
@@ -1015,6 +1109,122 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           ))}
                         </tbody>
                       </table>
+                    </div>
+                  )}
+
+                  {/* Lot Breakdown + Inline Edit (PATCH /inventory/item-lots/:id) */}
+                  {stockDetail && stockDetail.warehouses.some((wh) => wh.lots && wh.lots.length > 0) && (
+                    <div className="mt-5 space-y-2.5">
+                      <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                        <Layers className="w-4 h-4 text-sky-600" />
+                        <span>{locale.startsWith('en') ? 'Stock Lots (Click edit to update supplier/note)' : 'รายการ Lot คงเหลือ (แก้ไขซัพพลายเออร์ / หมายเหตุได้)'}</span>
+                      </h4>
+                      <div className="border border-slate-200/80 rounded-xl divide-y divide-slate-100 overflow-hidden">
+                        {stockDetail.warehouses.flatMap((wh) => wh.lots || []).map((lot) => {
+                          const isEditingThis = editingLotId === lot.lotId;
+                          return (
+                            <div key={lot.lotId} className="p-3 bg-white hover:bg-slate-50/50 space-y-2.5">
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="font-mono font-bold text-slate-800 px-2 py-0.5 rounded bg-slate-100 border border-slate-200/70">
+                                    {lot.lotNumber || lot.lotId.slice(0, 8)}
+                                  </span>
+                                  <span className="text-slate-500 font-mono tabular-nums">
+                                    {locale.startsWith('en') ? 'Balance:' : 'คงเหลือ:'}{' '}
+                                    <strong className="text-emerald-700">{lot.quantityOnHand}</strong>
+                                  </span>
+                                </div>
+                                {!isEditingThis && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleStartEditLot(lot.lotId)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 transition-colors cursor-pointer"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                    <span>{locale.startsWith('en') ? 'Edit Lot' : 'แก้ไข Lot'}</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              {isEditingThis && (
+                                <div className="p-3 bg-slate-50 border border-sky-200/80 rounded-lg space-y-2.5">
+                                  {loadingLotEdit ? (
+                                    <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-600" />
+                                      <span>{t.loading}</span>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      {lotEditError && (
+                                        <div className="text-xs text-rose-600 font-medium">{lotEditError}</div>
+                                      )}
+                                      {lotEditPoNo && (
+                                        <div className="text-[11px] text-slate-500 font-mono">
+                                          PO: <strong className="text-slate-700">{lotEditPoNo}</strong>
+                                        </div>
+                                      )}
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <div>
+                                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                            {locale.startsWith('en') ? 'Supplier' : 'ซัพพลายเออร์'}
+                                          </label>
+                                          <select
+                                            value={lotEditSupplierId}
+                                            onChange={(e) => setLotEditSupplierId(e.target.value)}
+                                            disabled={savingLotEdit}
+                                            className="w-full h-8 px-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500"
+                                          >
+                                            <option value="">
+                                              {locale.startsWith('en') ? '— No supplier —' : '— ไม่ระบุซัพพลายเออร์ —'}
+                                            </option>
+                                            {suppliers.map((s) => (
+                                              <option key={s.id} value={s.id}>
+                                                {s.name}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </div>
+                                        <div>
+                                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                            {locale.startsWith('en') ? 'Note' : 'หมายเหตุ Lot'}
+                                          </label>
+                                          <input
+                                            type="text"
+                                            value={lotEditNote}
+                                            onChange={(e) => setLotEditNote(e.target.value)}
+                                            disabled={savingLotEdit}
+                                            placeholder={locale.startsWith('en') ? 'Optional note...' : 'หมายเหตุเพิ่มเติม...'}
+                                            className="w-full h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500"
+                                          />
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center justify-end gap-2 pt-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingLotId(null)}
+                                          disabled={savingLotEdit}
+                                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-100 cursor-pointer"
+                                        >
+                                          {t.cancel}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleSaveLotEdit()}
+                                          disabled={savingLotEdit}
+                                          className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                        >
+                                          {savingLotEdit && <RefreshCw className="w-3 h-3 animate-spin" />}
+                                          <span>{t.save}</span>
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1095,6 +1305,15 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         </div>,
         document.body,
       )}
+
+      {/* Master Data Modal (Brands, Categories, Units) */}
+      <MasterDataModal
+        isOpen={showMasterDataModal}
+        onClose={() => setShowMasterDataModal(false)}
+        onUpdated={() => {
+          loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
+        }}
+      />
 
       {/* Standalone Add Product Modal */}
       <AddProductModal

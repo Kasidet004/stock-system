@@ -165,33 +165,33 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn print:space-y-2.5">
+    <div className="space-y-6 animate-fadeIn print:px-5 print:py-2 print:space-y-2">
       {/* Print-Only Executive Report Header */}
-      <div className="hidden print:flex items-center justify-between pb-2 mb-0 border-b-2 border-[#0B192C]">
+      <div className="hidden print:flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#0B192C] text-white">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#0B192C] text-sky-400 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0">
             <Anchor className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[10px] font-bold tracking-widest uppercase text-slate-500">
+            <div className="text-[9px] font-bold tracking-widest uppercase text-sky-300">
               CIRRUS MARINE • {t.dashFleetBanner}
             </div>
-            <h1 className="text-base font-bold text-slate-900 font-display leading-tight">
+            <h1 className="text-base font-bold text-white font-display leading-tight mt-0.5">
               {t.dashPdfReportTitle}
             </h1>
           </div>
         </div>
-        <div className="text-right text-[10px] leading-snug text-slate-600 space-y-0.5 tabular-nums">
+        <div className="text-right text-[10px] leading-snug text-slate-300 space-y-0.5 tabular-nums">
           <div>
-            <span className="font-semibold text-slate-800">{t.dashPdfGeneratedAt}:</span>{' '}
+            <span className="font-semibold text-white">{t.dashPdfGeneratedAt}:</span>{' '}
             {printedAt || new Date().toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
           </div>
           <div>
-            <span className="font-semibold text-slate-800">{t.dashPdfGeneratedBy}:</span>{' '}
+            <span className="font-semibold text-white">{t.dashPdfGeneratedBy}:</span>{' '}
             {user?.name || user?.email || '-'}
           </div>
           <div>
-            <span className="font-semibold text-slate-800">{t.dashPdfChartPeriod}:</span>{' '}
+            <span className="font-semibold text-white">{t.dashPdfChartPeriod}:</span>{' '}
             {activePeriodLabel}
           </div>
         </div>
@@ -567,7 +567,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 </div>
 
                 {/* Movement Bars */}
-                <div className="pt-12 overflow-x-auto overflow-y-hidden print:pt-3 print:overflow-visible">
+                <div className="pt-12 overflow-x-auto overflow-y-hidden print:pt-3.5 print:overflow-visible">
                   {(() => {
                     const rawMax = Math.max(
                       ...activeChartData.flatMap((d) => [d.receipts, d.issues]),
@@ -709,7 +709,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
               return (
                 <div>
-                  <div className="py-5 flex flex-col items-center justify-center relative print:py-1.5">
+                  <div className="py-5 flex flex-col items-center justify-center relative print:py-1">
                     <svg className="w-40 h-40 transform -rotate-90 print:w-24 print:h-24" viewBox="0 0 100 100">
                       <circle cx="50" cy="50" r="40" fill="transparent" stroke="#F1F5F9" strokeWidth="11" />
                       {normal > 0 && (
@@ -752,9 +752,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                         />
                       )}
                     </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                      <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums print:text-base">{total}</span>
-                      <span className="text-[11px] font-medium text-slate-400 print:text-[9px]">{t.dashTotalProducts}</span>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+                      <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums print:text-base leading-none">{total}</span>
+                      <span className="text-[11px] font-medium text-slate-400 mt-1 max-w-[92px] leading-tight print:text-[7.5px] print:max-w-[58px] print:mt-0.5">{t.dashTotalProducts}</span>
                     </div>
                   </div>
 
@@ -1079,9 +1079,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       </div>
 
       {/* Print-Only Report Footer */}
-      <div className="hidden print:flex items-center justify-between pt-2 border-t border-slate-200 text-[9px] text-slate-500">
-        <span>{t.dashPdfFooterNote}</span>
-        <span>© {new Date().getFullYear()} Cirrus Marine Co., Ltd.</span>
+      <div className="hidden print:flex items-end justify-between pt-2 mt-0 border-t border-slate-200 text-[9px] text-slate-500">
+        <div className="space-y-0.5">
+          <div className="font-semibold text-slate-700">{t.dashPdfFooterNote}</div>
+          <div>© {new Date().getFullYear()} Cirrus Marine Co., Ltd. • Confidential Internal Inventory Report</div>
+        </div>
+        <div className="flex items-center gap-8 text-center text-slate-600">
+          <div>
+            <div className="w-32 border-b border-slate-300 mb-1" />
+            <span>{locale.startsWith('en') ? 'Prepared By' : 'ผู้จัดทำรายงาน'}</span>
+          </div>
+          <div>
+            <div className="w-32 border-b border-slate-300 mb-1" />
+            <span>{locale.startsWith('en') ? 'Reviewed / Approved By' : 'ผู้ตรวจสอบ / ผู้อนุมัติ'}</span>
+          </div>
+        </div>
       </div>
 
       <IssueStockModal

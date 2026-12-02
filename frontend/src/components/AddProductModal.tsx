@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
+import { ImageUploadField } from './ImageUploadField';
 import type { InventoryMetadata } from '../types';
 import {
   X,
@@ -52,6 +53,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     unitCost: '',
     unitSellPrice: '',
     reorderPoint: '',
+    imagePath: '',
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -76,6 +78,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         unitCost: '',
         unitSellPrice: '',
         reorderPoint: '',
+        imagePath: '',
       });
 
       api.getInventoryMeta()
@@ -184,6 +187,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         unitCost: Number(formData.unitCost) || 0,
         unitSellPrice: Number(formData.unitSellPrice) || 0,
         reorderPoint: formData.reorderPoint !== '' ? Number(formData.reorderPoint) : null,
+        imagePath: formData.imagePath || null,
         initialStock: 0,
         warehouseId: null,
       });
@@ -475,6 +479,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     />
                   </div>
                 </div>
+
+                {/* Product Image Upload */}
+                <ImageUploadField
+                  label={isEn ? 'Product Image (Optional)' : 'รูปภาพสินค้า (ไม่บังคับ)'}
+                  value={formData.imagePath}
+                  onChange={(storageKey) => setFormData({ ...formData, imagePath: storageKey })}
+                  disabled={submitting}
+                  hint={
+                    isEn
+                      ? 'Auto-compressed before upload (JPG, PNG, WebP, max 5 MB)'
+                      : 'ย่อขนาดอัตโนมัติก่อนอัปโหลด (JPG, PNG, WebP สูงสุด 5 MB)'
+                  }
+                />
 
                 {/* Informative Guidance Banner (No initial stock) */}
                 <div className="p-3.5 bg-sky-50/60 border border-sky-200/70 rounded-xl flex items-start gap-2.5 text-xs text-sky-800">

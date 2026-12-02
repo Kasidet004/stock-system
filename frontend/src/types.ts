@@ -30,6 +30,7 @@ export interface Product {
   isActive?: boolean;
   unitCost?: string | number | null;
   unitSellPrice?: string | number | null;
+  imagePath?: string | null;
   quantityOnHand: string;
   quantityReserved: string;
   quantityAvailable: string;
@@ -48,6 +49,7 @@ export interface UpdateProductPayload {
   unitSellPrice?: number;
   reorderPoint?: number | null;
   isActive?: boolean;
+  imagePath?: string | null;
 }
 
 export interface UpdateProductResponse {
@@ -240,6 +242,7 @@ export interface InventoryCategoryItem {
   id: string;
   name: string;
   code: string;
+  abbreviation?: string;
 }
 
 export interface InventoryUnitItem {
@@ -251,6 +254,7 @@ export interface InventoryUnitItem {
 export interface InventoryBrandItem {
   id: string;
   name: string;
+  abbreviation?: string;
 }
 
 export interface InventoryWarehouseItem {
@@ -298,6 +302,7 @@ export interface CreateProductPayload {
   reorderPoint?: number | null;
   initialStock?: number;
   warehouseId?: string | null;
+  imagePath?: string | null;
 }
 
 export interface CreateProductResponse {

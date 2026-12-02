@@ -13,6 +13,8 @@ import type {
   CreateProductResponse,
   UpdateProductPayload,
   UpdateProductResponse,
+  InventoryBrandItem,
+  InventoryCategoryItem,
   InventoryUnitItem,
   StockIssuePayload,
   StockIssueResponse,
@@ -40,6 +42,7 @@ const READ_NOTIFS_KEY = 'cirrus_read_notifications';
 export const AUTH_EXPIRED_EVENT = 'cirrus:auth-expired';
 let cachedCurrentUser: UserPrincipal | null = null;
 let lastFetchedNotificationIds: string[] = [];
+const imageObjectUrlCache = new Map<string, string>();
 
 function getLocalReadNotificationIds(): Set<string> {
   if (typeof window === 'undefined') return new Set();
@@ -415,6 +418,7 @@ export const api = {
         isActive: true,
         unitCost: null,
         unitSellPrice: item.unitPrice ?? null,
+        imagePath: item.imagePath ?? null,
         quantityOnHand: onHand,
         quantityReserved: reserved,
         quantityAvailable: available,
@@ -548,10 +552,12 @@ export const api = {
         id: c.id,
         name: c.name,
         code: c.code || '',
+        abbreviation: c.abbreviation || '',
       })),
       brands: brandsList.map((b) => ({
         id: b.id,
         name: b.name,
+        abbreviation: b.abbreviation || '',
       })),
       units: unitsList.map((u) => ({
         id: u.id,
@@ -590,6 +596,7 @@ export const api = {
       companyId: payload.companyId,
       unitPrice: Number(payload.unitSellPrice || 0),
       returnPolicy: payload.returnPolicy || 'none',
+      ...(payload.imagePath ? { imagePath: payload.imagePath } : {}),
       createdBy,
     };
 
@@ -636,6 +643,7 @@ export const api = {
         isActive: true,
         unitCost: null,
         unitSellPrice: item.unitPrice ?? null,
+        imagePath: item.imagePath ?? null,
         quantityOnHand: balance?.balance ?? '0',
         quantityReserved: balance?.reserved ?? '0',
         quantityAvailable: balance?.available ?? '0',
@@ -658,6 +666,7 @@ export const api = {
     if (payload.categoryId) body.categoryId = payload.categoryId;
     if (payload.unitId) body.unitId = payload.unitId;
     if (payload.brandId) body.brandId = payload.brandId;
+    if (payload.imagePath !== undefined && payload.imagePath !== null) body.imagePath = payload.imagePath;
     if (payload.unitSellPrice !== undefined) body.unitPrice = Number(payload.unitSellPrice);
     if (payload.returnPolicy !== undefined) body.returnPolicy = payload.returnPolicy;
 
@@ -1707,5 +1716,189 @@ export const api = {
       lastFetchedNotificationIds.forEach((id) => readIds.add(id));
     }
     saveLocalReadNotificationIds(readIds);
+  },
+
+  // Master Data CRUD (Brands, Categories, Units)
+  async createBrand(payload: { name: string; abbreviation: string }): Promise<InventoryBrandItem> {
+    const res = await request<any>('/inventory/brands', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name.trim(),
+        abbreviation: payload.abbreviation.trim().toUpperCase(),
+      }),
+    });
+    return { id: res.id, name: res.name, abbreviation: res.abbreviation || '' };
+  },
+
+  async updateBrand(
+    id: string,
+    payload: { name?: string; abbreviation?: string },
+  ): Promise<InventoryBrandItem> {
+    const body: Record<string, string> = {};
+    if (payload.name !== undefined) body.name = payload.name.trim();
+    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim().toUpperCase();
+    const res = await request<any>(`/inventory/brands/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+    return { id: res.id, name: res.name, abbreviation: res.abbreviation || '' };
+  },
+
+  async createCategory(payload: {
+    name: string;
+    abbreviation: string;
+    code: string;
+  }): Promise<InventoryCategoryItem> {
+    const res = await request<any>('/inventory/item-categories', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name.trim(),
+        abbreviation: payload.abbreviation.trim().toUpperCase(),
+        code: payload.code.trim().toUpperCase(),
+      }),
+    });
+    return {
+      id: res.id,
+      name: res.name,
+      code: res.code || '',
+      abbreviation: res.abbreviation || '',
+    };
+  },
+
+  async updateCategory(
+    id: string,
+    payload: { name?: string; abbreviation?: string; code?: string },
+  ): Promise<InventoryCategoryItem> {
+    const body: Record<string, string> = {};
+    if (payload.name !== undefined) body.name = payload.name.trim();
+    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim().toUpperCase();
+    if (payload.code !== undefined) body.code = payload.code.trim().toUpperCase();
+    const res = await request<any>(`/inventory/item-categories/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+    return {
+      id: res.id,
+      name: res.name,
+      code: res.code || '',
+      abbreviation: res.abbreviation || '',
+    };
+  },
+
+  async updateUnit(
+    id: string,
+    payload: { name?: string; abbreviation?: string },
+  ): Promise<InventoryUnitItem> {
+    const body: Record<string, string> = {};
+    if (payload.name !== undefined) body.name = payload.name.trim();
+    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim().toUpperCase();
+    const res = await request<any>(`/inventory/units/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+    return {
+      id: res.id,
+      name: res.name,
+      abbreviation: res.abbreviation || res.name,
+    };
+  },
+
+  // Lot Detail & Update (PATCH /inventory/item-lots/:id — accepts only supplierId & note)
+  async getLotDetail(lotId: string): Promise<{
+    id: string;
+    lotNo: string;
+    poNumber: string | null;
+    supplierId: string | null;
+    supplierName: string | null;
+    note: string | null;
+    receivedAt: string | null;
+  }> {
+    const res = await request<any>(`/inventory/item-lots/${lotId}`);
+    const lot = res?.lot || res;
+    return {
+      id: lot.id,
+      lotNo: lot.lotNo || lot.lotNumber || '',
+      poNumber: lot.poNumber ?? null,
+      supplierId: lot.supplierId ?? null,
+      supplierName: lot.supplierName ?? null,
+      note: lot.note ?? null,
+      receivedAt: lot.receivedAt ?? lot.createdAt ?? null,
+    };
+  },
+
+  async updateLot(
+    lotId: string,
+    payload: { supplierId?: string | null; note?: string | null },
+  ): Promise<void> {
+    const body: Record<string, string | null> = {};
+    if (payload.supplierId !== undefined) body.supplierId = payload.supplierId || null;
+    if (payload.note !== undefined) body.note = payload.note ? payload.note.trim() : null;
+    await request<any>(`/inventory/item-lots/${lotId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+
+  // Inventory Image Upload & Authenticated Retrieval (/inventory/uploads)
+  async uploadInventoryImage(file: File): Promise<{ storageKey: string }> {
+    const token = getAuthToken();
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const headers = new Headers();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const response = await fetch(`${API_BASE}/inventory/uploads`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (response.status === 401) {
+      const hadToken = Boolean(token);
+      setAuthToken(null);
+      if (hadToken && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+      }
+    }
+
+    if (!response.ok) {
+      let msg = `Upload failed (${response.status})`;
+      try {
+        const err = await response.json();
+        if (err?.message) msg = Array.isArray(err.message) ? err.message.join(', ') : String(err.message);
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+
+    return response.json();
+  },
+
+  async fetchInventoryImageUrl(storageKey: string): Promise<string> {
+    if (!storageKey) return '';
+    if (/^https?:\/\//i.test(storageKey)) return storageKey;
+
+    const cached = imageObjectUrlCache.get(storageKey);
+    if (cached) return cached;
+
+    const token = getAuthToken();
+    const headers = new Headers();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const cleanKey = storageKey.replace(/^\/+/, '');
+    const response = await fetch(`${API_BASE}/inventory/uploads/${cleanKey}`, { headers });
+    if (!response.ok) {
+      throw new Error(`Failed to load image (${response.status})`);
+    }
+    const blob = await response.blob();
+    const objectUrl = window.URL.createObjectURL(blob);
+    imageObjectUrlCache.set(storageKey, objectUrl);
+    return objectUrl;
   },
 };

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
+import { ImageUploadField } from './ImageUploadField';
 import type { Product, InventoryMetadata, InventoryUnitItem } from '../types';
 import {
   X,
@@ -48,6 +49,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     unitSellPrice: '0',
     reorderPoint: '',
     isActive: true,
+    imagePath: '',
   });
 
   const [originalUnitId, setOriginalUnitId] = useState<string>('');
@@ -99,6 +101,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           unitSellPrice: current.unitSellPrice !== undefined && current.unitSellPrice !== null ? String(current.unitSellPrice) : '0',
           reorderPoint: current.reorderPoint !== null && current.reorderPoint !== undefined ? String(current.reorderPoint) : '',
           isActive: current.isActive !== false,
+          imagePath: current.imagePath || '',
         });
       })
       .catch((err) => {
@@ -227,6 +230,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         unitSellPrice: Number(formData.unitSellPrice) || 0,
         reorderPoint: formData.reorderPoint !== '' ? Number(formData.reorderPoint) : null,
         isActive: formData.isActive,
+        imagePath: formData.imagePath || undefined,
       });
 
       setSuccessMessage(t.prodEditSuccess);
@@ -644,6 +648,19 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                     />
                   </div>
                 </div>
+
+                {/* Product Image Upload */}
+                <ImageUploadField
+                  label={isEn ? 'Product Image (Optional)' : 'รูปภาพสินค้า (ไม่บังคับ)'}
+                  value={formData.imagePath}
+                  onChange={(storageKey) => setFormData({ ...formData, imagePath: storageKey })}
+                  disabled={submitting}
+                  hint={
+                    isEn
+                      ? 'Auto-compressed before upload (JPG, PNG, WebP, max 5 MB)'
+                      : 'ย่อขนาดอัตโนมัติก่อนอัปโหลด (JPG, PNG, WebP สูงสุด 5 MB)'
+                  }
+                />
 
                 {/* Active / Inactive Status Toggle (disabled until central API supports is_active) */}
                 <div className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl flex items-center justify-between opacity-75">

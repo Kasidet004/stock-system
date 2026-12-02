@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
+import { ImageUploadField } from './ImageUploadField';
 import type { PendingRequisitionSummary } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -11,7 +12,6 @@ import {
   Calendar,
   User,
   Clock,
-  Camera,
   Layers,
   FileCheck2,
 } from 'lucide-react';
@@ -513,17 +513,12 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="flex items-center gap-1.5 h-5 text-xs font-semibold text-slate-700">
-                    <Camera className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{t.returnEvidencePhoto}</span>
-                  </label>
-                  <input
-                    type="text"
+                <div>
+                  <ImageUploadField
+                    label={t.returnEvidencePhoto}
                     value={evidencePhotoUrl}
-                    onChange={(e) => setEvidencePhotoUrl(e.target.value)}
-                    placeholder={t.returnEvidencePlaceholder}
-                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 placeholder-slate-400 transition-all"
+                    onChange={setEvidencePhotoUrl}
+                    disabled={submitting}
                   />
                 </div>
                 <div className="space-y-1.5">
