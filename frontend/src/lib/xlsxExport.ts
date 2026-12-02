@@ -1,4 +1,4 @@
-import type { Product } from '../types';
+import type { Product, StockMovementItem } from '../types';
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -21,7 +21,9 @@ function crc32(bytes: Uint8Array): number {
 }
 
 function escapeXml(val: string): string {
+  // Strip XML 1.0 illegal control characters before escaping
   return val
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -529,5 +531,339 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.URL.revokeObjectURL(url);
+  setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+}
+
+function cellStr(ref: string, val: string, style: number): string {
+  return `<c r="${ref}" t="inlineStr" s="${style}"><is><t>${escapeXml(val)}</t></is></c>`;
+}
+
+function cellNum(ref: string, val: number, style: number): string {
+  const safe = Number.isFinite(val) ? val : 0;
+  return `<c r="${ref}" s="${style}"><v>${safe}</v></c>`;
+}
+
+function cellFormula(ref: string, formula: string, cached: number, style: number): string {
+  const safe = Number.isFinite(cached) ? cached : 0;
+  return `<c r="${ref}" s="${style}"><f>${escapeXml(formula)}</f><v>${safe}</v></c>`;
+}
+
+/**
+ * Generate and trigger browser download of a styled, filterable .xlsx Stock Movement (In/Out) report.
+ */
+export function exportMovementsToXlsx(
+  movements: StockMovementItem[],
+  filename: string,
+  options: { isEn: boolean; filterSummary?: string },
+): void {
+  const { isEn, filterSummary } = options;
+
+  const headers = isEn
+    ? [
+        'No.',
+        'Date & Time',
+        'Movement Type',
+        'Part No.',
+        'Item Name',
+        'Category',
+        'Warehouse / Lot',
+        'Inflow (+)',
+        'Outflow (-)',
+        'Running Balance',
+        'Performed By',
+        'Notes',
+      ]
+    : [
+        'ลำดับ',
+        'วันที่-เวลา',
+        'ประเภทรายการ',
+        'รหัสสินค้า',
+        'ชื่อรายการสินค้า',
+        'หมวดหมู่',
+        'คลัง / Lot',
+        'รับเข้า (+)',
+        'จ่ายออก (-)',
+        'ยอดคงเหลือสะสม',
+        'ผู้ทำรายการ',
+        'หมายเหตุ',
+      ];
+
+  const colWidths = [8, 20, 18, 18, 34, 22, 22, 15, 15, 16, 20, 34];
+  const lastCol = colLetter(headers.length - 1); // 'L'
+
+  let totalInflow = 0;
+  let totalOutflow = 0;
+
+  for (const m of movements) {
+    const q = Number(m.quantity || 0) || 0;
+    if (q > 0) totalInflow += q;
+    else if (q < 0) totalOutflow += Math.abs(q);
+  }
+
+  const now = new Date();
+  const exportTimestamp = now.toLocaleString(isEn ? 'en-US' : 'th-TH', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const bannerTitle = isEn
+    ? 'CIRRUS MARINE — STOCK MOVEMENT REPORT (INFLOW / OUTFLOW)'
+    : 'CIRRUS MARINE — รายงานความเคลื่อนไหวสต็อกสินค้า (รับเข้า–จ่ายออก)';
+
+  const filterNote = filterSummary ? `  |  ${filterSummary}` : '';
+  const subtitleText = isEn
+    ? `Exported: ${exportTimestamp}  |  Records: ${movements.length}  |  Inflow: +${totalInflow.toLocaleString('en-US', { maximumFractionDigits: 3 })}  |  Outflow: -${totalOutflow.toLocaleString('en-US', { maximumFractionDigits: 3 })}${filterNote}`
+    : `ส่งออกเมื่อ: ${exportTimestamp}  |  ทั้งหมด: ${movements.length} รายการ  |  รับเข้า: +${totalInflow.toLocaleString('th-TH', { maximumFractionDigits: 3 })}  |  จ่ายออก: -${totalOutflow.toLocaleString('th-TH', { maximumFractionDigits: 3 })}${filterNote}`;
+
+  const headerRowNum = 4;
+  const firstDataRow = 5;
+  const lastDataRow = movements.length > 0 ? firstDataRow + movements.length - 1 : firstDataRow;
+  const totalRowNum = movements.length > 0 ? lastDataRow + 1 : firstDataRow;
+
+  const formatTypeLabel = (type: string): { label: string; style: number } => {
+    const t = String(type || '').toLowerCase();
+    if (t === 'receipt') return { label: isEn ? 'Receipt' : 'รับเข้าคลัง', style: STYLE.STATUS_NORMAL };
+    if (t === 'return' || t === 'sales_return') return { label: isEn ? 'Return' : 'รับคืนพัสดุ', style: STYLE.STATUS_NORMAL };
+    if (t === 'sale') return { label: isEn ? 'Sale' : 'ขายสินค้า', style: STYLE.STATUS_OUT };
+    if (t === 'issue' || t === 'requisition') return { label: isEn ? 'Issue' : 'เบิกจ่าย', style: STYLE.STATUS_OUT };
+    if (t === 'adjustment') return { label: isEn ? 'Adjustment' : 'ปรับปรุงสต็อก', style: STYLE.STATUS_LOW };
+    return { label: type || '-', style: STYLE.CENTER_EVEN };
+  };
+
+  const rowsXml: string[] = [];
+
+  // Row 1: Title Banner
+  rowsXml.push(
+    `<row r="1" ht="30" customHeight="1">${cellStr('A1', bannerTitle, STYLE.BANNER)}</row>`,
+  );
+
+  // Row 2: Subtitle Summary
+  rowsXml.push(
+    `<row r="2" ht="20" customHeight="1">${cellStr('A2', subtitleText, STYLE.SUBTITLE)}</row>`,
+  );
+
+  // Row 3: Spacer
+  rowsXml.push(`<row r="3" ht="8" customHeight="1"/>`);
+
+  // Row 4: Table Headers
+  const headerCells = headers
+    .map((h, i) => cellStr(`${colLetter(i)}${headerRowNum}`, h, STYLE.HEADER))
+    .join('');
+  rowsXml.push(`<row r="${headerRowNum}" ht="28" customHeight="1">${headerCells}</row>`);
+
+  // Data Rows
+  movements.forEach((m, idx) => {
+    const r = firstDataRow + idx;
+    const isOdd = idx % 2 === 1;
+    const textS = isOdd ? STYLE.TEXT_ODD : STYLE.TEXT_EVEN;
+    const centerS = isOdd ? STYLE.CENTER_ODD : STYLE.CENTER_EVEN;
+    const qtyS = isOdd ? STYLE.QTY_ODD : STYLE.QTY_EVEN;
+
+    const q = Number(m.quantity || 0) || 0;
+    const inflow = q > 0 ? q : 0;
+    const outflow = q < 0 ? Math.abs(q) : 0;
+    const runningBal = Number(m.itemTotalRunningBalance ?? m.runningBalance ?? 0) || 0;
+    const dt = m.createdAt
+      ? new Date(m.createdAt).toLocaleString(isEn ? 'en-US' : 'th-TH', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '-';
+
+    const typeMeta = formatTypeLabel(m.movementType);
+    const whRef = [m.warehouseName || 'Main Warehouse', m.referenceId]
+      .filter((v) => v && v !== 'DEFAULT')
+      .join(' / ');
+
+    const rowCells = [
+      cellNum(`A${r}`, idx + 1, centerS),
+      cellStr(`B${r}`, dt, centerS),
+      cellStr(`C${r}`, typeMeta.label, typeMeta.style),
+      cellStr(`D${r}`, m.partNo || '-', centerS),
+      cellStr(`E${r}`, m.partName || '-', textS),
+      cellStr(`F${r}`, m.categoryName || '-', textS),
+      cellStr(`G${r}`, whRef || 'Main Warehouse', textS),
+      cellNum(`H${r}`, inflow, qtyS),
+      cellNum(`I${r}`, outflow, qtyS),
+      cellNum(`J${r}`, runningBal, qtyS),
+      cellStr(`K${r}`, m.performerName || '-', textS),
+      cellStr(`L${r}`, m.notes || '-', textS),
+    ].join('');
+
+    rowsXml.push(`<row r="${r}" ht="22" customHeight="1">${rowCells}</row>`);
+  });
+
+  // Totals Row (dynamic SUBTOTAL(9, ...) updates when AutoFilter is used in Excel)
+  if (movements.length > 0) {
+    const r = totalRowNum;
+    const totalLabel = isEn
+      ? `TOTAL (${movements.length} records)`
+      : `รวมทั้งหมด (${movements.length} รายการ)`;
+    const totalCells = [
+      cellStr(`A${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`B${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`C${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`D${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`E${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`F${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`G${r}`, totalLabel, STYLE.TOTAL_LABEL),
+      cellFormula(`H${r}`, `SUBTOTAL(9,H${firstDataRow}:H${lastDataRow})`, totalInflow, STYLE.TOTAL_QTY),
+      cellFormula(`I${r}`, `SUBTOTAL(9,I${firstDataRow}:I${lastDataRow})`, totalOutflow, STYLE.TOTAL_QTY),
+      cellStr(`J${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`K${r}`, '', STYLE.TOTAL_LABEL),
+      cellStr(`L${r}`, '', STYLE.TOTAL_LABEL),
+    ].join('');
+    rowsXml.push(`<row r="${r}" ht="26" customHeight="1">${totalCells}</row>`);
+  }
+
+  const colsXml = colWidths
+    .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`)
+    .join('');
+
+  const sheetDataXml = rowsXml.join('');
+  const autoFilterXml =
+    movements.length > 0
+      ? `<autoFilter ref="A${headerRowNum}:${lastCol}${lastDataRow}"/>`
+      : '';
+  const mergeCellsXml = `<mergeCells count="2"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/></mergeCells>`;
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="${isEn ? 'Stock Movements' : 'ประวัติเคลื่อนไหวสต็อก'}" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+  const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="2">
+    <numFmt numFmtId="164" formatCode="#,##0.###"/>
+    <numFmt numFmtId="165" formatCode="#,##0.00"/>
+  </numFmts>
+  <fonts count="8">
+    <font><sz val="11"/><color rgb="FF1E293B"/><name val="Calibri"/></font>
+    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><sz val="10"/><color rgb="FF475569"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF065F46"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF92400E"/><name val="Calibri"/></font>
+    <font><b/><sz val="10"/><color rgb="FF9F1239"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>
+  </fonts>
+  <fills count="10">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0B192C"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFD1FAE5"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFE4E6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
+  </fills>
+  <borders count="3">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFE2E8F0"/></left>
+      <right style="thin"><color rgb="FFE2E8F0"/></right>
+      <top style="thin"><color rgb="FFE2E8F0"/></top>
+      <bottom style="thin"><color rgb="FFE2E8F0"/></bottom>
+      <diagonal/>
+    </border>
+    <border>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="medium"><color rgb="FF0B192C"/></top>
+      <bottom style="double"><color rgb="FF0B192C"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellStyleXfs count="1">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+  </cellStyleXfs>
+  <cellXfs count="18">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="7" fillId="9" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="7" fillId="9" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="165" fontId="7" fillId="9" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews>
+    <sheetView tabSelected="1" workbookViewId="0">
+      <pane ySplit="${headerRowNum}" topLeftCell="A${firstDataRow}" activePane="bottomLeft" state="frozen"/>
+    </sheetView>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="22"/>
+  <cols>${colsXml}</cols>
+  <sheetData>${sheetDataXml}</sheetData>
+  ${autoFilterXml}
+  ${mergeCellsXml}
+  <pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+
+  const enc = new TextEncoder();
+  const zipBytes = buildZipStore([
+    { name: '[Content_Types].xml', data: enc.encode(contentTypesXml) },
+    { name: '_rels/.rels', data: enc.encode(rootRelsXml) },
+    { name: 'xl/workbook.xml', data: enc.encode(workbookXml) },
+    { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(workbookRelsXml) },
+    { name: 'xl/styles.xml', data: enc.encode(stylesXml) },
+    { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheetXml) },
+  ]);
+
+  const blob = new Blob([zipBytes.buffer as ArrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 }

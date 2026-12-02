@@ -9,7 +9,6 @@ import {
   AlertCircle,
   ShieldCheck,
   Globe,
-  Package,
   Boxes,
   ArrowLeftRight,
   BellRing,
@@ -41,10 +40,109 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B192C] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
-      {/* Subtle architectural background glows */}
-      <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-gradient-to-br from-[#071324] via-[#0B1D36] to-[#081A30] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Maritime Blueprint Grid Background */}
+      <svg
+        className="absolute inset-0 w-full h-full opacity-[0.07] pointer-events-none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <pattern id="maritime-bg-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+            <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#7dd3fc" strokeWidth="0.7" />
+            <circle cx="0" cy="0" r="1.2" fill="#38bdf8" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#maritime-bg-grid)" />
+      </svg>
+
+      {/* Ambient Drifting Ocean Glows (centered behind card) */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div className="relative w-full max-w-4xl h-[28rem]">
+          <div className="absolute -left-16 -top-12 w-[28rem] h-[28rem] rounded-full bg-sky-500/25 blur-[100px] animate-ocean-glow" />
+          <div
+            className="absolute -right-12 -bottom-10 w-[26rem] h-[26rem] rounded-full bg-cyan-400/20 blur-[95px] animate-ocean-glow"
+            style={{ animationDelay: '-6s' }}
+          />
+          <div
+            className="absolute left-1/3 top-1/4 w-[22rem] h-[22rem] rounded-full bg-blue-500/20 blur-[90px] animate-ocean-glow"
+            style={{ animationDelay: '-3s' }}
+          />
+        </div>
+      </div>
+
+      {/* Rotating Maritime Compass / Radar Ring (Top-Left) */}
+      <div className="absolute -top-36 -left-36 w-[28rem] h-[28rem] pointer-events-none opacity-[0.26] hidden md:block">
+        <svg viewBox="0 0 400 400" className="w-full h-full animate-compass-spin" fill="none">
+          <circle cx="200" cy="200" r="185" stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="6 10" />
+          <circle cx="200" cy="200" r="145" stroke="#7dd3fc" strokeWidth="1" />
+          <circle cx="200" cy="200" r="95" stroke="#fbbf24" strokeWidth="0.9" strokeDasharray="3 6" opacity="0.75" />
+          <line x1="200" y1="8" x2="200" y2="392" stroke="#7dd3fc" strokeWidth="0.7" strokeDasharray="4 8" />
+          <line x1="8" y1="200" x2="392" y2="200" stroke="#7dd3fc" strokeWidth="0.7" strokeDasharray="4 8" />
+          <polygon points="200,20 207,48 193,48" fill="#fbbf24" />
+          <polygon points="200,380 207,352 193,352" fill="#38bdf8" opacity="0.65" />
+          <polygon points="380,200 352,193 352,207" fill="#38bdf8" opacity="0.65" />
+          <polygon points="20,200 48,193 48,207" fill="#38bdf8" opacity="0.65" />
+        </svg>
+      </div>
+
+      {/* Rotating Radar Ring (Bottom-Right) */}
+      <div className="absolute -bottom-44 -right-44 w-[32rem] h-[32rem] pointer-events-none opacity-[0.22] hidden md:block">
+        <svg viewBox="0 0 400 400" className="w-full h-full animate-compass-spin-reverse" fill="none">
+          <circle cx="200" cy="200" r="188" stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="12 8" />
+          <circle cx="200" cy="200" r="136" stroke="#2dd4bf" strokeWidth="1" strokeDasharray="4 6" />
+          <circle cx="200" cy="200" r="82" stroke="#7dd3fc" strokeWidth="0.9" />
+          <path d="M 200 200 L 200 12 A 188 188 0 0 1 333 67 Z" fill="url(#radar-sweep)" opacity="0.55" />
+          <defs>
+            <linearGradient id="radar-sweep" x1="200" y1="200" x2="333" y2="67" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#2dd4bf" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+
+      {/* Animated Layered Ocean Waves at Bottom */}
+      <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 pointer-events-none overflow-hidden">
+        {/* Back Wave */}
+        <svg
+          className="absolute bottom-0 left-0 w-[200%] h-36 sm:h-44 animate-wave-slow opacity-20"
+          viewBox="0 0 1440 160"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0,80 C180,140 360,20 540,80 C720,140 900,20 1080,80 C1260,140 1350,50 1440,80 L1440,160 L0,160 Z"
+            fill="#0284c7"
+          />
+        </svg>
+        {/* Middle Wave */}
+        <svg
+          className="absolute bottom-0 left-0 w-[200%] h-28 sm:h-36 animate-wave-medium opacity-25"
+          viewBox="0 0 1440 160"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0,96 C240,36 480,150 720,96 C960,42 1200,150 1440,96 L1440,160 L0,160 Z"
+            fill="#0369a1"
+          />
+        </svg>
+        {/* Front Wave */}
+        <svg
+          className="absolute bottom-0 left-0 w-[200%] h-20 sm:h-28 animate-wave-fast opacity-30"
+          viewBox="0 0 1440 160"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0,104 C180,64 360,144 540,104 C720,64 900,144 1080,104 C1260,64 1350,124 1440,104 L1440,160 L0,160 Z"
+            fill="#0ea5e9"
+          />
+        </svg>
+      </div>
+
+      {/* Subtle Nautical Brand Mark (Top-Left, balanced with Language Toggle) */}
+      <div className="absolute top-5 left-6 z-20 hidden sm:flex items-center gap-2 text-[11px] font-mono tracking-wider text-sky-200/70 select-none pointer-events-none">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <span>CIRRUS MARINE • INVENTORY &amp; WAREHOUSE OPERATIONS</span>
+      </div>
 
       {/* Top right language switch */}
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
@@ -206,42 +304,7 @@ export const LoginPage: React.FC = () => {
               </button>
             </form>
 
-            {/* Quick Demo Credentials Fill */}
-            <div className="mt-6 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs">
-              <div className="font-semibold text-slate-700 mb-2.5 flex items-center justify-between">
-                <span>{t.loginDemoCredentials}</span>
-                <span className="text-[11px] font-normal text-slate-400">{t.loginDemoClickHint}</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('admin@cirrusmarine.com');
-                    setPassword('CirrusMarine2026!');
-                  }}
-                  className="py-2 px-3 bg-white hover:bg-sky-50 hover:text-sky-700 border border-slate-200 hover:border-sky-300 rounded-xl text-slate-700 font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Admin</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('staff@cirrusmarine.com');
-                    setPassword('CirrusMarine2026!');
-                  }}
-                  className="py-2 px-3 bg-white hover:bg-sky-50 hover:text-sky-700 border border-slate-200 hover:border-sky-300 rounded-xl text-slate-700 font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Package className="w-3.5 h-3.5 text-teal-600" />
-                  <span>Staff</span>
-                </button>
-              </div>
-              <div className="mt-2.5 text-[11px] text-slate-400 text-center font-mono">
-                Password: CirrusMarine2026!
-              </div>
-            </div>
-
-            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-400">
+            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-400">
               <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>{t.loginFooterPolicy}</span>
             </div>

@@ -48,6 +48,70 @@
   .skeleton {
     @apply animate-pulse bg-slate-200/70 rounded-md;
   }
+
+  .animate-wave-slow {
+    animation: cirrus-wave-slide 28s linear infinite;
+  }
+
+  .animate-wave-medium {
+    animation: cirrus-wave-slide 20s linear infinite reverse;
+  }
+
+  .animate-wave-fast {
+    animation: cirrus-wave-slide 14s linear infinite;
+  }
+
+  .animate-compass-spin {
+    animation: cirrus-slow-spin 90s linear infinite;
+  }
+
+  .animate-compass-spin-reverse {
+    animation: cirrus-slow-spin 65s linear infinite reverse;
+  }
+
+  .animate-ocean-glow {
+    animation: cirrus-glow-drift 12s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes cirrus-wave-slide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes cirrus-slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cirrus-glow-drift {
+  0% {
+    transform: translate3d(-24px, 12px, 0) scale(0.95);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(28px, -18px, 0) scale(1.12);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wave-slow,
+  .animate-wave-medium,
+  .animate-wave-fast,
+  .animate-compass-spin,
+  .animate-compass-spin-reverse,
+  .animate-ocean-glow {
+    animation: none !important;
+  }
 }
 
 @page {

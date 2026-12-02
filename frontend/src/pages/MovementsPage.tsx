@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../lib/api';
+import { exportMovementsToXlsx } from '../lib/xlsxExport';
 import { useLanguage } from '../context/LanguageContext';
 import type { StockMovementItem, InventoryMetadata } from '../types';
 import {
@@ -21,6 +22,7 @@ import {
   User,
   RotateCcw,
   ShoppingBag,
+  Download,
 } from 'lucide-react';
 
 export const MovementsPage: React.FC = () => {
@@ -29,6 +31,7 @@ export const MovementsPage: React.FC = () => {
   const [movements, setMovements] = useState<StockMovementItem[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
+  const [exporting, setExporting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
@@ -168,6 +171,49 @@ export const MovementsPage: React.FC = () => {
   };
 
   const locale = language === 'th' ? 'th-TH' : 'en-US';
+  const isEn = language === 'en';
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await api.getStockMovements({
+        warehouseId: warehouseId || undefined,
+        movementType: movementType !== 'all' ? movementType : undefined,
+        q: searchTerm.trim() || undefined,
+        startDate: startDate ? `${startDate}T00:00:00` : undefined,
+        endDate: endDate ? `${endDate}T23:59:59.999` : undefined,
+        limit: 5000,
+        offset: 0,
+      });
+
+      const d = new Date();
+      const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const filterParts: string[] = [];
+      if (movementType !== 'all') {
+        filterParts.push(isEn ? `Type: ${movementType}` : `ประเภท: ${movementType}`);
+      }
+      if (startDate || endDate) {
+        filterParts.push(
+          isEn
+            ? `Period: ${startDate || '...'} to ${endDate || '...'}`
+            : `ช่วงวันที่: ${startDate || '...'} ถึง ${endDate || '...'}`,
+        );
+      }
+      if (searchTerm.trim()) {
+        filterParts.push(isEn ? `Search: "${searchTerm.trim()}"` : `ค้นหา: "${searchTerm.trim()}"`);
+      }
+
+      exportMovementsToXlsx(res.movements, `cirrus-stock-movements-${ymd}.xlsx`, {
+        isEn,
+        filterSummary: filterParts.join('  |  ') || undefined,
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t.movErrLoad);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-8 animate-fadeIn">
@@ -188,6 +234,20 @@ export const MovementsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exporting || loading}
+            className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            title={isEn ? 'Export filtered movements to Excel' : 'ส่งออกประวัติเคลื่อนไหวเป็นไฟล์ Excel (.xlsx)'}
+          >
+            {exporting ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            <span>{exporting ? (isEn ? 'Exporting...' : 'กำลังส่งออก...') : 'Export Excel'}</span>
+          </button>
           <button
             onClick={() => fetchMovements()}
             disabled={loading}
