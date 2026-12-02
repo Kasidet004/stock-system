@@ -47,7 +47,8 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
   preselectedProduct,
   products = [],
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === 'en';
   const [poNumber, setPoNumber] = useState<string>('');
   const [supplierName, setSupplierName] = useState<string>('');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
@@ -148,14 +149,22 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
       prev.map((item, i) => {
         if (i !== index) return item;
         const updated = { ...item, ...patch };
-        // Auto fill prices if product selected
-        if (patch.product) {
-          updated.productId = patch.product.id;
-          if (patch.product.unitCost && !updated.unitCost) {
-            updated.unitCost = String(patch.product.unitCost);
-          }
-          if (patch.product.unitSellPrice && !updated.unitSellPrice) {
-            updated.unitSellPrice = String(patch.product.unitSellPrice);
+        // Sync prices whenever product changes or is cleared
+        if ('product' in patch) {
+          if (patch.product) {
+            updated.productId = patch.product.id;
+            updated.unitCost =
+              patch.product.unitCost !== null && patch.product.unitCost !== undefined
+                ? String(patch.product.unitCost)
+                : '';
+            updated.unitSellPrice =
+              patch.product.unitSellPrice !== null && patch.product.unitSellPrice !== undefined
+                ? String(patch.product.unitSellPrice)
+                : '';
+          } else {
+            updated.productId = '';
+            updated.unitCost = '';
+            updated.unitSellPrice = '';
           }
         }
         return updated;
@@ -163,50 +172,29 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     );
   };
 
-  // Smart Helpers: Auto-Generate PO, Load Sample PO, and Generate Lots
-  const handleAutoGeneratePo = () => {
+  const getLocalYmd = (compact = false) => {
     const d = new Date();
-    const dateStr = d.toISOString().slice(0, 10).replace(/-/g, '');
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return compact ? `${String(y).slice(2)}${m}${day}` : `${y}${m}${day}`;
+  };
+
+  // Smart Helpers: Auto-Generate PO and Generate Lots
+  const handleAutoGeneratePo = () => {
+    const dateStr = getLocalYmd(false);
     const randomSuffix = Math.floor(100 + Math.random() * 900);
     setPoNumber(`PO-${dateStr}-${randomSuffix}`);
   };
 
-  const handleLoadSamplePo = () => {
-    const d = new Date();
-    const dateStr = d.toISOString().slice(2, 10).replace(/-/g, '');
-    setPoNumber(`PO-2026-${Math.floor(100 + Math.random() * 900)}`);
-
-    const sup = meta?.suppliers && meta.suppliers.length > 0 
-      ? meta.suppliers[0].name 
-      : 'Dometic Asia Pacific';
-    setSupplierName(sup);
-    setSharedNotes(t.receiveSampleNotes);
-
-    if (products.length > 0) {
-      const sampleRows: ReceiveItemRow[] = products.slice(0, 2).map((p, i) => ({
-        rowId: Math.random().toString(36).slice(2, 9),
-        productId: p.id,
-        product: p,
-        quantity: String((i + 1) * 10),
-        unitCost: p.unitCost ? String(p.unitCost) : '150',
-        unitSellPrice: p.unitSellPrice ? String(p.unitSellPrice) : '220',
-        lotNumber: `LOT-${dateStr}-${String(i + 1).padStart(2, '0')}`,
-        notes: `${t.receiveSampleLotNote} ${String(i + 1).padStart(2, '0')} ${t.receiveSampleFrom} ${sup}`,
-      }));
-      setItems(sampleRows);
-    }
-  };
-
   const handleGenerateLot = (index: number) => {
-    const d = new Date();
-    const dateStr = d.toISOString().slice(2, 10).replace(/-/g, '');
+    const dateStr = getLocalYmd(true);
     const lot = `LOT-${dateStr}-${String(index + 1).padStart(2, '0')}`;
     handleUpdateItem(index, { lotNumber: lot });
   };
 
   const handleAutoFillAllLots = () => {
-    const d = new Date();
-    const dateStr = d.toISOString().slice(2, 10).replace(/-/g, '');
+    const dateStr = getLocalYmd(true);
     setItems((prev) =>
       prev.map((it, idx) => ({
         ...it,
@@ -224,6 +212,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successMessage) return;
     setError(null);
     setSuccessMessage(null);
 
@@ -248,6 +237,28 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
       if (isNaN(qtyNum) || qtyNum <= 0) {
         setError(`${t.issueItemNo} ${i + 1}: ${t.receiveErrInvalidQty}`);
         return;
+      }
+      if (item.unitCost.trim() !== '') {
+        const costNum = Number(item.unitCost);
+        if (isNaN(costNum) || costNum < 0) {
+          setError(
+            isEn
+              ? `Item ${i + 1}: Unit cost cannot be negative.`
+              : `${t.issueItemNo} ${i + 1}: ราคาทุนต่อหน่วยต้องไม่ติดลบ`,
+          );
+          return;
+        }
+      }
+      if (item.unitSellPrice.trim() !== '') {
+        const sellNum = Number(item.unitSellPrice);
+        if (isNaN(sellNum) || sellNum < 0) {
+          setError(
+            isEn
+              ? `Item ${i + 1}: Sell price cannot be negative.`
+              : `${t.issueItemNo} ${i + 1}: ราคาขายต่อหน่วยต้องไม่ติดลบ`,
+          );
+          return;
+        }
       }
     }
 
@@ -360,14 +371,6 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                     <FileText className="w-4 h-4 text-teal-600" />
                     <span>{t.receiveDocHeader}</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleLoadSamplePo}
-                    className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                    title={t.receiveLoadSamplePoTitle}
-                  >
-                    {t.receiveLoadSamplePoBtn}
-                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -642,7 +645,12 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             min="0"
                             placeholder="0.00"
                             value={item.unitCost}
-                            onChange={(e) => handleUpdateItem(idx, { unitCost: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                            }}
+                            onChange={(e) =>
+                              handleUpdateItem(idx, { unitCost: e.target.value.replace(/-/g, '') })
+                            }
                             disabled={submitting}
                             className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
                           />
@@ -661,7 +669,12 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             min="0"
                             placeholder="0.00"
                             value={item.unitSellPrice}
-                            onChange={(e) => handleUpdateItem(idx, { unitSellPrice: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                            }}
+                            onChange={(e) =>
+                              handleUpdateItem(idx, { unitSellPrice: e.target.value.replace(/-/g, '') })
+                            }
                             disabled={submitting}
                             className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
                           />
@@ -710,6 +723,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                 type="submit"
                 disabled={
                   submitting ||
+                  Boolean(successMessage) ||
                   items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
                 }
                 className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"

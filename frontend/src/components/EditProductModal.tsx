@@ -165,6 +165,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successMessage) return;
     setError(null);
     setSuccessMessage(null);
 
@@ -191,6 +192,23 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     if (!formData.brandId) {
       setError(isEn ? 'Please select a brand.' : 'กรุณาเลือกแบรนด์สินค้า');
       return;
+    }
+    const costNum = formData.unitCost !== '' ? Number(formData.unitCost) : 0;
+    if (isNaN(costNum) || costNum < 0) {
+      setError(isEn ? 'Unit cost cannot be negative.' : 'ราคาต้นทุนต่อหน่วยต้องไม่ติดลบ');
+      return;
+    }
+    const sellNum = formData.unitSellPrice !== '' ? Number(formData.unitSellPrice) : 0;
+    if (isNaN(sellNum) || sellNum < 0) {
+      setError(isEn ? 'Unit sell price cannot be negative.' : 'ราคาขายต่อหน่วยต้องไม่ติดลบ');
+      return;
+    }
+    if (formData.reorderPoint !== '') {
+      const rpNum = Number(formData.reorderPoint);
+      if (isNaN(rpNum) || rpNum < 0) {
+        setError(isEn ? 'Reorder point cannot be negative.' : 'จุดสั่งซื้อต้องไม่ติดลบ');
+        return;
+      }
     }
 
     try {
@@ -577,7 +595,12 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       min="0"
                       step="0.01"
                       value={formData.unitCost}
-                      onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                      }}
+                      onChange={(e) =>
+                        setFormData({ ...formData, unitCost: e.target.value.replace(/-/g, '') })
+                      }
                       className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     />
                   </div>
@@ -591,7 +614,12 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       min="0"
                       step="0.01"
                       value={formData.unitSellPrice}
-                      onChange={(e) => setFormData({ ...formData, unitSellPrice: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                      }}
+                      onChange={(e) =>
+                        setFormData({ ...formData, unitSellPrice: e.target.value.replace(/-/g, '') })
+                      }
                       className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     />
                   </div>
@@ -605,7 +633,12 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       min="0"
                       step="1"
                       value={formData.reorderPoint}
-                      onChange={(e) => setFormData({ ...formData, reorderPoint: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                      }}
+                      onChange={(e) =>
+                        setFormData({ ...formData, reorderPoint: e.target.value.replace(/-/g, '') })
+                      }
                       placeholder="10"
                       className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     />
@@ -650,7 +683,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={submitting || loadingMeta}
+              disabled={submitting || loadingMeta || Boolean(successMessage)}
               className="px-5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white rounded-xl font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {submitting ? (

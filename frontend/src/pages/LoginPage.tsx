@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, sessionExpired } = useAuth();
   const { language, toggleLanguage, t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -123,6 +123,17 @@ export const LoginPage: React.FC = () => {
                 {t.systemDescription}
               </p>
             </div>
+
+            {sessionExpired && !error && (
+              <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm flex items-start gap-2.5 animate-fadeIn">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-500" />
+                <div className="font-medium">
+                  {language === 'en'
+                    ? 'Your session has expired. Please sign in again.'
+                    : 'เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง'}
+                </div>
+              </div>
+            )}
 
             {error && (
               <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2.5 animate-shake">

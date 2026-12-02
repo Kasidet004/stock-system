@@ -60,8 +60,8 @@ export const MovementsPage: React.FC = () => {
         warehouseId: warehouseId || undefined,
         movementType: movementType !== 'all' ? movementType : undefined,
         q: searchTerm.trim() || undefined,
-        startDate: startDate || undefined,
-        endDate: endDate ? `${endDate}T23:59:59` : undefined,
+        startDate: startDate ? `${startDate}T00:00:00` : undefined,
+        endDate: endDate ? `${endDate}T23:59:59.999` : undefined,
         limit: pageSize,
         offset,
       });

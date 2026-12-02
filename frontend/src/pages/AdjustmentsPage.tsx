@@ -187,16 +187,17 @@ export const AdjustmentsPage: React.FC = () => {
   };
 
   const handleAddLine = () => {
-    const usedKeys = new Set(draftLines.map((d) => d.lotLineKey));
-    const nextOption = lotOptions.find((o) => !usedKeys.has(`${o.lotId}:${o.partId}`)) || lotOptions[0];
+    const usedKeys = new Set(draftLines.map((d) => d.lotLineKey).filter(Boolean));
+    const nextOption = lotOptions.find((o) => !usedKeys.has(`${o.lotId}:${o.partId}`));
+    if (!nextOption) return;
 
     setDraftLines((prev) => [
       ...prev,
       {
         tempId: generateTempId(),
-        lotLineKey: nextOption ? `${nextOption.lotId}:${nextOption.partId}` : '',
-        itemId: nextOption?.partId ?? '',
-        lotId: nextOption?.lotId ?? '',
+        lotLineKey: `${nextOption.lotId}:${nextOption.partId}`,
+        itemId: nextOption.partId,
+        lotId: nextOption.lotId,
         quantityToRemove: '1',
       },
     ]);
@@ -208,6 +209,11 @@ export const AdjustmentsPage: React.FC = () => {
   };
 
   const handleSelectLotOption = (tempId: string, compositeKey: string) => {
+    const isDuplicate = draftLines.some(
+      (l) => l.tempId !== tempId && l.lotLineKey === compositeKey,
+    );
+    if (isDuplicate) return;
+
     const found = lotOptions.find((o) => `${o.lotId}:${o.partId}` === compositeKey);
     setDraftLines((prev) =>
       prev.map((l) =>
@@ -405,6 +411,34 @@ export const AdjustmentsPage: React.FC = () => {
   };
 
   const canCreate = hasPermission('stock_adjustments.create') || hasPermission('inventory.create') || hasPermission('inventory.update') || isAdmin;
+
+  const usedLotKeys = new Set(draftLines.map((d) => d.lotLineKey).filter(Boolean));
+  const hasUnusedLotOption = lotOptions.some(
+    (o) => !usedLotKeys.has(`${o.lotId}:${o.partId}`),
+  );
+  const requestedByLotKey = draftLines.reduce<Record<string, number>>((acc, d) => {
+    if (!d.lotLineKey) return acc;
+    const q = Number(d.quantityToRemove);
+    if (!isNaN(q) && q > 0) {
+      acc[d.lotLineKey] = (acc[d.lotLineKey] || 0) + q;
+    }
+    return acc;
+  }, {});
+  const lotKeyCounts = draftLines.reduce<Record<string, number>>((acc, d) => {
+    if (!d.lotLineKey) return acc;
+    acc[d.lotLineKey] = (acc[d.lotLineKey] || 0) + 1;
+    return acc;
+  }, {});
+  const hasInvalidDraftLine = draftLines.some((d) => {
+    if (!d.lotLineKey) return true;
+    if ((lotKeyCounts[d.lotLineKey] || 0) > 1) return true;
+    const opt = lotOptions.find((o) => `${o.lotId}:${o.partId}` === d.lotLineKey);
+    const avail = opt ? Number(opt.remainingQuantity) : 0;
+    const qty = Number(d.quantityToRemove);
+    if (isNaN(qty) || qty <= 0) return true;
+    const totalReq = requestedByLotKey[d.lotLineKey] ?? qty;
+    return avail <= 0 || qty > avail || totalReq > avail;
+  });
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -862,11 +896,20 @@ export const AdjustmentsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleAddLine}
-                        disabled={lotOptions.length === 0}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-semibold transition-colors border border-sky-200/80 cursor-pointer disabled:opacity-50"
+                        disabled={lotOptions.length === 0 || !hasUnusedLotOption}
+                        title={
+                          !hasUnusedLotOption && lotOptions.length > 0
+                            ? (isEn ? 'All available lots have been added' : 'เลือกครบทุก Lot ที่มีสต็อกแล้ว')
+                            : undefined
+                        }
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-semibold transition-colors border border-sky-200/80 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>{t.adjBtnAddLine}</span>
+                        <span>
+                          {!hasUnusedLotOption && lotOptions.length > 0
+                            ? (isEn ? 'All lots added' : 'เลือกครบทุก Lot แล้ว')
+                            : t.adjBtnAddLine}
+                        </span>
                       </button>
                     </div>
 
@@ -880,12 +923,28 @@ export const AdjustmentsPage: React.FC = () => {
                           line.quantityToRemove !== '' && !isNaN(Number(line.quantityToRemove))
                             ? Number(line.quantityToRemove)
                             : null;
+                        const totalReqForLot = line.lotLineKey
+                          ? (requestedByLotKey[line.lotLineKey] ?? (removeQty ?? 0))
+                          : (removeQty ?? 0);
+                        const isDuplicateLot = Boolean(line.lotLineKey) && (lotKeyCounts[line.lotLineKey] || 0) > 1;
+                        const isOverLot = removeQty !== null && (removeQty > availQty || totalReqForLot > availQty);
+                        const isInvalidQty = removeQty === null || removeQty <= 0;
+                        const hasLineErr = isDuplicateLot || isOverLot || isInvalidQty;
                         const afterQty = removeQty !== null ? availQty - removeQty : null;
+                        const usedByOtherRows = new Set(
+                          draftLines
+                            .filter((d) => d.tempId !== line.tempId && d.lotLineKey)
+                            .map((d) => d.lotLineKey),
+                        );
 
                         return (
                           <div
                             key={line.tempId}
-                            className="p-4 bg-slate-50/70 border border-slate-200/80 rounded-xl relative space-y-3 hover:border-slate-300 transition-colors"
+                            className={`p-4 border rounded-xl relative space-y-3 transition-colors ${
+                              hasLineErr
+                                ? 'bg-rose-50/40 border-rose-300'
+                                : 'bg-slate-50/70 border-slate-200/80 hover:border-slate-300'
+                            }`}
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-slate-700 flex items-center gap-2">
@@ -918,16 +977,26 @@ export const AdjustmentsPage: React.FC = () => {
                                   value={line.lotLineKey}
                                   disabled={lotOptions.length === 0}
                                   onChange={(e) => handleSelectLotOption(line.tempId, e.target.value)}
-                                  className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-xs text-slate-800 transition-all"
+                                  className={`w-full px-2.5 py-2 bg-white border rounded-xl focus:ring-2 outline-none text-xs text-slate-800 transition-all ${
+                                    isDuplicateLot
+                                      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                                      : 'border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500'
+                                  }`}
                                 >
                                   {lotOptions.length === 0 ? (
                                     <option value="">{isEn ? 'No stocked lots' : 'ไม่มี Lot คงเหลือ'}</option>
                                   ) : (
                                     lotOptions.map((o) => {
                                       const compositeKey = `${o.lotId}:${o.partId}`;
+                                      const isUsedElsewhere = usedByOtherRows.has(compositeKey);
                                       return (
-                                        <option key={o.lotLineId || compositeKey} value={compositeKey}>
+                                        <option
+                                          key={o.lotLineId || compositeKey}
+                                          value={compositeKey}
+                                          disabled={isUsedElsewhere}
+                                        >
                                           [{o.stockCode}] {o.description} — Lot: {o.lotNo} ({isEn ? 'Available' : 'พร้อมตัด'}: {o.remainingQuantity})
+                                          {isUsedElsewhere ? (isEn ? ' (Selected)' : ' (เลือกแล้ว)') : ''}
                                         </option>
                                       );
                                     })
@@ -942,6 +1011,11 @@ export const AdjustmentsPage: React.FC = () => {
                                       {isEn ? 'Available in Lot:' : 'ยอดพร้อมตัดในล็อต:'}{' '}
                                       <strong className="font-mono text-emerald-700">{selectedOpt.remainingQuantity}</strong>
                                     </span>
+                                    {isDuplicateLot && (
+                                      <span className="text-rose-600 font-semibold">
+                                        {isEn ? 'Duplicate lot selected' : 'ไม่สามารถเลือก Lot ซ้ำได้'}
+                                      </span>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -961,18 +1035,26 @@ export const AdjustmentsPage: React.FC = () => {
                                   value={line.quantityToRemove}
                                   onChange={(e) => handleQuantityChange(line.tempId, e.target.value)}
                                   placeholder="1"
-                                  className="w-full px-2.5 py-2 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none font-mono text-xs text-slate-800 tabular-nums transition-all"
+                                  className={`w-full px-2.5 py-2 border rounded-xl focus:ring-2 outline-none font-mono text-xs tabular-nums transition-all ${
+                                    isOverLot || isInvalidQty
+                                      ? 'border-rose-400 bg-rose-50/40 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500'
+                                      : 'bg-white border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800'
+                                  }`}
                                 />
                                 {afterQty !== null && selectedOpt && (
                                   <div className="mt-1.5 text-[11px] tabular-nums">
                                     <span
                                       className={`font-mono font-bold px-1.5 py-0.5 rounded ${
-                                        afterQty < 0
+                                        afterQty < 0 || isOverLot
                                           ? 'bg-rose-100 text-rose-700'
                                           : 'bg-slate-100 text-slate-700'
                                       }`}
                                     >
-                                      {isEn ? 'Remaining after:' : 'คงเหลือหลังตัด:'} {afterQty.toFixed(3)}
+                                      {isOverLot
+                                        ? (isEn
+                                            ? `Exceeds lot stock (${totalReqForLot} / ${availQty})`
+                                            : `เกินยอดพร้อมตัด (${totalReqForLot} / ${availQty})`)
+                                        : `${isEn ? 'Remaining after:' : 'คงเหลือหลังตัด:'} ${afterQty.toFixed(3)}`}
                                     </span>
                                   </div>
                                 )}
@@ -983,7 +1065,7 @@ export const AdjustmentsPage: React.FC = () => {
                       })}
                     </div>
 
-                    {lotOptions.length > 0 && (
+                    {lotOptions.length > 0 && hasUnusedLotOption && (
                       <button
                         type="button"
                         onClick={handleAddLine}
@@ -998,8 +1080,15 @@ export const AdjustmentsPage: React.FC = () => {
 
                 {/* Footer */}
                 <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-between flex-shrink-0">
-                  <div className="text-xs text-slate-500 tabular-nums">
-                    {t.total} <span className="font-bold text-slate-800">{draftLines.length}</span> {t.itemsUnit}
+                  <div className="text-xs text-slate-500 tabular-nums flex items-center gap-2">
+                    <span>
+                      {t.total} <span className="font-bold text-slate-800">{draftLines.length}</span> {t.itemsUnit}
+                    </span>
+                    {hasInvalidDraftLine && (
+                      <span className="text-rose-600 font-semibold text-[11px]">
+                        • {isEn ? 'Please fix invalid/over-stock lines' : 'กรุณาแก้ไขรายการที่ซ้ำหรือเกินสต็อก'}
+                      </span>
+                    )}
                   </div>
                   <div className="flex gap-2.5">
                     <button
@@ -1011,8 +1100,8 @@ export const AdjustmentsPage: React.FC = () => {
                     </button>
                     <button
                       type="submit"
-                      disabled={creating || lotOptions.length === 0}
-                      className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      disabled={creating || lotOptions.length === 0 || hasInvalidDraftLine}
+                      className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {creating && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                       <span>{creating ? t.adjSavingDraft : `${t.adjBtnSaveDraft} (${draftLines.length} ${t.itemsUnit})`}</span>

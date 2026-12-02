@@ -64,8 +64,12 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       api.getInventoryMeta()
         .then((m) => {
           setMeta(m);
-          if (m.warehouses.length > 0 && !defaultWarehouseId) {
-            setDefaultWarehouseId(m.warehouses[0].id);
+          if (m.warehouses.length > 0) {
+            const firstWhId = m.warehouses[0].id;
+            setDefaultWarehouseId((prev) => prev || firstWhId);
+            setItems((prev) =>
+              prev.map((row) => (row.warehouseId ? row : { ...row, warehouseId: firstWhId })),
+            );
           }
         })
         .catch((err) => console.error('Failed to load metadata', err));
@@ -104,6 +108,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   if (detail && detail.warehouses.length > 0) {
                     const withStock = detail.warehouses.find((w) => Number(w.quantityAvailable) > 0);
                     if (withStock) whId = withStock.warehouseId;
+                    else if (!whId) whId = detail.warehouses[0].warehouseId;
                   }
                   return { ...row, productDetail: detail, warehouseId: whId };
                 }
@@ -151,24 +156,34 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   };
 
   const handleSelectProduct = (index: number, prod: Product | null) => {
+    const targetRowId = items[index]?.rowId;
+    if (!targetRowId) return;
+
     if (!prod) {
       setItems((prev) =>
-        prev.map((item, i) => (i === index ? { ...item, productId: '', product: null, productDetail: null } : item)),
+        prev.map((item) =>
+          item.rowId === targetRowId
+            ? { ...item, productId: '', product: null, productDetail: null, loadingStock: false }
+            : item,
+        ),
       );
       return;
     }
 
+    const selectedProdId = prod.id;
     setItems((prev) =>
-      prev.map((item, i) =>
-        i === index ? { ...item, productId: prod.id, product: prod, loadingStock: true } : item,
+      prev.map((item) =>
+        item.rowId === targetRowId
+          ? { ...item, productId: selectedProdId, product: prod, productDetail: null, loadingStock: true }
+          : item,
       ),
     );
 
-    api.getProductStock(prod.id)
+    api.getProductStock(selectedProdId)
       .then((detail) => {
         setItems((prev) =>
-          prev.map((item, i) => {
-            if (i === index) {
+          prev.map((item) => {
+            if (item.rowId === targetRowId && item.productId === selectedProdId) {
               let whId = item.warehouseId || defaultWarehouseId;
               if (detail && detail.warehouses.length > 0) {
                 const withStock = detail.warehouses.find((w) => Number(w.quantityAvailable) > 0);
@@ -189,7 +204,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       .catch((err) => {
         console.error('Failed to load stock for product', err);
         setItems((prev) =>
-          prev.map((item, i) => (i === index ? { ...item, loadingStock: false } : item)),
+          prev.map((item) =>
+            item.rowId === targetRowId && item.productId === selectedProdId
+              ? { ...item, loadingStock: false }
+              : item,
+          ),
         );
       });
   };
@@ -198,12 +217,16 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   };
 
+  const resolveWarehouseId = (it: IssueItemRow): string =>
+    it.warehouseId || it.productDetail?.warehouses[0]?.warehouseId || defaultWarehouseId || '';
+
   // Sum requested quantities per (productId, warehouseId) to prevent duplicate rows from exceeding stock
   const requestedByKey = items.reduce<Record<string, number>>((acc, it) => {
-    if (!it.productId || !it.warehouseId) return acc;
+    if (!it.productId) return acc;
+    const whId = resolveWarehouseId(it);
     const qty = Number(it.quantity);
     if (!isNaN(qty) && qty > 0) {
-      const key = `${it.productId}::${it.warehouseId}`;
+      const key = `${it.productId}::${whId}`;
       acc[key] = (acc[key] || 0) + qty;
     }
     return acc;
@@ -213,10 +236,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   const hasInvalidStock = items.some((it) => {
     const qty = Number(it.quantity);
     if (isNaN(qty) || qty <= 0) return true;
-    if (!it.productId || !it.warehouseId) return false;
-    const whStock = it.productDetail?.warehouses.find((w) => w.warehouseId === it.warehouseId);
+    if (!it.productId) return false;
+    const whId = resolveWarehouseId(it);
+    const whStock = it.productDetail?.warehouses.find((w) => w.warehouseId === whId);
     const available = whStock ? Number(whStock.quantityAvailable) : 0;
-    const key = `${it.productId}::${it.warehouseId}`;
+    const key = `${it.productId}::${whId}`;
     const totalRequested = requestedByKey[key] ?? qty;
     return available <= 0 || qty > available || totalRequested > available;
   });
@@ -225,6 +249,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successMessage) return;
     setError(null);
     setSuccessMessage(null);
 
@@ -482,17 +507,15 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 {/* Items Card List */}
                 <div className="space-y-3">
                   {items.map((item, idx) => {
+                    const effectiveWhId = resolveWarehouseId(item);
                     const selectedWhStock = item.productDetail?.warehouses.find(
-                      (w) => w.warehouseId === item.warehouseId,
+                      (w) => w.warehouseId === effectiveWhId,
                     );
                     const availableInWh = selectedWhStock
                       ? Number(selectedWhStock.quantityAvailable)
                       : 0;
                     const itemQtyNum = Number(item.quantity);
-                    const rowKey =
-                      item.productId && item.warehouseId
-                        ? `${item.productId}::${item.warehouseId}`
-                        : '';
+                    const rowKey = item.productId ? `${item.productId}::${effectiveWhId}` : '';
                     const totalRequestedForKey = rowKey
                       ? (requestedByKey[rowKey] ?? itemQtyNum)
                       : itemQtyNum;
@@ -627,7 +650,12 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                                 min="0.001"
                                 placeholder="1"
                                 value={item.quantity}
-                                onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                                }}
+                                onChange={(e) =>
+                                  handleUpdateItem(idx, { quantity: e.target.value.replace(/-/g, '') })
+                                }
                                 disabled={submitting}
                                 className={`w-full px-2.5 py-2 pr-12 text-xs rounded-xl border focus:outline-none focus:ring-2 font-mono tabular-nums transition-all ${
                                   isItemOver
@@ -705,6 +733,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 type="submit"
                 disabled={
                   submitting ||
+                  Boolean(successMessage) ||
                   hasInvalidStock ||
                   items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
                 }

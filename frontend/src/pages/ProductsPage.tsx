@@ -153,7 +153,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, [initialQuickAction, onQuickActionHandled]);
 
   useEffect(() => {
-    loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
+    const timer = setTimeout(() => {
+      loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
+    }, searchTerm ? 200 : 0);
+    return () => clearTimeout(timer);
   }, [loadProducts, searchTerm, page, stockStatus, selectedCompanyId, activeStatus]);
 
   const hasActiveFilters =
@@ -183,8 +186,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setPage(0);
-    loadProducts(searchTerm, 0, stockStatus, selectedCompanyId, activeStatus);
+    if (page !== 0) {
+      setPage(0);
+    } else {
+      loadProducts(searchTerm, 0, stockStatus, selectedCompanyId, activeStatus);
+    }
   };
 
   const handleConfirmToggleStatus = async () => {
@@ -353,7 +359,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setPage(0);
+                }}
                 placeholder={t.prodSearchPlaceholder}
                 className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
               />
@@ -1084,7 +1093,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       <AddProductModal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
-        onSuccess={() => loadProducts(searchTerm, page, stockStatus)}
+        onSuccess={() => loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus)}
       />
 
       {/* Issue Stock Modal */}
@@ -1095,7 +1104,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           setIssueTargetProduct(null);
         }}
         onSuccess={() => {
-          loadProducts(searchTerm, page, stockStatus);
+          loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
           if (selectedProduct) {
             handleOpenStockDetail(selectedProduct);
           }
@@ -1112,7 +1121,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           setReceiveTargetProduct(null);
         }}
         onSuccess={() => {
-          loadProducts(searchTerm, page, stockStatus);
+          loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
           if (selectedProduct) {
             handleOpenStockDetail(selectedProduct);
           }
@@ -1126,7 +1135,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         isOpen={showReturnModal}
         onClose={() => setShowReturnModal(false)}
         onSuccess={() => {
-          loadProducts(searchTerm, page, stockStatus);
+          loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
           if (selectedProduct) {
             handleOpenStockDetail(selectedProduct);
           }
@@ -1141,7 +1150,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           setSaleTargetProduct(null);
         }}
         onSuccess={() => {
-          loadProducts(searchTerm, page, stockStatus);
+          loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
           if (selectedProduct) {
             handleOpenStockDetail(selectedProduct);
           }

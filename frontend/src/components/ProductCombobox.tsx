@@ -216,6 +216,9 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
         handleSelect(searchResults[highlightedIndex]);
       }
     } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
       setIsOpen(false);
     }
   };

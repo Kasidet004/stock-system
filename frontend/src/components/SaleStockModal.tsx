@@ -143,7 +143,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
           const qty = Number(item.quantity) || 1;
           const nextPriceStr = prod && prod.unitSellPrice !== null && prod.unitSellPrice !== undefined
             ? String(prod.unitSellPrice)
-            : item.unitPrice;
+            : '0';
           const price = Number(nextPriceStr) || 0;
           return {
             ...item,

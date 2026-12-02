@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { UserPrincipal } from '../types';
-import { api } from '../lib/api';
+import { api, AUTH_EXPIRED_EVENT } from '../lib/api';
 
 interface AuthContextType {
   user: UserPrincipal | null;
   loading: boolean;
+  sessionExpired: boolean;
   login: (email: string, pass: string) => Promise<void>;
   logout: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
@@ -17,6 +18,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserPrincipal | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -28,13 +30,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (isMounted) setLoading(false);
       });
 
+    const handleAuthExpired = () => {
+      if (isMounted) {
+        setUser(null);
+        setSessionExpired(true);
+      }
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+
     return () => {
       isMounted = false;
+      window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
     };
   }, []);
 
   const login = async (email: string, pass: string) => {
     const loggedInUser = await api.login(email, pass);
+    setSessionExpired(false);
     setUser(loggedInUser);
   };
 
@@ -44,17 +56,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       console.warn('Logout network error:', err);
     } finally {
+      setSessionExpired(false);
       setUser(null);
     }
   };
 
   const isAdmin = Boolean(
-    user?.roles.some((r) => ['admin', 'owner', 'seed admin (fake)'].includes(r.toLowerCase())) ||
+    user?.roles.some((r) => ['admin', 'owner'].includes(r.toLowerCase())) ||
     user?.permissions.includes('inventory.approve')
   );
   const isStaff = Boolean(
     isAdmin ||
-    user?.roles.some((r) => ['staff', 'seed staff (fake)', 'manager', 'technician'].includes(r.toLowerCase()))
+    user?.roles.some((r) => ['staff', 'manager', 'technician'].includes(r.toLowerCase()))
   );
 
   const hasPermission = (permission: string) => {
@@ -68,6 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         loading,
+        sessionExpired,
         login,
         logout,
         hasPermission,

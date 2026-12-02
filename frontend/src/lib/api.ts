@@ -36,6 +36,7 @@ import { exportProductsToXlsx } from './xlsxExport';
 const API_BASE = '/api/v1/ems';
 
 const TOKEN_KEY = 'cirrus_access_token';
+export const AUTH_EXPIRED_EVENT = 'cirrus:auth-expired';
 let cachedCurrentUser: UserPrincipal | null = null;
 
 function getAuthToken(): string | null {
@@ -70,7 +71,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (response.status === 401 && endpoint !== '/auth/login') {
+    const hadToken = Boolean(getAuthToken());
     setAuthToken(null);
+    if (hadToken && endpoint !== '/auth/me' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+    }
   }
 
   if (!response.ok) {
@@ -1306,15 +1311,22 @@ export const api = {
         }
       }
 
-      // Filter by date range
+      // Filter by date range (treat bare YYYY-MM-DD strings as local time, not UTC)
+      const dateOnlyRegex = /^\d{4}-\d{2}-\d{2}$/;
       if (params?.startDate) {
-        const startTs = new Date(params.startDate).getTime();
+        const startStr = dateOnlyRegex.test(params.startDate)
+          ? `${params.startDate}T00:00:00`
+          : params.startDate;
+        const startTs = new Date(startStr).getTime();
         if (!Number.isNaN(startTs)) {
           movements = movements.filter((m) => new Date(m.createdAt).getTime() >= startTs);
         }
       }
       if (params?.endDate) {
-        const endTs = new Date(params.endDate).getTime();
+        const endStr = dateOnlyRegex.test(params.endDate)
+          ? `${params.endDate}T23:59:59.999`
+          : params.endDate;
+        const endTs = new Date(endStr).getTime();
         if (!Number.isNaN(endTs)) {
           movements = movements.filter((m) => new Date(m.createdAt).getTime() <= endTs);
         }

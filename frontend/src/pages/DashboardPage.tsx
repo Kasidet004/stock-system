@@ -567,18 +567,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 </div>
 
                 {/* Movement Bars */}
-                <div className="pt-8 overflow-x-auto print:pt-3 print:overflow-visible">
+                <div className="pt-12 overflow-x-auto overflow-y-hidden print:pt-3 print:overflow-visible">
                   {(() => {
-                    const maxVal = Math.max(
+                    const rawMax = Math.max(
                       ...activeChartData.flatMap((d) => [d.receipts, d.issues]),
-                      10,
+                      4,
                     );
-                    const yTicks = [
-                      maxVal,
-                      Math.round(maxVal * 0.66),
-                      Math.round(maxVal * 0.33),
-                      0,
-                    ];
+                    const roughStep = rawMax / 4;
+                    const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
+                    const normalized = roughStep / magnitude;
+                    const niceNormalized =
+                      normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10;
+                    const step = Math.max(1, Math.ceil(niceNormalized * magnitude));
+                    const maxVal = step * 4;
+                    const yTicks = [maxVal, step * 3, step * 2, step, 0];
 
                     return (
                       <div className={`flex items-stretch gap-1 ${isDense ? 'min-w-[560px] print:min-w-0' : 'w-full'}`}>
@@ -594,6 +596,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                         <div className="relative flex-1 min-w-0">
                           {/* Subtle dashed gridlines */}
                           <div className="absolute inset-x-2 top-0 bottom-8 flex flex-col justify-between pointer-events-none print:bottom-5">
+                            <div className="border-b border-dashed border-slate-200/70 w-full" />
                             <div className="border-b border-dashed border-slate-200/70 w-full" />
                             <div className="border-b border-dashed border-slate-200/70 w-full" />
                             <div className="border-b border-dashed border-slate-200/70 w-full" />

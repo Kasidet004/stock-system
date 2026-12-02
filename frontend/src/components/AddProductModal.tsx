@@ -49,8 +49,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     categoryId: '',
     unitId: '',
     brandId: '',
-    unitCost: '0',
-    unitSellPrice: '0',
+    unitCost: '',
+    unitSellPrice: '',
     reorderPoint: '',
   });
 
@@ -73,8 +73,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         categoryId: meta?.categories[0]?.id || '',
         unitId: meta?.units[0]?.id || '',
         brandId: meta?.brands[0]?.id || '',
-        unitCost: '0',
-        unitSellPrice: '0',
+        unitCost: '',
+        unitSellPrice: '',
         reorderPoint: '',
       });
 
@@ -123,6 +123,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successMessage) return;
     setError(null);
     setSuccessMessage(null);
 
@@ -149,6 +150,23 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     if (!formData.brandId) {
       setError(isEn ? 'Please select a brand.' : 'กรุณาเลือกแบรนด์สินค้า');
       return;
+    }
+    const costNum = formData.unitCost !== '' ? Number(formData.unitCost) : 0;
+    if (isNaN(costNum) || costNum < 0) {
+      setError(isEn ? 'Unit cost cannot be negative.' : 'ราคาต้นทุนต่อหน่วยต้องไม่ติดลบ');
+      return;
+    }
+    const sellNum = formData.unitSellPrice !== '' ? Number(formData.unitSellPrice) : 0;
+    if (isNaN(sellNum) || sellNum < 0) {
+      setError(isEn ? 'Unit sell price cannot be negative.' : 'ราคาขายต่อหน่วยต้องไม่ติดลบ');
+      return;
+    }
+    if (formData.reorderPoint !== '') {
+      const rpNum = Number(formData.reorderPoint);
+      if (isNaN(rpNum) || rpNum < 0) {
+        setError(isEn ? 'Reorder point cannot be negative.' : 'จุดสั่งซื้อต้องไม่ติดลบ');
+        return;
+      }
     }
 
     try {
@@ -407,9 +425,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       type="number"
                       min="0"
                       step="0.01"
+                      placeholder="0.00"
                       value={formData.unitCost}
-                      onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
-                      className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                      onKeyDown={(e) => {
+                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                      }}
+                      onChange={(e) =>
+                        setFormData({ ...formData, unitCost: e.target.value.replace(/-/g, '') })
+                      }
+                      className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 placeholder-slate-400 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     />
                   </div>
                   <div>
@@ -420,9 +444,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       type="number"
                       min="0"
                       step="0.01"
+                      placeholder="0.00"
                       value={formData.unitSellPrice}
-                      onChange={(e) => setFormData({ ...formData, unitSellPrice: e.target.value })}
-                      className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                      onKeyDown={(e) => {
+                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                      }}
+                      onChange={(e) =>
+                        setFormData({ ...formData, unitSellPrice: e.target.value.replace(/-/g, '') })
+                      }
+                      className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 placeholder-slate-400 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     />
                   </div>
                   <div>
@@ -434,7 +464,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       min="0"
                       step="1"
                       value={formData.reorderPoint}
-                      onChange={(e) => setFormData({ ...formData, reorderPoint: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                      }}
+                      onChange={(e) =>
+                        setFormData({ ...formData, reorderPoint: e.target.value.replace(/-/g, '') })
+                      }
                       placeholder="10"
                       className="w-full h-10 px-3.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     />
@@ -464,7 +499,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={submitting || loadingMeta}
+              disabled={submitting || loadingMeta || Boolean(successMessage)}
               className="px-5 py-2 text-sm font-semibold text-white bg-sky-600 hover:bg-sky-500 active:bg-sky-700 rounded-xl shadow-sm hover:shadow transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {submitting && <RefreshCw className="w-4 h-4 animate-spin" />}

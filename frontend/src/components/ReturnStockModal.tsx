@@ -33,11 +33,14 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   const [selectedReqId, setSelectedReqId] = useState<string>('');
   const [selectedReq, setSelectedReq] = useState<PendingRequisitionSummary | null>(null);
 
+  const getLocalTodayStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
   // Form inputs
   const [returnerName, setReturnerName] = useState<string>('');
-  const [actualReturnDate, setActualReturnDate] = useState<string>(
-    new Date().toISOString().slice(0, 10),
-  );
+  const [actualReturnDate, setActualReturnDate] = useState<string>(getLocalTodayStr);
   const [evidencePhotoUrl, setEvidencePhotoUrl] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
 
@@ -61,6 +64,9 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       setLoadingReqs(true);
       setError(null);
       setSuccessResult(null);
+      setActualReturnDate(getLocalTodayStr());
+      setEvidencePhotoUrl('');
+      setNotes('');
       api.getPendingRequisitions()
         .then((res) => {
           setPendingReqs(res.requisitions);
