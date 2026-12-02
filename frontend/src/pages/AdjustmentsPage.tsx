@@ -51,7 +51,15 @@ function isDraftExpired(status: string, createdAt?: string): boolean {
   return !Number.isNaN(createdMs) && Date.now() - createdMs > ADJUSTMENT_EXPIRY_MS;
 }
 
-export const AdjustmentsPage: React.FC = () => {
+interface AdjustmentsPageProps {
+  initialFilterStatus?: string;
+  filterNonce?: number;
+}
+
+export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
+  initialFilterStatus = 'all',
+  filterNonce = 0,
+}) => {
   const { isAdmin, hasPermission } = useAuth();
   const { t, language, locale } = useLanguage();
   const isEn = language === 'en';
@@ -60,7 +68,11 @@ export const AdjustmentsPage: React.FC = () => {
   const [adjustmentsList, setAdjustmentsList] = useState<StockAdjustmentListItem[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [filterSearch, setFilterSearch] = useState('');
-  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<string>(initialFilterStatus);
+
+  useEffect(() => {
+    setFilterStatus(initialFilterStatus);
+  }, [initialFilterStatus, filterNonce]);
 
   // Selected adjustment detail state
   const [adjustment, setAdjustment] = useState<StockAdjustmentDetail | null>(null);

@@ -38,7 +38,12 @@ interface SidebarProps {
 
 interface TopBarProps {
   activeTab: ActiveTab;
-  onSelectTab: (tab: ActiveTab) => void;
+  onSelectTab: (
+    tab: ActiveTab,
+    query?: string,
+    statusFilter?: 'all' | 'normal' | 'low_stock' | 'out_of_stock',
+    adjustmentStatus?: string,
+  ) => void;
   onOpenMobileMenu: () => void;
   onOpenCommand?: () => void;
 }

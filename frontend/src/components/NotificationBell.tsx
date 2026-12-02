@@ -15,7 +15,12 @@ import { useLanguage } from '../context/LanguageContext';
 import type { ActiveTab } from './Navbar';
 
 interface NotificationBellProps {
-  onSelectTab?: (tab: ActiveTab) => void;
+  onSelectTab?: (
+    tab: ActiveTab,
+    query?: string,
+    statusFilter?: 'all' | 'normal' | 'low_stock' | 'out_of_stock',
+    adjustmentStatus?: string,
+  ) => void;
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectTab }) => {
@@ -97,12 +102,20 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectTab 
       }
     }
 
-    // Handle deep link navigation
+    // Handle deep link navigation with auto-filters
     if (notif.link && onSelectTab) {
+      const queryIdx = notif.link.indexOf('?');
+      const searchParams = queryIdx >= 0 ? new URLSearchParams(notif.link.slice(queryIdx + 1)) : null;
+      const statusParam = searchParams?.get('status') || undefined;
+
       if (notif.link.includes('adjustments')) {
-        onSelectTab('adjustments');
+        onSelectTab('adjustments', '', undefined, statusParam || 'all');
       } else if (notif.link.includes('products')) {
-        onSelectTab('products');
+        const validStockStatus =
+          statusParam === 'out_of_stock' || statusParam === 'low_stock' || statusParam === 'normal'
+            ? statusParam
+            : 'all';
+        onSelectTab('products', '', validStockStatus);
       } else if (notif.link.includes('alerts')) {
         onSelectTab('alerts');
       } else if (notif.link.includes('dashboard')) {

@@ -20,6 +20,8 @@ const MainLayout: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [productSearchQuery, setProductSearchQuery] = useState<string>('');
   const [productStockStatus, setProductStockStatus] = useState<'all' | 'normal' | 'low_stock' | 'out_of_stock'>('all');
+  const [adjustmentFilterStatus, setAdjustmentFilterStatus] = useState<string>('all');
+  const [filterNonce, setFilterNonce] = useState<number>(0);
   const [productQuickAction, setProductQuickAction] = useState<'receive' | 'issue' | 'add' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
@@ -59,9 +61,12 @@ const MainLayout: React.FC = () => {
     tab: ActiveTab,
     query?: string,
     statusFilter?: 'all' | 'normal' | 'low_stock' | 'out_of_stock',
+    adjustmentStatus?: string,
   ) => {
     setProductSearchQuery(query ?? '');
     setProductStockStatus(statusFilter ?? 'all');
+    setAdjustmentFilterStatus(adjustmentStatus ?? 'all');
+    setFilterNonce((n) => n + 1);
     setActiveTab(tab);
   };
 
@@ -125,12 +130,18 @@ const MainLayout: React.FC = () => {
             <ProductsPage
               initialSearch={productSearchQuery}
               initialStockStatus={productStockStatus}
+              filterNonce={filterNonce}
               initialQuickAction={productQuickAction}
               onQuickActionHandled={() => setProductQuickAction(null)}
             />
           )}
           {activeTab === 'movements' && <MovementsPage />}
-          {activeTab === 'adjustments' && <AdjustmentsPage />}
+          {activeTab === 'adjustments' && (
+            <AdjustmentsPage
+              initialFilterStatus={adjustmentFilterStatus}
+              filterNonce={filterNonce}
+            />
+          )}
           {activeTab === 'alerts' && <AlertsPage />}
         </main>
 

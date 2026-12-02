@@ -40,6 +40,7 @@ import { EditProductModal } from '../components/EditProductModal';
 export interface ProductsPageProps {
   initialSearch?: string;
   initialStockStatus?: 'all' | 'normal' | 'low_stock' | 'out_of_stock';
+  filterNonce?: number;
   initialQuickAction?: 'receive' | 'issue' | 'add' | null;
   onQuickActionHandled?: () => void;
 }
@@ -47,6 +48,7 @@ export interface ProductsPageProps {
 export const ProductsPage: React.FC<ProductsPageProps> = ({
   initialSearch = '',
   initialStockStatus = 'all',
+  filterNonce = 0,
   initialQuickAction = null,
   onQuickActionHandled,
 }) => {
@@ -97,8 +99,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
   useEffect(() => {
     setSearchTerm(initialSearch);
+    setStockStatus(initialStockStatus);
     setPage(0);
-  }, [initialSearch]);
+  }, [initialSearch, initialStockStatus, filterNonce]);
 
   useEffect(() => {
     api.getInventoryMeta()

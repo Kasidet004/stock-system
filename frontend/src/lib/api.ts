@@ -36,8 +36,40 @@ import { exportProductsToXlsx } from './xlsxExport';
 const API_BASE = '/api/v1/ems';
 
 const TOKEN_KEY = 'cirrus_access_token';
+const READ_NOTIFS_KEY = 'cirrus_read_notifications';
 export const AUTH_EXPIRED_EVENT = 'cirrus:auth-expired';
 let cachedCurrentUser: UserPrincipal | null = null;
+let lastFetchedNotificationIds: string[] = [];
+
+function getLocalReadNotificationIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = localStorage.getItem(READ_NOTIFS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((x) => typeof x === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveLocalReadNotificationIds(ids: Set<string>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const arr = Array.from(ids).slice(-200);
+    localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(arr));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function normalizeNotificationType(raw: unknown): AppNotification['type'] {
+  const s = String(raw || '').toLowerCase();
+  if (s === 'warning' || s === 'error' || s === 'success' || s === 'reminder' || s === 'update') {
+    return s;
+  }
+  return 'info';
+}
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -1521,20 +1553,159 @@ export const api = {
     };
   },
 
-  // Notifications
-  async getNotifications(_limit = 30): Promise<{ notifications: AppNotification[]; unreadCount: number }> {
-    return { notifications: [], unreadCount: 0 };
+  // Notifications (merges real /overview/notifications + live inventory Smart Alerts)
+  async getNotifications(limit = 30): Promise<{ notifications: AppNotification[]; unreadCount: number }> {
+    const readIds = getLocalReadNotificationIds();
+    const currentUserId = cachedCurrentUser?.userId || 'current';
+    const nowIso = new Date().toISOString();
+
+    const [serverNotifRes, itemsRes, balancesRes, adjustmentsRes] = await Promise.allSettled([
+      request<any[]>('/overview/notifications'),
+      request<any[]>('/inventory/items'),
+      request<any[]>('/inventory/stock-balances'),
+      request<any[]>('/inventory/stock-adjustments'),
+    ]);
+
+    const smartAlerts: AppNotification[] = [];
+
+    // 1. Live Stock Smart Alerts (Out of stock & Low stock <= 5)
+    if (itemsRes.status === 'fulfilled' && Array.isArray(itemsRes.value)) {
+      const items = itemsRes.value;
+      const balances =
+        balancesRes.status === 'fulfilled' && Array.isArray(balancesRes.value)
+          ? balancesRes.value
+          : [];
+      const balMap = new Map<string, number>();
+      for (const b of balances) {
+        const key = b.partId || b.itemId || b.id;
+        if (key) {
+          balMap.set(key, Number(b.available ?? b.balance ?? 0));
+        }
+      }
+
+      const outOfStock: Array<{ id: string; name: string }> = [];
+      const lowStock: Array<{ id: string; name: string; qty: number }> = [];
+
+      for (const item of items) {
+        const qty = balMap.get(item.id) ?? 0;
+        const name = item.description || item.partCode || item.stockCode || 'สินค้า';
+        if (qty <= 0) {
+          outOfStock.push({ id: item.id, name });
+        } else if (qty <= 5) {
+          lowStock.push({ id: item.id, name, qty });
+        }
+      }
+
+      if (outOfStock.length > 0) {
+        const fingerprint = outOfStock.map((x) => x.id).sort().join(',');
+        const id = `smart:out-of-stock:${fingerprint}`;
+        const preview = outOfStock.slice(0, 3).map((x) => x.name).join(', ');
+        const extra = outOfStock.length > 3 ? ` และอีก ${outOfStock.length - 3} รายการ` : '';
+        smartAlerts.push({
+          id,
+          userId: currentUserId,
+          moduleId: 'inventory',
+          title: `สินค้าหมดสต็อก (${outOfStock.length} รายการ)`,
+          message: `${preview}${extra} — ยอดคงเหลือ 0 ชิ้น กรุณารับสินค้าเข้าคลัง`,
+          type: 'error',
+          isRead: readIds.has(id),
+          link: '/products?status=out_of_stock',
+          createdAt: nowIso,
+        });
+      }
+
+      if (lowStock.length > 0) {
+        const fingerprint = lowStock.map((x) => `${x.id}:${x.qty}`).sort().join(',');
+        const id = `smart:low-stock:${fingerprint}`;
+        const preview = lowStock.slice(0, 3).map((x) => `${x.name} (เหลือ ${x.qty})`).join(', ');
+        const extra = lowStock.length > 3 ? ` และอีก ${lowStock.length - 3} รายการ` : '';
+        smartAlerts.push({
+          id,
+          userId: currentUserId,
+          moduleId: 'inventory',
+          title: `สินค้าใกล้หมดสต็อก (${lowStock.length} รายการ)`,
+          message: `${preview}${extra} — ต่ำกว่าเกณฑ์เฝ้าระวัง (≤ 5 ชิ้น)`,
+          type: 'warning',
+          isRead: readIds.has(id),
+          link: '/products?status=low_stock',
+          createdAt: nowIso,
+        });
+      }
+    }
+
+    // 2. Live Pending Stock Adjustments Alert
+    if (adjustmentsRes.status === 'fulfilled' && Array.isArray(adjustmentsRes.value)) {
+      const pending = adjustmentsRes.value.filter(
+        (a: any) => a.status === 'pending' || a.status === 'draft',
+      );
+      if (pending.length > 0) {
+        const fingerprint = pending.map((a: any) => a.id).sort().join(',');
+        const id = `smart:pending-adj:${fingerprint}`;
+        const preview = pending
+          .slice(0, 3)
+          .map((a: any) => a.requestNumber || a.adjustmentNo || a.id.slice(0, 8))
+          .join(', ');
+        const extra = pending.length > 3 ? ` และอีก ${pending.length - 3} ใบ` : '';
+        smartAlerts.push({
+          id,
+          userId: currentUserId,
+          moduleId: 'inventory',
+          title: `ใบปรับปรุงสต็อกรออนุมัติ (${pending.length} รายการ)`,
+          message: `เอกสาร ${preview}${extra} รอการตรวจสอบและอนุมัติ`,
+          type: 'reminder',
+          isRead: readIds.has(id),
+          link: '/adjustments?status=pending',
+          createdAt: pending[0]?.createdAt || nowIso,
+        });
+      }
+    }
+
+    // 3. Real Server Notifications from GET /overview/notifications
+    const serverAlerts: AppNotification[] = [];
+    if (serverNotifRes.status === 'fulfilled' && Array.isArray(serverNotifRes.value)) {
+      for (const n of serverNotifRes.value) {
+        if (cachedCurrentUser?.userId && n.userId && n.userId !== cachedCurrentUser.userId) {
+          continue;
+        }
+        serverAlerts.push({
+          id: String(n.id),
+          userId: String(n.userId || currentUserId),
+          moduleId: n.moduleId ?? null,
+          title: String(n.title || 'การแจ้งเตือนระบบ'),
+          message: String(n.message || ''),
+          type: normalizeNotificationType(n.type),
+          isRead: Boolean(n.isRead) || readIds.has(String(n.id)),
+          link: n.link ?? null,
+          createdAt: n.createdAt || nowIso,
+        });
+      }
+    }
+
+    const merged = [...smartAlerts, ...serverAlerts].slice(0, limit);
+    lastFetchedNotificationIds = merged.map((n) => n.id);
+    const unreadCount = merged.filter((n) => !n.isRead).length;
+    return { notifications: merged, unreadCount };
   },
 
   async getUnreadNotificationCount(): Promise<{ unreadCount: number }> {
-    return { unreadCount: 0 };
+    const res = await this.getNotifications(30);
+    return { unreadCount: res.unreadCount };
   },
 
-  async markNotificationAsRead(_id: string): Promise<void> {
-    // No-op
+  async markNotificationAsRead(id: string): Promise<void> {
+    const readIds = getLocalReadNotificationIds();
+    readIds.add(id);
+    saveLocalReadNotificationIds(readIds);
   },
 
   async markAllNotificationsAsRead(): Promise<void> {
-    // No-op
+    const readIds = getLocalReadNotificationIds();
+    if (lastFetchedNotificationIds.length === 0) {
+      const res = await this.getNotifications(30);
+      res.notifications.forEach((n) => readIds.add(n.id));
+    } else {
+      lastFetchedNotificationIds.forEach((id) => readIds.add(id));
+    }
+    saveLocalReadNotificationIds(readIds);
   },
 };
