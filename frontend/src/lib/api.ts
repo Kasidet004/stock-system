@@ -47,6 +47,7 @@ export const AUTH_EXPIRED_EVENT = 'cirrus:auth-expired';
 let cachedCurrentUser: UserPrincipal | null = null;
 let lastFetchedNotificationIds: string[] = [];
 const imageObjectUrlCache = new Map<string, string>();
+const requisitionLineCache = new Map<string, { partId: string; unitPriceSnapshot: string | number | null }>();
 
 function getReadNotifsStorageKey(): string {
   const uid = cachedCurrentUser?.userId;
@@ -87,6 +88,7 @@ function clearSessionCaches() {
     }
   }
   imageObjectUrlCache.clear();
+  requisitionLineCache.clear();
 }
 
 function normalizeNotificationType(raw: unknown): AppNotification['type'] {
@@ -2068,17 +2070,48 @@ export const api = {
     const head = res?.requisition || res?.return || res?.sale || res;
     const rawLines: any[] = Array.isArray(res?.lines) ? res.lines : [];
 
-    // For return requests, lines only contain requisitionLineId (no partId) — resolve via parent requisition
-    const reqLineMap = new Map<string, any>();
-    if (kind === 'return' && head?.requisitionId) {
-      try {
-        const parentReq = await request<any>(`/inventory/requisitions/${head.requisitionId}`);
-        const parentLines: any[] = Array.isArray(parentReq?.lines) ? parentReq.lines : [];
-        for (const pl of parentLines) {
-          if (pl?.id) reqLineMap.set(String(pl.id), pl);
+    // Populate requisitionLineCache when viewing a requisition detail
+    if (kind === 'requisition') {
+      for (const l of rawLines) {
+        if (l?.id && (l.partId || l.itemId)) {
+          requisitionLineCache.set(String(l.id), {
+            partId: String(l.partId || l.itemId),
+            unitPriceSnapshot: l.unitPriceSnapshot ?? null,
+          });
         }
-      } catch {
-        // Fallback cleanly if parent requisition cannot be fetched
+      }
+    }
+
+    // For return requests, inventory.returns has no requisitionId on header and return_lines only
+    // contain requisitionLineId (no partId) — resolve missing requisitionLineIds via approved requisitions
+    if (kind === 'return') {
+      const missingLineIds = rawLines
+        .filter((l: any) => l?.requisitionLineId && !l?.partId && !requisitionLineCache.has(String(l.requisitionLineId)))
+        .map((l: any) => String(l.requisitionLineId));
+
+      if (missingLineIds.length > 0) {
+        try {
+          const allReqs = await request<any[]>('/inventory/requisitions');
+          const approvedReqs = Array.isArray(allReqs)
+            ? allReqs.filter((r: any) => String(r.status).toLowerCase() === 'approved').slice(0, 40)
+            : [];
+          const details = await Promise.all(
+            approvedReqs.map((r: any) => request<any>(`/inventory/requisitions/${r.id}`).catch(() => null)),
+          );
+          for (const d of details) {
+            const dLines: any[] = Array.isArray(d?.lines) ? d.lines : [];
+            for (const pl of dLines) {
+              if (pl?.id && (pl.partId || pl.itemId)) {
+                requisitionLineCache.set(String(pl.id), {
+                  partId: String(pl.partId || pl.itemId),
+                  unitPriceSnapshot: pl.unitPriceSnapshot ?? null,
+                });
+              }
+            }
+          }
+        } catch {
+          // Fallback cleanly if requisitions cannot be fetched
+        }
       }
     }
 
@@ -2101,8 +2134,8 @@ export const api = {
       reviewedAt: head.reviewedAt ?? null,
       evidenceImagePath: head.evidenceImagePath ?? null,
       lines: rawLines.map((l: any) => {
-        const reqLine = l.requisitionLineId ? reqLineMap.get(String(l.requisitionLineId)) : null;
-        const partId = String(l.partId || l.itemId || reqLine?.partId || reqLine?.itemId || l.requisitionLineId || '');
+        const reqLine = l.requisitionLineId ? requisitionLineCache.get(String(l.requisitionLineId)) : null;
+        const partId = String(l.partId || l.itemId || reqLine?.partId || l.requisitionLineId || '');
         const it = itemMap.get(partId);
         return {
           id: String(l.id),
