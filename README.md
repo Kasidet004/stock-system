@@ -1,101 +1,128 @@
-# Cirrus Marine — ระบบจัดการสต็อกสินค้า + แชตบอท AI + แจ้งเตือนสต็อกต่ำ
+# Cirrus Marine — Stock & Warehouse Management System
 
-ระบบจัดการสต็อกและคลังสินค้าภายในองค์กรสำหรับ **Cirrus Marine Co., Ltd.** พัฒนาด้วย TypeScript ทั้งระบบ (Strict mode), Fastify, PostgreSQL 18 บน Windows (ไม่ใช้ Docker), React 19 + Vite และ Google Gemini API
+![React](https://img.shields.io/badge/React-19-0EA5E9?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![EMS API](https://img.shields.io/badge/Cirrus_EMS_API-v231_Live-10B981?style=flat-square)
 
----
-
-## 1. จุดเด่นและฟีเจอร์หลัก (Key Features)
-
-1. **ระบบจัดการสต็อกสินค้า (Catalog & Inventory):**
-   * ค้นหาสินค้าตามชื่อ, รหัสชิ้นส่วน, บาร์โค้ด, แบรนด์ และหมวดหมู่
-   * ตรวจสอบยอดสต็อกคงเหลือ ยอดที่ใช้ได้จริง และยอดจอง แยกตามคลังสินค้าและล็อต
-   * ระบบความปลอดภัย: ซ่อนข้อมูลต้นทุน (`unit_cost`) และราคาขาย ไม่เปิดเผยแก่ผู้ใช้ทั่วไปหรือ LLM
-2. **ระบบปรับปรุงยอดสต็อก (Stock Adjustments & Approval):**
-   * บันทึกความเคลื่อนไหวผ่าน **Append-only Ledger** (`inventory.stock_ledger`) และคำนวณยอดด้วย Database Triggers (ห้าม `UPDATE` ยอดคงเหลือตรงๆ)
-   * ระบบแบ่งสิทธิ์: พนักงาน (Staff) สร้างร่างเอกสาร (Draft) และผู้ดูแลระบบ (Admin) กดอนุมัติ (Approve)
-   * ป้องกันปัญหา Race Condition ด้วย Advisory Locking ระดับแถวใน Transaction เดียวกัน
-3. **แชตบอท AI ผู้ช่วยสต็อก (AI Stock Assistant):**
-   * สนทนาภาษาไทยด้วย Google Gemini API ผ่านโครงสร้าง Decoupled `LlmProvider`
-   * ใช้งาน Function Calling ดึงข้อมูลสต็อกและค้นหาสินค้าทดแทนจาก View เฉพาะ (`stock_app.v_chat_stock`)
-   * ป้องกัน Prompt Injection ด้วย Thai Ground-truth Prompt และจำกัดโควตา (Token Tracking, Max turns, Length limits)
-4. **ระบบแจ้งเตือนสต็อกต่ำ (Low-stock Alerts & Excel Export):**
-   * ตรวจสอบสินค้าที่ยอดคงเหลือ `<= items.reorder_point` อัตโนมัติด้วย `node-cron`
-   * รวบรวมสินค้าที่ขาดส่งให้อีเมลผู้จัดการคลังละ 1 ฉบับ พร้อมแนบไฟล์ Excel `.xlsx`
-   * ป้องกัน Formula Injection (CSV/Excel) และมีระบบป้องกันการส่งอีเมลซ้ำซ้อนภายใน 24 ชม.
-5. **ความปลอดภัยระดับองค์กร (Enterprise Security):**
-   * รหัสผ่าน Argon2id พร้อมระบบล็อกเอาต์ (Lockout) เมื่อเดาผิดเกิน 5 ครั้ง
-   * Session Cookie แบบ `httpOnly`, `SameSite=Strict`
-   * สิทธิ์ RBAC บังคับที่ Fastify Pre-handler ทุก Endpoint และบันทึกประวัติการกระทำลง `core.audit_logs`
+ระบบบริหารจัดการสต็อกและคลังอะไหล่ภายในองค์กรสำหรับ **Cirrus Marine Co., Ltd.** ออกแบบให้ทำงานเชื่อมต่อแบบเรียลไทม์กับ **Cirrus EMS Cloud API** และ **ระบบแจกแจงงานซ่อมเรือ (Ship Repair Dispatch)** รองรับภาษาไทย–อังกฤษ, สิทธิ์การใช้งานระดับโมดูล (RBAC), การจองสต็อกแบบ FIFO, รายงาน PDF 1 หน้า และการส่งออก Excel (`.xlsx`)
 
 ---
 
-## 2. ข้อมูลบัญชีสำหรับทดสอบระบบ (Test Accounts)
+## Architecture Overview
 
-| บทบาท (Role) | อีเมล (Email) | รหัสผ่าน (Password) | สิทธิ์การเข้าถึง |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@cirrusmarine.com` | `CirrusMarine2026!` | จัดการได้ครบทุกส่วน (อนุมัติใบปรับสต็อก, สั่งตรวจส่งแจ้งเตือน) |
-| **Staff** | `staff@cirrusmarine.com` | `CirrusMarine2026!` | ดูสต็อก, คุยกับแชตบอท, **สร้างร่างใบปรับสต็อก** ได้ (ไม่อนุมัติ) |
-| **Viewer** | `viewer@cirrusmarine.com` | `CirrusMarine2026!` | อ่านข้อมูลอย่างเดียว (Read-only) |
-
----
-
-## 3. วิธีการติดตั้งและเริ่มต้นใช้งาน (Getting Started)
-
-### ความต้องการของระบบ
-* **Node.js:** 20 LTS หรือ 22 LTS
-* **PostgreSQL:** เวอร์ชัน 18 (หรือ 16+) รันที่ `localhost:5432`
-
-### ขั้นตอนติดตั้ง
-1. คัดลอกและตั้งค่า `.env`:
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-2. ติดตั้ง Dependencies และทดสอบการทำงาน:
-   ```powershell
-   # ติดตั้ง Backend & Frontend
-   npm install --prefix backend
-   npm install --prefix frontend
-
-   # รัน Typecheck และ Automated Tests (67 tests)
-   powershell -File scripts/dev.ps1 typecheck
-   powershell -File scripts/dev.ps1 test
-   ```
-
-3. รันระบบสำหรับการพัฒนา (เปิด 2 หน้าต่าง PowerShell):
-   * **Terminal 1 (Backend):**
-     ```powershell
-     powershell -File scripts/dev.ps1 run
-     ```
-     *(เปิดที่ http://127.0.0.1:3000)*
-   * **Terminal 2 (Frontend):**
-     ```powershell
-     powershell -File scripts/dev.ps1 frontend
-     ```
-     *(เปิดที่ http://localhost:5173)*
+```mermaid
+flowchart LR
+    A["Stock & Warehouse UI<br/>(cirrus-stock-system)<br/>React 19 + Vite + TS"] <-->|HTTPS + JWT Bearer| C["Cirrus EMS Cloud API<br/>(api.cirrusmarine.site)"]
+    B["Ship Repair Dispatch<br/>(ship-repair-main)"] <-->|Pending Requisitions| C
+    C <--> D[("PostgreSQL 18<br/>Append-Only Ledger<br/>& FIFO Reservations")]
+    C <--> E["Protected Media Storage<br/>(inventory/ uploads)"]
+```
 
 ---
 
-## 4. คำสั่งอำนวยความสะดวก (`scripts/dev.ps1`)
+## Key Features
 
-| คำสั่ง | คำอธิบาย |
+### 1. Executive Dashboard & 1-Page PDF Report
+- แสดงภาพรวมสถานะคลังแบบเรียลไทม์: จำนวนสินค้าทั้งหมด, สินค้าใกล้หมดตาม **`reorderPoint` รายสินค้า (v231)**, สินค้าหมดสต็อก และใบปรับยอดรออนุมัติ
+- กราฟสถิติการรับเข้า–เบิกจ่าย (รายวัน 7 วัน / รายเดือน 6–12 เดือน), กราฟโดนัทสุขภาพสต็อก, 5 อันดับพัสดุเคลื่อนไหวสูงสุด และสัดส่วนแยกตามคลัง/หมวดหมู่
+- รองรับการพิมพ์และบันทึกเป็น **รายงาน PDF ขนาด 1 หน้า A4 แนวนอน** พร้อมส่วนลงนามผู้จัดทำและผู้อนุมัติ
+
+### 2. Product Catalog, Master Data & Lot Management
+- ค้นหาสินค้าด้วยชื่อ, รหัสสินค้า (`partCode`), `stockCode`, บริษัท, สถานะสต็อก และสถานะเปิด/ปิดใช้งาน (`isActive`)
+- แสดงยอดคงเหลือรวมพร้อมรายละเอียด **`พร้อมใช้ · จอง`** เมื่อมีคำขอรออนุมัติจองสต็อกไว้
+- **เปิด/ปิดใช้งานสินค้าแบบ Soft Delete (`isActive`)** และกำหนด **จุดสั่งซื้อ (`reorderPoint`)** รายสินค้า
+- จัดการ **Master Data** (ยี่ห้อ / หมวดหมู่ / หน่วยนับ), **แก้ไขข้อมูล Lot รายล็อต** (ซัพพลายเออร์และหมายเหตุ), และ **อัปโหลด/แสดงรูปภาพ** แบบบีบอัดอัตโนมัติผ่าน JWT Authentication
+
+### 3. Complete Stock Workflows (FIFO & Append-Only Ledger)
+- **รับสินค้าเข้าคลัง (Batch Receive):** สร้าง Lot ใหม่อัตโนมัติพร้อมเลข PO, ซัพพลายเออร์ และหมายเหตุ
+- **เบิกจ่ายพัสดุ (Goods Issue):** ตัดสต็อกแบบ FIFO อัตโนมัติ, แนบรูปหลักฐาน, ป้องกันเลือกสินค้าซ้ำแถว และดักยอดเบิกเกินสต็อกพร้อมใช้
+- **รับคืนพัสดุ (Goods Return):** รองรับคืนบางส่วนและคืนทั้งหมด, กรองเฉพาะสินค้าที่มีนโยบายคืน (`partial` / `full`), คำนวณยอดค้างคืนสะสม และดึงรายการแบบ Batch ไม่ตกหล่น
+- **บันทึกการขาย (Record Sale):** รองรับการกำหนดราคาขายจริง (`soldPrice`) แยกจากราคาตั้งพร้อมตัดสต็อกทันที
+- **ใบปรับยอดสต็อก (Stock Adjustments — v229):** ตัดยอดลดเฉพาะเจาะจงตาม Lot พร้อมระบบจองสต็อก, ตรวจสิทธิ์ `stock_adjustments.*` และ **นโยบายแยกหน้าที่ (ห้ามผู้สร้างกดอนุมัติใบของตัวเอง)**
+
+### 4. Approval Center & 2-System Sync (`RequestsPage`)
+- รับคำขอเบิกอะไหล่ (`pending`) แบบเรียลไทม์จากระบบซ่อมเรือของทีมช่าง พร้อมแจ้งเตือนบนกระดิ่งและ Sidebar Badge
+- ครอบคลุม 4 แท็บหลัก: **คำขอเบิกอะไหล่ / คำขอคืนพัสดุ / คำขอขายสินค้า / รายการจองสต็อก FIFO**
+- รองรับการตรวจวันหมดอายุคำขอ **24 ชั่วโมง (`expiresAt`)**, ดูรูปหลักฐานแนบ, และกด **อนุมัติ / ปฏิเสธ** เพื่อตัดหรือคืนยอดจองสต็อกทันที
+
+### 5. Reporting, Shortcuts & Security
+- **Export Excel (`.xlsx`):** ส่งออกรายงานสต็อกสินค้าและประวัติการเคลื่อนไหว พร้อมหัวรายงาน, Freeze Panes, AutoFilter, สูตร `SUBTOTAL`, และป้องกัน **Excel Formula Injection**
+- **Command Palette (`Ctrl + K`):** ค้นหาสินค้าและสลับหน้าได้อย่างรวดเร็วด้วยคีย์บอร์ด
+- **Enterprise Security:** ใช้ JWT Bearer Authentication, เด้งออกหน้า Login อัตโนมัติเมื่อ Token หมดอายุ (`401`), บังคับสิทธิ์ตาม Permission Code จริงจาก Backend, และไม่เก็บ Credential ในโค้ด
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
 | :--- | :--- |
-| `.\scripts\dev.ps1 run` | เริ่มรัน Fastify Backend ในโหมด Development (Watch mode) |
-| `.\scripts\dev.ps1 frontend` | เริ่มรัน Vite Frontend UI |
-| `.\scripts\dev.ps1 test` | รันชุดทดสอบ Vitest / Node Test ทั้งหมด (67 Tests) |
-| `.\scripts\dev.ps1 typecheck` | ตรวจสอบ TypeScript ทั้ง Backend และ Frontend |
-| `.\scripts\dev.ps1 build` | สร้าง Production Bundle สำหรับ Deploy |
-| `.\scripts\dev.ps1 migrate` | ปรับปรุงโครงสร้างฐานข้อมูลด้วย Drizzle Kit |
-| `.\scripts\dev.ps1 backup` | สั่งสำรองข้อมูลฐานข้อมูล PostgreSQL อัตโนมัติ (`.dump`) |
-| `.\scripts\dev.ps1 audit` | ตรวจสอบช่องโหว่ความปลอดภัยของ Dependencies (`npm audit`) |
+| **Frontend** | React 19, TypeScript (Strict), Vite 6, Tailwind CSS, Lucide Icons |
+| **Excel Export** | Custom Lightweight `.xlsx` Generator (Zero-repair XML + Formula Injection Guard) |
+| **Backend API** | Cirrus EMS Cloud API (`https://api.cirrusmarine.site/api/v1/ems`) |
+| **Database** | PostgreSQL 18 (Append-Only `stock_ledger` + FIFO Reservations) |
+| **Auth & RBAC** | JWT Bearer Token + Module-Level Permissions (`inventory.*`, `requisitions.*`, `stock_adjustments.*`) |
 
 ---
 
-## 5. เอกสารประกอบโครงการ (Project Documentation)
+## Getting Started (Windows PowerShell)
 
-* [docs/requirements.md](file:///c:/Users/USER/Desktop/stock-system/docs/requirements.md): ข้อกำหนดทางธุรกิจและการตัดสินใจด้านข้อมูล
-* [docs/architecture.md](file:///c:/Users/USER/Desktop/stock-system/docs/architecture.md): แผนภาพสถาปัตยกรรมและ Sequence Diagrams
-* [docs/security.md](file:///c:/Users/USER/Desktop/stock-system/docs/security.md): Threat Model (STRIDE) และ Security Checklist
-* [docs/deploy.md](file:///c:/Users/USER/Desktop/stock-system/docs/deploy.md): คู่มือการ Deploy บน Windows Server / Linux ด้วย PM2 หรือ NSSM
-* [docs/updates/2026-11-21-daily-update.md](file:///c:/Users/USER/Desktop/stock-system/docs/updates/2026-11-21-daily-update.md): บันทึกสรุปการอัปเดตระบบและแก้ไขปัญหาประจำวัน (21 พ.ย. 2026)
-* [docs/updates/2026-11-23-daily-update.md](file:///c:/Users/USER/Desktop/stock-system/docs/updates/2026-11-23-daily-update.md): บันทึกสรุปการอัปเดตระบบเบิก-รับหลายรายการและปรับปรุง UX ประจำวัน (23 พ.ย. 2026)
-* [docs/updates/2026-11-24-daily-update.md](file:///c:/Users/USER/Desktop/stock-system/docs/updates/2026-11-24-daily-update.md): บันทึกสรุปการพัฒนาโมดูล Stock Movements, ระบบสำรองข้อมูล และการวิเคราะห์โครงสร้างเบิก-คืน-ขาย ประจำวัน (24 พ.ย. 2026)
+### Prerequisites
+- **Node.js** 20 LTS หรือ 22 LTS
+- บัญชีผู้ใช้งานในระบบ Cirrus EMS
+
+### Installation & Development
+
+```powershell
+# 1. ติดตั้ง Dependencies ของ Frontend
+cd frontend
+npm install
+
+# 2. รัน Development Server (เปิดที่ http://localhost:5173)
+npm run dev
+```
+
+### Type Check & Production Build
+
+```powershell
+cd frontend
+npx tsc --noEmit
+npm run build
+```
+
+> **หมายเหตุ:** Vite Dev Proxy ใน `frontend/vite.config.ts` เชื่อมต่อ `/api` ไปยัง `https://api.cirrusmarine.site` ด้วย `secure: true` โดยอัตโนมัติ (ไม่จำเป็นต้องรัน Local PostgreSQL หรือ Docker)
+
+---
+
+## Project Structure
+
+```text
+cirrus-stock-system/
+├── frontend/
+│   ├── vite.config.ts              # Vite config + HTTPS proxy ไปยัง Cirrus EMS API
+│   └── src/
+│       ├── context/                # AuthContext (JWT + RBAC), LanguageContext, ToastContext
+│       ├── lib/
+│       │   ├── api.ts              # Cloud EMS API client (v229/v231)
+│       │   └── xlsxExport.ts       # Styled .xlsx exporter + Formula Injection guard
+│       ├── pages/                  # Dashboard, Products, Movements, Requests, Adjustments, Alerts, Login
+│       └── components/             # Modals (Add/Edit/Receive/Issue/Return/Sale/MasterData), Navbar, NotificationBell, CommandPalette
+├── docs/
+│   ├── requirements.md             # ข้อกำหนดทางธุรกิจ
+│   ├── architecture.md             # สถาปัตยกรรมระบบ
+│   ├── security.md                 # นโยบายความปลอดภัยและ Threat Model
+│   └── updates/                    # รายงานสรุปการพัฒนาประจำวัน
+└── backend/                        # Legacy local Fastify/Drizzle reference & utilities
+```
+
+---
+
+## Documentation & Recent Updates
+
+- [Requirements](docs/requirements.md) — ข้อกำหนดทางธุรกิจและขอบเขตระบบ
+- [Architecture](docs/architecture.md) — แผนภาพสถาปัตยกรรมและการไหลของข้อมูล
+- [Security Policy](docs/security.md) — แนวทางความปลอดภัยและการควบคุมสิทธิ์
+- [Daily Update — 3 Dec 2026](docs/updates/2026-12-03-daily-update.md) — เปิดใช้งาน v231 (`isActive`/`reorderPoint`), รองรับ v229, อุดรอยรั่ว Security และผลทดสอบ Live Cloud API 25/25
+- [Daily Update — 2 Dec 2026](docs/updates/2026-12-02-daily-update.md) — เชื่อม 2 ระบบสำเร็จ, ศูนย์อนุมัติคำขอ (`RequestsPage`), Master Data, แก้ไข Lot และรายงาน PDF 1 หน้า
+- [Daily Update — 1 Dec 2026](docs/updates/2026-12-01-daily-update.md) — เชื่อมต่อ Cloud API ครบวงจรและอัปเกรด Excel Export
