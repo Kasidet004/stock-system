@@ -62,17 +62,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isAdmin = Boolean(
-    user?.roles.some((r) => ['admin', 'owner'].includes(r.toLowerCase())) ||
-    user?.permissions.includes('inventory.approve')
+    user?.roles.some((r) => ['admin', 'owner'].includes(r.toLowerCase()))
   );
   const isStaff = Boolean(
     isAdmin ||
     user?.roles.some((r) => ['staff', 'manager', 'technician'].includes(r.toLowerCase()))
   );
 
+  // Align strictly with cirrus_backend PermissionsService (exact permission code check, no wildcard bypass)
   const hasPermission = (permission: string) => {
     if (!user) return false;
-    if (isAdmin) return true;
     return user.permissions.includes(permission);
   };
 

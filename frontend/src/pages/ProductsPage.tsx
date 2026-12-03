@@ -784,6 +784,15 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           </span>{' '}
                           <span className="text-xs text-slate-400">{p.unitAbbreviation || t.itemsUnit}</span>
                         </div>
+                        {Number(p.quantityReserved || 0) > 0 && (
+                          <div className="text-[11px] font-mono text-amber-600 mt-0.5">
+                            {locale.startsWith('en') ? 'Avail' : 'พร้อมใช้'}{' '}
+                            {Number(p.quantityAvailable ?? 0).toLocaleString(locale, { maximumFractionDigits: 3 })}
+                            {' · '}
+                            {locale.startsWith('en') ? 'Res' : 'จอง'}{' '}
+                            {Number(p.quantityReserved ?? 0).toLocaleString(locale, { maximumFractionDigits: 3 })}
+                          </div>
+                        )}
                         {stockRatioPct !== null && (
                           <div className="w-20 ml-auto mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                             <div
@@ -884,14 +893,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                               {p.isActive !== false ? (
                                 <button
                                   type="button"
-                                  disabled
-                                  title={
-                                    locale.startsWith('en')
-                                      ? 'Waiting for central EMS API to support is_active'
-                                      : 'รอ API กลางรองรับฟิลด์เปิด/ปิดใช้งานสินค้า (is_active)'
-                                  }
+                                  onClick={() => setConfirmStatusModal({ product: p, newStatus: false })}
+                                  title={t.prodDeactivateBtn}
                                   aria-label={t.prodDeactivateBtn}
-                                  className="p-1.5 bg-slate-50 border border-slate-200/80 rounded-lg text-slate-300 opacity-60 cursor-not-allowed"
+                                  className="p-1.5 bg-white border border-slate-200/90 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
                                 >
                                   <Ban className="w-4 h-4" />
                                 </button>

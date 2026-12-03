@@ -20,6 +20,12 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+function sanitizeExcelText(val: string): string {
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) on untrusted string cells
+  const cleaned = String(val ?? '');
+  return /^[=+\-@\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
+}
+
 function escapeXml(val: string): string {
   // Strip XML 1.0 illegal control characters before escaping
   return val
@@ -382,7 +388,7 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
           if (cell.type === 'formula') {
             return `<c r="${ref}" s="${cell.style}"><f>${escapeXml(cell.formula)}</f><v>${cell.cachedValue}</v></c>`;
           }
-          return `<c r="${ref}" t="inlineStr" s="${cell.style}"><is><t xml:space="preserve">${escapeXml(cell.value)}</t></is></c>`;
+          return `<c r="${ref}" t="inlineStr" s="${cell.style}"><is><t xml:space="preserve">${escapeXml(sanitizeExcelText(cell.value))}</t></is></c>`;
         })
         .join('');
       return `<row r="${row.rowNum}" ht="${row.height}" customHeight="1">${cellsXml}</row>`;
@@ -538,7 +544,7 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
 }
 
 function cellStr(ref: string, val: string, style: number): string {
-  return `<c r="${ref}" t="inlineStr" s="${style}"><is><t>${escapeXml(val)}</t></is></c>`;
+  return `<c r="${ref}" t="inlineStr" s="${style}"><is><t>${escapeXml(sanitizeExcelText(val))}</t></is></c>`;
 }
 
 function cellNum(ref: string, val: number, style: number): string {

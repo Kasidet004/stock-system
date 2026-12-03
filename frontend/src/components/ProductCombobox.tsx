@@ -136,12 +136,12 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
 
     if (!query.trim()) {
       if (fallbackProducts.length > 0) {
-        setSearchResults(fallbackProducts.slice(0, 30));
+        setSearchResults(fallbackProducts.filter((p) => p.isActive !== false).slice(0, 30));
         return;
       }
       let cancelled = false;
       setLoading(true);
-      api.searchProducts({ limit: 50 })
+      api.searchProducts({ limit: 50, status: 'active' })
         .then((res) => {
           if (!cancelled) {
             setSearchResults(res.items);
@@ -166,6 +166,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
         const res = await api.searchProducts({
           q: query.trim(),
           limit: 30,
+          status: 'active',
         });
         setSearchResults(res.items);
         setHighlightedIndex(0);

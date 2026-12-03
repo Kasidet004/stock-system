@@ -10,7 +10,7 @@ export default defineConfig({
       '/api': {
         target: 'https://api.cirrusmarine.site',
         changeOrigin: true,
-        secure: false,
+        secure: true,
       },
     },
   },

@@ -53,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
               {t.errBoundaryDesc}
             </p>
 
-            {this.state.error && (
+            {Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) && this.state.error && (
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-left mb-6 font-mono text-xs text-rose-700 overflow-x-auto max-h-32">
                 {this.state.error.message || String(this.state.error)}
               </div>

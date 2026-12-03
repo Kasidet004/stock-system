@@ -142,6 +142,10 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
       setError(isEn ? 'Only JPG, PNG, WebP, or GIF images are supported.' : 'รองรับเฉพาะไฟล์รูป JPG, PNG, WebP หรือ GIF');
       return;
     }
+    if (rawFile.size > 20 * 1024 * 1024) {
+      setError(isEn ? 'Raw image file exceeds 20 MB.' : 'ไฟล์รูปต้นฉบับมีขนาดเกิน 20 MB');
+      return;
+    }
 
     setError(null);
     setUploading(true);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import type {
@@ -38,9 +39,12 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
   filterNonce = 0,
   onStatusChanged,
 }) => {
+  const { hasPermission, isAdmin } = useAuth();
   const { language, locale } = useLanguage();
   const { showToast } = useToast();
   const isEn = language === 'en';
+  const canApproveRequests =
+    hasPermission('requisitions.approve') || hasPermission('inventory.approve') || isAdmin;
 
   const [activeTab, setActiveTab] = useState<PageTab>('requisition');
   const [statusFilter, setStatusFilter] = useState<string>(initialStatus);
@@ -558,7 +562,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                               <Eye className="w-3.5 h-3.5" />
                               <span>{isEn ? 'View' : 'ดูรายการ'}</span>
                             </button>
-                            {rec.status === 'pending' && !isRequestExpired(rec) && (
+                            {canApproveRequests && rec.status === 'pending' && !isRequestExpired(rec) && (
                               <>
                                 <button
                                   type="button"
@@ -703,7 +707,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                 </div>
               )}
 
-              {selectedDetail.status === 'pending' && !isRequestExpired(selectedDetail) && (
+              {canApproveRequests && selectedDetail.status === 'pending' && !isRequestExpired(selectedDetail) && (
                 <div className="flex items-center justify-end gap-2.5 pt-1">
                   <button
                     type="button"

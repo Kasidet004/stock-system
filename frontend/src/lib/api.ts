@@ -440,8 +440,8 @@ export const api = {
         unitName: item.unitName || item.unit || null,
         unitAbbreviation: item.unitAbbreviation || item.unit || null,
         trackingType: 'none',
-        reorderPoint: null,
-        isActive: true,
+        reorderPoint: item.reorderPoint !== undefined && item.reorderPoint !== null ? String(item.reorderPoint) : null,
+        isActive: item.isActive !== false,
         unitCost: null,
         unitSellPrice: item.unitPrice ?? null,
         imagePath: item.imagePath ?? null,
@@ -458,10 +458,15 @@ export const api = {
       } else if (params.stockStatus === 'low_stock' || params.stockStatus === 'low') {
         filtered = filtered.filter((p) => {
           const qty = Number(p.quantityAvailable ?? p.quantityOnHand);
-          return qty > 0 && qty <= 5;
+          const rp = p.reorderPoint !== null && p.reorderPoint !== undefined ? Number(p.reorderPoint) : 5;
+          return qty > 0 && rp > 0 && qty <= rp;
         });
       } else if (params.stockStatus === 'normal' || params.stockStatus === 'in_stock') {
-        filtered = filtered.filter((p) => Number(p.quantityAvailable ?? p.quantityOnHand) > 5);
+        filtered = filtered.filter((p) => {
+          const qty = Number(p.quantityAvailable ?? p.quantityOnHand);
+          const rp = p.reorderPoint !== null && p.reorderPoint !== undefined ? Number(p.reorderPoint) : 5;
+          return qty > rp;
+        });
       }
     }
 
@@ -482,30 +487,22 @@ export const api = {
     };
   },
 
-  async updateProductStatus(_id: string, _isActive: boolean): Promise<{ success: boolean; message: string; product: Product }> {
-    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
-    throw new Error(
-      isEn
-        ? 'Soft-deactivation (is_active) is not yet supported on the central Cirrus EMS API. Deletion is blocked to protect live data.'
-        : 'ระบบฐานข้อมูลกลาง (Cirrus EMS API) ยังไม่รองรับฟิลด์เปิด/ปิดการใช้งาน (is_active) ระบบจึงบล็อกการลบจริงไว้เพื่อป้องกันข้อมูลสูญหาย',
-    );
-  },
-
-  async deactivateProduct(_id: string): Promise<{ success: boolean; message: string; product: Product }> {
-    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
-    throw new Error(
-      isEn
-        ? 'Soft-deactivation (is_active) is not yet supported on the central Cirrus EMS API.'
-        : 'ระบบฐานข้อมูลกลางยังไม่รองรับการปิดการใช้งานสินค้า (is_active)',
-    );
-  },
-
-  async reactivateProduct(_id: string): Promise<{ success: boolean; message: string; product: Product }> {
+  async updateProductStatus(id: string, isActive: boolean): Promise<{ success: boolean; message: string; product: Product }> {
+    await this.updateProduct(id, { isActive });
+    const refreshed = await this.getProductById(id);
     return {
       success: true,
-      message: 'เปิดใช้งานสินค้าเรียบร้อยแล้ว',
-      product: {} as Product,
+      message: isActive ? 'เปิดใช้งานสินค้าเรียบร้อยแล้ว' : 'ปิดใช้งานสินค้าเรียบร้อยแล้ว',
+      product: refreshed.product,
     };
+  },
+
+  async deactivateProduct(id: string): Promise<{ success: boolean; message: string; product: Product }> {
+    return this.updateProductStatus(id, false);
+  },
+
+  async reactivateProduct(id: string): Promise<{ success: boolean; message: string; product: Product }> {
+    return this.updateProductStatus(id, true);
   },
 
   async getProductStock(itemId: string): Promise<ProductStockDetail> {
@@ -609,7 +606,10 @@ export const api = {
     if (!cachedCurrentUser) {
       await this.getCurrentUser();
     }
-    const createdBy = cachedCurrentUser?.userId || '81c34f06-18d1-45cc-9216-2a5f94e50fab';
+    const createdBy = cachedCurrentUser?.userId;
+    if (!createdBy) {
+      throw new Error('กรุณาเข้าสู่ระบบใหม่อีกครั้งก่อนเพิ่มสินค้า');
+    }
 
     const cleanPartCode = (payload.partNo || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
@@ -623,6 +623,9 @@ export const api = {
       unitPrice: Number(payload.unitSellPrice || 0),
       returnPolicy: payload.returnPolicy || 'none',
       ...(payload.imagePath ? { imagePath: payload.imagePath } : {}),
+      ...(payload.reorderPoint !== undefined && payload.reorderPoint !== null && !Number.isNaN(Number(payload.reorderPoint))
+        ? { reorderPoint: Number(payload.reorderPoint) }
+        : {}),
       createdBy,
     };
 
@@ -665,8 +668,8 @@ export const api = {
         unitName: item.unitName || item.unit || null,
         unitAbbreviation: item.unitAbbreviation || item.unit || null,
         trackingType: 'none',
-        reorderPoint: null,
-        isActive: true,
+        reorderPoint: item.reorderPoint !== undefined && item.reorderPoint !== null ? String(item.reorderPoint) : null,
+        isActive: item.isActive !== false,
         unitCost: null,
         unitSellPrice: item.unitPrice ?? null,
         imagePath: item.imagePath ?? null,
@@ -695,6 +698,10 @@ export const api = {
     if (payload.imagePath !== undefined && payload.imagePath !== null) body.imagePath = payload.imagePath;
     if (payload.unitSellPrice !== undefined) body.unitPrice = Number(payload.unitSellPrice);
     if (payload.returnPolicy !== undefined) body.returnPolicy = payload.returnPolicy;
+    if (payload.isActive !== undefined) body.isActive = payload.isActive;
+    if (payload.reorderPoint !== undefined && payload.reorderPoint !== null && !Number.isNaN(Number(payload.reorderPoint))) {
+      body.reorderPoint = Number(payload.reorderPoint);
+    }
 
     const res = await request<any>(`/inventory/items/${id}`, {
       method: 'PATCH',
@@ -715,8 +722,8 @@ export const api = {
         brandId: res.brandId || null,
         unitCost: 0,
         unitSellPrice: Number(res.unitPrice || 0),
-        reorderPoint: null,
-        isActive: true,
+        reorderPoint: res.reorderPoint !== undefined && res.reorderPoint !== null ? Number(res.reorderPoint) : null,
+        isActive: res.isActive !== false,
         updatedAt: res.updatedAt || new Date().toISOString(),
       },
     };
@@ -1198,11 +1205,23 @@ export const api = {
       const rawLots: any[] = Array.isArray(lotsRes) ? lotsRes : (lotsRes?.value || lotsRes?.data || []);
       const adjustments: any[] = Array.isArray(adjustmentsRes) ? adjustmentsRes : (adjustmentsRes?.value || []);
 
-      const totalParts = parts.length;
-      const outOfStockParts = parts.filter((p: any) => Number(p.available ?? p.balance) <= 0);
-      const lowStockParts = parts.filter((p: any) => {
+      const itemMetaById = new Map<string, any>();
+      for (const it of rawItems) {
+        if (it?.id) itemMetaById.set(it.id, it);
+      }
+
+      // v231: Only count active items and compare available stock (net of reservations) against each item's reorderPoint
+      const activeParts = parts.filter((p: any) => {
+        const meta = itemMetaById.get(p.partId);
+        return !meta || meta.isActive !== false;
+      });
+      const totalParts = activeParts.length;
+      const outOfStockParts = activeParts.filter((p: any) => Number(p.available ?? p.balance) <= 0);
+      const lowStockParts = activeParts.filter((p: any) => {
         const qty = Number(p.available ?? p.balance);
-        return qty > 0 && qty <= 5;
+        const meta = itemMetaById.get(p.partId);
+        const rp = meta?.reorderPoint !== undefined && meta?.reorderPoint !== null ? Number(meta.reorderPoint) : 5;
+        return qty > 0 && rp > 0 && qty <= rp;
       });
       const normalStockCount = Math.max(0, totalParts - outOfStockParts.length - lowStockParts.length);
 
@@ -1719,11 +1738,13 @@ export const api = {
       const lowStock: Array<{ id: string; name: string; qty: number }> = [];
 
       for (const item of items) {
+        if (item.isActive === false) continue;
         const qty = balMap.get(item.id) ?? 0;
+        const rp = item.reorderPoint !== undefined && item.reorderPoint !== null ? Number(item.reorderPoint) : 5;
         const name = item.description || item.partCode || item.stockCode || 'สินค้า';
         if (qty <= 0) {
           outOfStock.push({ id: item.id, name });
-        } else if (qty <= 5) {
+        } else if (rp > 0 && qty <= rp) {
           lowStock.push({ id: item.id, name, qty });
         }
       }
@@ -2003,9 +2024,18 @@ export const api = {
 
   async fetchInventoryImageUrl(storageKey: string): Promise<string> {
     if (!storageKey) return '';
-    if (/^https?:\/\//i.test(storageKey)) return storageKey;
+    // Allowlist only trusted EMS origin for absolute URLs; block arbitrary external URLs
+    if (/^https?:\/\//i.test(storageKey)) {
+      if (storageKey.startsWith('https://api.cirrusmarine.site/')) return storageKey;
+      throw new Error('Untrusted image URL origin');
+    }
 
-    const cached = imageObjectUrlCache.get(storageKey);
+    const cleanKey = storageKey.replace(/^\/+/, '');
+    if (cleanKey.includes('..') || !cleanKey.startsWith('inventory/')) {
+      throw new Error('Invalid inventory image key');
+    }
+
+    const cached = imageObjectUrlCache.get(cleanKey);
     if (cached) return cached;
 
     const token = getAuthToken();
@@ -2014,14 +2044,21 @@ export const api = {
       headers.set('Authorization', `Bearer ${token}`);
     }
 
-    const cleanKey = storageKey.replace(/^\/+/, '');
     const response = await fetch(`${API_BASE}/inventory/uploads/${cleanKey}`, { headers });
+    if (response.status === 401) {
+      const hadToken = Boolean(getAuthToken());
+      setAuthToken(null);
+      if (hadToken && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+      }
+      throw new Error('Session expired');
+    }
     if (!response.ok) {
       throw new Error(`Failed to load image (${response.status})`);
     }
     const blob = await response.blob();
     const objectUrl = window.URL.createObjectURL(blob);
-    imageObjectUrlCache.set(storageKey, objectUrl);
+    imageObjectUrlCache.set(cleanKey, objectUrl);
     return objectUrl;
   },
 
