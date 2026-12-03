@@ -323,7 +323,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   return createPortal(
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !submitting) onClose();
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
@@ -501,105 +501,136 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     return (
                     <div
                       key={item.rowId}
-                      className={`p-3.5 bg-white border rounded-xl flex flex-col md:flex-row gap-3 items-start md:items-center shadow-sm transition-all ${
+                      className={`p-4 bg-white border rounded-xl space-y-3 shadow-sm transition-all ${
                         hasRowStockErr
                           ? 'border-rose-300 bg-rose-50/30'
                           : 'border-slate-200/90 hover:border-slate-300'
                       }`}
                     >
-                      <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
-                        {index + 1}
-                      </span>
-
-                      {/* Product Combobox */}
-                      <div className="flex-1 min-w-[200px] w-full space-y-1.5">
-                        <ProductCombobox
-                          value={item.productId}
-                          initialProduct={item.product}
-                          onChange={(prod: Product | null) => handleSelectProduct(index, prod)}
-                          fallbackProducts={products}
-                          disabledProductIds={items
-                            .filter((other, i) => i !== index && other.productId)
-                            .map((other) => other.productId)}
-                          disabled={submitting}
-                        />
-                        {item.product && (
-                          <div className="text-[11px] font-medium flex items-center gap-2 flex-wrap tabular-nums">
-                            {isOut ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-semibold">
-                                <AlertCircle className="w-3 h-3" />
-                                {isEn ? 'Out of stock (0 available)' : 'สินค้าหมดสต็อก (พร้อมขาย 0)'}
-                              </span>
-                            ) : isOver ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-semibold">
-                                <AlertCircle className="w-3 h-3" />
-                                {isEn
-                                  ? `Exceeds stock (Requested ${totalReqForProd} / Available ${avail})`
-                                  : `เกินสต็อกพร้อมขาย (ขอรวม ${totalReqForProd} / พร้อมขาย ${avail} ${item.product.unitAbbreviation || ''})`}
-                              </span>
-                            ) : (
-                              <span className="text-slate-500">
-                                {isEn ? 'Available:' : 'พร้อมขาย:'}{' '}
-                                <strong className="font-mono text-emerald-700">
-                                  {avail} {item.product.unitAbbreviation || ''}
-                                </strong>
-                              </span>
-                            )}
-                          </div>
+                      {/* Row Header: Index + Product Selector + Delete */}
+                      <div className="flex items-center gap-3">
+                        <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                          {index + 1}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <ProductCombobox
+                            value={item.productId}
+                            initialProduct={item.product}
+                            onChange={(prod: Product | null) => handleSelectProduct(index, prod)}
+                            fallbackProducts={products}
+                            disabledProductIds={items
+                              .filter((other, i) => i !== index && other.productId)
+                              .map((other) => other.productId)}
+                            disabled={submitting}
+                          />
+                        </div>
+                        {items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(index)}
+                            disabled={submitting}
+                            title={isEn ? 'Remove item' : 'ลบรายการนี้'}
+                            className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         )}
                       </div>
 
-                      {/* Quantity */}
-                      <div className="w-24 shrink-0">
-                        <label className="h-4 mb-1 flex items-center text-[11px] font-semibold text-slate-500">{t.saleQtyLabel}</label>
-                        <input
-                          type="number"
-                          min="0.001"
-                          max={avail > 0 ? avail : undefined}
-                          step="any"
-                          required
-                          value={item.quantity}
-                          onChange={(e) => handleQuantityChange(index, e.target.value)}
-                          className={`w-full h-10 px-2.5 text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 text-center font-mono font-semibold tabular-nums text-slate-800 ${
-                            hasRowStockErr
-                              ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
-                              : 'border-slate-200/90 hover:border-slate-300 focus:ring-blue-500/20 focus:border-blue-500'
-                          }`}
-                        />
-                      </div>
+                      {/* Row Metrics: Available Stock + Qty + Unit Price + Line Total */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100">
+                        {/* Available Stock Box */}
+                        <div className="sm:col-span-4">
+                          <span className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            {isEn ? 'Available Stock' : 'สต็อกพร้อมขาย'}
+                          </span>
+                          <div
+                            className={`h-10 px-3 rounded-xl border flex items-center gap-2 text-xs font-medium tabular-nums ${
+                              !item.product
+                                ? 'bg-slate-50 border-slate-200/70 text-slate-400'
+                                : isOut || isOver
+                                ? 'bg-rose-50 border-rose-200 text-rose-700 font-semibold'
+                                : 'bg-emerald-50/60 border-emerald-200/70 text-emerald-800'
+                            }`}
+                          >
+                            {!item.product ? (
+                              <span>—</span>
+                            ) : isOut ? (
+                              <>
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                                <span className="truncate">{isEn ? 'Out of stock (0)' : 'สินค้าหมดสต็อก (0)'}</span>
+                              </>
+                            ) : isOver ? (
+                              <>
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                                <span className="truncate">
+                                  {isEn
+                                    ? `Over (${totalReqForProd}/${avail})`
+                                    : `เกินสต็อก (${totalReqForProd}/${avail})`}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                                <span className="font-mono font-bold text-emerald-700">
+                                  {avail.toLocaleString('en-US')} {item.product.unitAbbreviation || ''}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
 
-                      {/* Unit Price */}
-                      <div className="w-32 shrink-0">
-                        <label className="h-4 mb-1 flex items-center text-[11px] font-semibold text-slate-500">{t.saleUnitPriceLabel}</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          required
-                          value={item.unitPrice}
-                          onChange={(e) => handlePriceChange(index, e.target.value)}
-                          className="w-full h-10 px-2.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-right font-mono font-semibold tabular-nums text-slate-800"
-                        />
-                      </div>
+                        {/* Quantity */}
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t.saleQtyLabel}</label>
+                          <input
+                            type="number"
+                            min="0.001"
+                            max={avail > 0 ? avail : undefined}
+                            step="any"
+                            required
+                            disabled={submitting}
+                            value={item.quantity}
+                            onKeyDown={(e) => {
+                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                            }}
+                            onChange={(e) => handleQuantityChange(index, e.target.value)}
+                            className={`w-full h-10 px-2.5 text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 text-center font-mono font-semibold tabular-nums text-slate-800 ${
+                              hasRowStockErr
+                                ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                                : 'border-slate-200/90 hover:border-slate-300 focus:ring-blue-500/20 focus:border-blue-500'
+                            }`}
+                          />
+                        </div>
 
-                      {/* Subtotal */}
-                      <div className="w-32 shrink-0 text-right tabular-nums">
-                        <span className="h-4 mb-1 flex items-center justify-end text-[11px] font-semibold text-slate-500">{t.saleLineTotal} (฿)</span>
-                        <div className="h-10 flex items-center justify-end text-sm font-bold font-mono text-slate-900">
-                          ฿{item.subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        {/* Unit Price */}
+                        <div className="sm:col-span-3">
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t.saleUnitPriceLabel}</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            required
+                            disabled={submitting}
+                            value={item.unitPrice}
+                            onKeyDown={(e) => {
+                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
+                            }}
+                            onChange={(e) => handlePriceChange(index, e.target.value)}
+                            className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-right font-mono font-semibold tabular-nums text-slate-800"
+                          />
+                        </div>
+
+                        {/* Subtotal */}
+                        <div className="sm:col-span-3">
+                          <span className="block text-[11px] font-semibold text-slate-500 mb-1 text-right">
+                            {t.saleLineTotal} (฿)
+                          </span>
+                          <div className="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-end text-sm font-bold font-mono text-slate-900 tabular-nums">
+                            ฿{item.subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </div>
                         </div>
                       </div>
-
-                      {/* Delete row */}
-                      {items.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(index)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
                     </div>
                     );
                   })}

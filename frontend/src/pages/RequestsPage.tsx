@@ -249,9 +249,25 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     }
   };
 
+  const REQUEST_EXPIRY_MS = 24 * 60 * 60 * 1000;
+  const isRequestExpired = (rec: { status: string; expiresAt?: string | null; createdAt?: string }): boolean => {
+    if (rec.status === 'expired') return true;
+    if (rec.status !== 'pending') return false;
+    if (rec.expiresAt) {
+      const expMs = Date.parse(rec.expiresAt);
+      if (!Number.isNaN(expMs)) return Date.now() >= expMs;
+    }
+    if (rec.createdAt) {
+      const createdMs = Date.parse(rec.createdAt);
+      if (!Number.isNaN(createdMs)) return Date.now() - createdMs >= REQUEST_EXPIRY_MS;
+    }
+    return false;
+  };
+
   const qLower = searchTerm.trim().toLowerCase();
   const filteredRequests = requests.filter((r) => {
-    if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+    const effectiveStatus = isRequestExpired(r) ? 'expired' : r.status;
+    if (statusFilter !== 'all' && effectiveStatus !== statusFilter) return false;
     if (!qLower) return true;
     return (
       r.docNo.toLowerCase().includes(qLower) ||
@@ -527,7 +543,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           {new Date(rec.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
-                          {renderStatusBadge(rec.status)}
+                          {renderStatusBadge(isRequestExpired(rec) ? 'expired' : rec.status)}
                         </td>
                         <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                           {rec.reviewedByName || '-'}
@@ -542,7 +558,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                               <Eye className="w-3.5 h-3.5" />
                               <span>{isEn ? 'View' : 'ดูรายการ'}</span>
                             </button>
-                            {rec.status === 'pending' && (
+                            {rec.status === 'pending' && !isRequestExpired(rec) && (
                               <>
                                 <button
                                   type="button"
@@ -584,7 +600,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
               <span className="font-mono font-bold text-sm text-slate-900">
                 {selectedDetail?.docNo || '...'}
               </span>
-              {selectedDetail && renderStatusBadge(selectedDetail.status)}
+              {selectedDetail && renderStatusBadge(isRequestExpired(selectedDetail) ? 'expired' : selectedDetail.status)}
             </div>
             <button
               type="button"
@@ -671,7 +687,23 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                 </table>
               </div>
 
-              {selectedDetail.status === 'pending' && (
+              {selectedDetail.status === 'pending' && isRequestExpired(selectedDetail) && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-semibold">
+                      {isEn ? 'This request has expired (over 24 hours)' : 'คำขอนี้หมดอายุแล้ว (เกิน 24 ชั่วโมง)'}
+                    </div>
+                    <div className="text-rose-700 mt-0.5">
+                      {isEn
+                        ? 'Expired requests can no longer be approved. Please create a new request if still needed.'
+                        : 'ไม่สามารถกดอนุมัติคำขอที่หมดอายุได้ กรุณาสร้างคำขอใหม่หากยังต้องการทำรายการ'}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {selectedDetail.status === 'pending' && !isRequestExpired(selectedDetail) && (
                 <div className="flex items-center justify-end gap-2.5 pt-1">
                   <button
                     type="button"

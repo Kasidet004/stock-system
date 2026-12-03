@@ -60,7 +60,7 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
   initialFilterStatus = 'all',
   filterNonce = 0,
 }) => {
-  const { isAdmin, hasPermission } = useAuth();
+  const { user, isAdmin, hasPermission } = useAuth();
   const { t, language, locale } = useLanguage();
   const isEn = language === 'en';
 
@@ -426,7 +426,11 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
     }
   };
 
-  const canCreate = hasPermission('stock_adjustments.create') || hasPermission('inventory.create') || hasPermission('inventory.update') || isAdmin;
+  const canCreate = hasPermission('stock_adjustments.create') || isAdmin;
+  const canApprove = hasPermission('stock_adjustments.approve') || isAdmin;
+  const isSelfCreated = Boolean(
+    adjustment?.createdBy && user?.userId && adjustment.createdBy === user.userId,
+  );
 
   const usedLotKeys = new Set(draftLines.map((d) => d.lotLineKey).filter(Boolean));
   const hasUnusedLotOption = lotOptions.some(
@@ -702,10 +706,10 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                 )}
               </div>
 
-              {/* Admin Approval / Rejection actions */}
+              {/* Approval / Rejection actions (v229: requires stock_adjustments.approve + no self-approval) */}
               {(adjustment.status === 'draft' || adjustment.status === 'pending') && (
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {isAdmin ? (
+                  {canApprove ? (
                     <>
                       <button
                         type="button"
@@ -723,8 +727,16 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                       <button
                         type="button"
                         onClick={handleApprove}
-                        disabled={approving || rejecting || isSelectedExpired}
-                        title={isSelectedExpired ? t.adjExpiredNoticeTitle : undefined}
+                        disabled={approving || rejecting || isSelectedExpired || isSelfCreated}
+                        title={
+                          isSelectedExpired
+                            ? t.adjExpiredNoticeTitle
+                            : isSelfCreated
+                            ? isEn
+                              ? 'You cannot approve a stock adjustment you created yourself'
+                              : 'ไม่สามารถอนุมัติใบปรับยอดที่ตนเองสร้างได้ (ต้องให้ผู้มีสิทธิ์ท่านอื่นอนุมัติ)'
+                            : undefined
+                        }
                         className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         {approving ? (
@@ -744,6 +756,17 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                 </div>
               )}
             </div>
+
+            {canApprove && isSelfCreated && !isSelectedExpired && (adjustment.status === 'draft' || adjustment.status === 'pending') && (
+              <div className="p-3.5 bg-amber-50 border-b border-amber-200 flex items-start gap-2.5 text-amber-800">
+                <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-xs sm:text-sm">
+                  {isEn
+                    ? 'Separation of duties: You created this stock adjustment, so another authorized reviewer must approve it. You can still reject/withdraw it yourself.'
+                    : 'นโยบายแยกหน้าที่: คุณเป็นผู้สร้างใบปรับยอดนี้ จึงไม่สามารถกดอนุมัติเองได้ (ต้องให้ผู้มีสิทธิ์ท่านอื่นอนุมัติ) แต่คุณยังสามารถกดปฏิเสธ/ยกเลิกคำขอนี้เองได้'}
+                </div>
+              </div>
+            )}
 
             {isSelectedExpired && (adjustment.status === 'draft' || adjustment.status === 'pending' || adjustment.status === 'expired') && (
               <div className="p-4 bg-rose-50 border-b border-rose-200 flex items-start gap-2.5 text-rose-800">

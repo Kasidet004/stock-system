@@ -277,10 +277,10 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
               <button
                 type="button"
                 onClick={handleClear}
-                title={t.refresh}
+                title={language === 'en' ? 'Change product' : 'เปลี่ยนสินค้า'}
                 className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 rounded-md transition-colors cursor-pointer"
               >
-                {t.refresh}
+                {language === 'en' ? 'Change' : 'เปลี่ยน'}
               </button>
               <ChevronDown className="w-4 h-4 text-slate-400" />
             </div>

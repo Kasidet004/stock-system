@@ -124,6 +124,7 @@ export interface StockAdjustmentDetail {
   adjustmentNo: string;
   status: 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled' | string;
   reason: string;
+  createdBy?: string | null;
   adjustedBy: string;
   approvedBy: string | null;
   createdAt?: string;

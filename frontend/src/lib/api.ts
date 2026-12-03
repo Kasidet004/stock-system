@@ -977,22 +977,35 @@ export const api = {
       }
 
       // Only approved requisitions have actually issued stock that can be returned
-      const approvedReqs = allReqs.filter((r) => r.status === 'approved').slice(0, 25);
+      const approvedReqs = allReqs.filter((r) => r.status === 'approved');
       if (approvedReqs.length === 0) {
         return { requisitions: [] };
       }
 
-      // Sum already-returned quantities per requisitionLineId from approved/pending returns
-      const activeReturns = allReturns
-        .filter((rt) => rt.status === 'approved' || rt.status === 'pending')
-        .slice(0, 40);
+      // Sum already-returned quantities per requisitionLineId from all approved/pending returns
+      const activeReturns = allReturns.filter((rt) => rt.status === 'approved' || rt.status === 'pending');
+
+      // Fetch details in parallel batches of 10 so older unreturned requisitions are never silently truncated
+      const fetchInBatches = async <T, R>(
+        list: T[],
+        batchSize: number,
+        fn: (item: T) => Promise<R>,
+      ): Promise<R[]> => {
+        const out: R[] = [];
+        for (let i = 0; i < list.length; i += batchSize) {
+          const chunk = list.slice(i, i + batchSize);
+          const results = await Promise.all(chunk.map(fn));
+          out.push(...results);
+        }
+        return out;
+      };
 
       const [reqDetails, returnDetails] = await Promise.all([
-        Promise.all(
-          approvedReqs.map((r) => request<any>(`/inventory/requisitions/${r.id}`).catch(() => null)),
+        fetchInBatches(approvedReqs, 10, (r) =>
+          request<any>(`/inventory/requisitions/${r.id}`).catch(() => null),
         ),
-        Promise.all(
-          activeReturns.map((rt) => request<any>(`/inventory/returns/${rt.id}`).catch(() => null)),
+        fetchInBatches(activeReturns, 10, (rt) =>
+          request<any>(`/inventory/returns/${rt.id}`).catch(() => null),
         ),
       ]);
 
@@ -1533,6 +1546,7 @@ export const api = {
       adjustmentNo: res.adjustmentNo || `ADJ-${String(res.id).slice(0, 8).toUpperCase()}`,
       status: res.status || 'pending',
       reason: res.reason,
+      createdBy: res.createdBy ?? null,
       adjustedBy: res.createdByName || 'พนักงาน',
       approvedBy: res.reviewedByName || res.approvedByName || null,
       createdAt: res.createdAt,
