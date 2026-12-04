@@ -75,7 +75,7 @@ flowchart TD
 |---|---|---|
 | **`v232`** | `expectedReturnDate` ใน `inventory.requisitions` | ✅ **ขึ้น Production และเชื่อมต่อครบแล้ว** |
 | **`v233`** | `PATCH /overview/notifications/:id/read` & `read-all` | ✅ **ขึ้น Production และเชื่อมต่อครบแล้ว** |
-| **`v234`** | `Low-Stock Email Alerts` (`GET / POST`) | ⏳ รอดำเนินการ |
+| **`v234`** | `Low-Stock Email Alerts` (`/inventory/low-stock-alerts/*`, `inventory.alerts.manage`) | ✅ **ขึ้น Production และเชื่อมต่อครบแล้ว** *(รอบัญชีได้รับสิทธิ์ `inventory.alerts.manage`)* |
 
 ---
 
@@ -86,4 +86,5 @@ flowchart TD
 3. `35e7b3f` — `feat(frontend): hide inactive items across modals/search, convert request detail to modal popup, and add click-to-zoom image lightbox`
 4. `f028ae6` — `feat(frontend): add v232 overdue/due-today return alerts on bell and dashboard (print-hidden), refresh README to v232 Live, and add 2026-12-04 daily report`
 5. `d1d6751` — `docs: add Cirrus Marine Group hero SVG banner to README`
-6. *(Commit ล่าสุด)* — เชื่อมต่อ `v233` (`PATCH /overview/notifications/:id/read` & `read-all`), ปรับแต่ง UI (`App`/`Navbar`/`LoginPage`/`index.css`), และอัปเดตป้ายเป็น `v233 Live`
+6. `66c6c12` — `feat(frontend): integrate v233 notification read endpoints, polish UI, and update docs/banner to v233 Live`
+7. *(Commit ล่าสุด)* — แก้ข้อ 1 (`recordSale` แยก `vesselName` ออกจาก `notes`), เชื่อมต่อ **`v234` (`/inventory/low-stock-alerts/*`)** ใน `api.ts` + `AlertsPage.tsx` พร้อมตรวจสิทธิ์ `inventory.alerts.manage`, และอัปเดตป้าย `README`/Banner เป็น **`EMS API v234 Live`**

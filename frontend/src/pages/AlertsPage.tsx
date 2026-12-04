@@ -12,27 +12,45 @@ import {
   RefreshCw,
   Mail,
   User,
+  Lock,
 } from 'lucide-react';
 
 export const AlertsPage: React.FC = () => {
-  const { isAdmin } = useAuth();
+  const { hasPermission } = useAuth();
   const { t, locale } = useLanguage();
+  const isEn = locale.startsWith('en');
+  const canManageAlerts = hasPermission('inventory.alerts.manage');
   const [history, setHistory] = useState<AlertHistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [triggering, setTriggering] = useState(false);
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadHistory = useCallback(async () => {
+    if (!canManageAlerts) {
+      setPermissionDenied(true);
+      setHistory([]);
+      return;
+    }
     setLoading(true);
+    setPermissionDenied(false);
     try {
       const data = await api.getAlertHistory(50, 0);
       setHistory(data.items);
     } catch (err) {
-      console.error('Failed to load alert history', err);
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('inventory.alerts.manage') || msg.includes('Forbidden') || msg.includes('403')) {
+        setPermissionDenied(true);
+      } else {
+        setMessage({
+          type: 'error',
+          text: msg || t.error,
+        });
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManageAlerts, t.error]);
 
   useEffect(() => {
     loadHistory();
@@ -90,7 +108,7 @@ export const AlertsPage: React.FC = () => {
             <span>{t.refresh}</span>
           </button>
 
-          {isAdmin && (
+          {canManageAlerts && (
             <button
               onClick={() => handleTriggerCheck(true)}
               disabled={triggering}
@@ -151,6 +169,24 @@ export const AlertsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {permissionDenied && (
+        <div className="p-4 rounded-xl text-sm border bg-amber-50/90 text-amber-900 border-amber-200/90 flex items-start gap-3 animate-fadeIn">
+          <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-bold">
+              {isEn
+                ? 'Permission Required (inventory.alerts.manage)'
+                : 'บัญชีนี้ยังไม่มีสิทธิ์จัดการแจ้งเตือนอีเมล (inventory.alerts.manage)'}
+            </div>
+            <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+              {isEn
+                ? 'This module is connected to EMS API v234 (/inventory/low-stock-alerts/*). Please ask an administrator to grant the inventory.alerts.manage permission to your role.'
+                : 'หน้านี้เชื่อมต่อกับ EMS API v234 (/inventory/low-stock-alerts/*) เรียบร้อยแล้ว หากต้องการดูประวัติและสั่งส่งอีเมลแจ้งเตือนสต็อกต่ำ กรุณาให้ผู้ดูแลระบบเพิ่มสิทธิ์ inventory.alerts.manage ให้กับบทบาทของคุณ'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {message && (
         <div

@@ -541,6 +541,7 @@ export interface SaleItemPayload {
 export interface RecordSalePayload {
   warehouseId?: string;
   customerName: string;
+  vesselName?: string;
   customerPhone?: string;
   customerTaxId?: string;
   customerAddress?: string;

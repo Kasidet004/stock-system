@@ -45,6 +45,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   const { t, language } = useLanguage();
   const isEn = language === 'en';
   const [customerName, setCustomerName] = useState<string>('');
+  const [vesselName, setVesselName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerTaxId, setCustomerTaxId] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
@@ -81,6 +82,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       setError(null);
       setSuccessResult(null);
       setCustomerName('');
+      setVesselName('');
       setCustomerPhone('');
       setCustomerTaxId('');
       setCustomerAddress('');
@@ -282,6 +284,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       const res = await api.recordSale({
         warehouseId: defaultWarehouseId || undefined,
         customerName: customerName.trim(),
+        vesselName: vesselName.trim() || undefined,
         customerPhone: customerPhone.trim() || undefined,
         customerTaxId: customerTaxId.trim() || undefined,
         customerAddress: customerAddress.trim() || undefined,
@@ -447,7 +450,19 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-1.5 h-5 text-xs font-semibold text-slate-700">
+                      <span>{isEn ? 'Vessel Name' : 'ชื่อเรือ (Vessel Name)'}</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={vesselName}
+                      onChange={(e) => setVesselName(e.target.value)}
+                      placeholder={isEn ? 'e.g. M/V Cirrus Star' : 'เช่น เรือ M/V Cirrus Star'}
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 transition-all"
+                    />
+                  </div>
                   <div className="space-y-1.5">
                     <label className="flex items-center gap-1.5 h-5 text-xs font-semibold text-slate-700">
                       <MapPin className="w-3.5 h-3.5 text-slate-400" />

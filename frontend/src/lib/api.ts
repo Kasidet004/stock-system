@@ -1200,7 +1200,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({
         customerName: payload.customerName,
-        vesselName: payload.notes ? payload.notes.trim() : undefined,
+        vesselName: payload.vesselName ? payload.vesselName.trim() : undefined,
         evidenceImagePath: undefined,
         lines: payload.items.map((l) => ({
           partId: l.itemId,
@@ -1660,15 +1660,85 @@ export const api = {
     return true;
   },
 
-  // Alerts
-  async getAlertHistory(_limit = 50, _offset = 0): Promise<{ items: AlertHistoryItem[] }> {
-    return { items: [] };
+  // Alerts (v234 — /inventory/low-stock-alerts/*, requires inventory.alerts.manage)
+  async getLowStockAlertStatus(): Promise<Record<string, unknown> | null> {
+    return request<Record<string, unknown>>('/inventory/low-stock-alerts/status');
   },
 
-  async triggerAlertCheck(_force = false): Promise<{ message: string; result: unknown }> {
+  async getLowStockAlertItems(): Promise<unknown[]> {
+    const res = await request<any>('/inventory/low-stock-alerts/items');
+    if (Array.isArray(res)) return res;
+    return res?.items || res?.data || [];
+  },
+
+  async getLowStockAlertRecipients(): Promise<unknown[]> {
+    const res = await request<any>('/inventory/low-stock-alerts/recipients');
+    if (Array.isArray(res)) return res;
+    return res?.recipients || res?.items || res?.data || [];
+  },
+
+  async getLowStockAlertSettings(): Promise<Record<string, unknown> | null> {
+    return request<Record<string, unknown>>('/inventory/low-stock-alerts/settings');
+  },
+
+  async getAlertHistory(limit = 50, offset = 0): Promise<{ items: AlertHistoryItem[] }> {
+    const q = new URLSearchParams();
+    if (limit) q.set('limit', String(limit));
+    if (offset) q.set('offset', String(offset));
+    const res = await request<any>(`/inventory/low-stock-alerts/logs?${q.toString()}`);
+    const rawList: any[] = Array.isArray(res)
+      ? res
+      : res?.logs || res?.items || res?.data || [];
+
+    const items: AlertHistoryItem[] = rawList.map((row: any, idx: number) => {
+      const statusRaw = String(row.deliveryStatus || row.status || 'sent').toLowerCase();
+      const deliveryStatus: AlertHistoryItem['deliveryStatus'] =
+        statusRaw === 'sent' || statusRaw === 'success' || statusRaw === 'delivered'
+          ? 'sent'
+          : statusRaw === 'pending' || statusRaw === 'queued'
+            ? 'pending'
+            : 'failed';
+
+      return {
+        id: String(row.id || `alert-log-${idx}`),
+        eventId: String(row.eventId || row.id || `evt-${idx}`),
+        itemId: String(row.itemId || row.partId || ''),
+        partName: String(row.partName || row.description || row.itemName || (row.itemCount !== undefined ? `สรุปสินค้าใกล้หมด (${row.itemCount} รายการ)` : 'รายงานสต็อกต่ำ')),
+        partNo: String(row.partNo || row.partCode || row.stockCode || row.alertType || 'LOW-STOCK'),
+        warehouseId: String(row.warehouseId || ''),
+        warehouseName: String(row.warehouseName || 'Main Warehouse'),
+        quantityOnHand: String(row.quantityOnHand ?? row.available ?? row.balance ?? row.itemCount ?? '-'),
+        reorderPoint: String(row.reorderPoint ?? row.threshold ?? '-'),
+        recipientUserId: String(row.recipientUserId || row.userId || ''),
+        recipientName: String(row.recipientName || row.recipient || row.triggeredByName || 'ผู้รับแจ้งเตือน'),
+        recipientEmail: String(
+          row.recipientEmail ||
+            row.toEmail ||
+            (Array.isArray(row.recipients) ? row.recipients.join(', ') : row.recipients || '-'),
+        ),
+        deliveryStatus,
+        attemptCount: Number(row.attemptCount ?? 1),
+        lastError: row.lastError || row.errorMessage || null,
+        detectedAt: String(row.detectedAt || row.sentAt || row.createdAt || new Date().toISOString()),
+        sentAt: row.sentAt ? String(row.sentAt) : null,
+      };
+    });
+
+    return { items };
+  },
+
+  async triggerAlertCheck(force = false): Promise<{ message: string; result: unknown }> {
+    const res = await request<any>('/inventory/low-stock-alerts/send', {
+      method: 'POST',
+      body: JSON.stringify({ force }),
+    });
+    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+    const fallbackMsg = isEn
+      ? 'Low-stock email alert sent successfully.'
+      : 'ส่งอีเมลแจ้งเตือนสต็อกต่ำเรียบร้อยแล้ว';
     return {
-      message: 'ตรวจสอบสต็อกเสร็จสิ้น (เชื่อมต่อ Cirrus DB เรียบร้อย)',
-      result: { lowStockCount: 0 },
+      message: String(res?.message || fallbackMsg),
+      result: res,
     };
   },
 
