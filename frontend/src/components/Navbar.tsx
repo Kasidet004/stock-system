@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -15,6 +16,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  ChevronDown,
   Search,
   FileCheck2,
 } from 'lucide-react';
@@ -64,7 +66,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   badges,
 }) => {
-  const { user, logout } = useAuth();
   const { t, language } = useLanguage();
 
   const navGroups: Array<{
@@ -117,9 +118,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
   ];
-
-  const displayName = user?.name || user?.email || '';
-  const userInitial = displayName ? displayName.trim().charAt(0).toUpperCase() : 'U';
 
   const renderSidebarBody = (isMobile: boolean) => {
     const isCompact = !isMobile && collapsed;
@@ -225,52 +223,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           ))}
         </nav>
-
-        {/* Bottom User Profile & Logout */}
-        <div className="p-3 border-t border-slate-800/80 shrink-0">
-          {isCompact ? (
-            <div className="flex flex-col items-center gap-2">
-              <div
-                title={`${displayName} (${user?.roles?.join(', ') || t.userDefaultRole})`}
-                className="w-8 h-8 rounded-full bg-sky-500/20 border border-sky-400/25 text-sky-300 flex items-center justify-center text-xs font-bold"
-              >
-                {userInitial}
-              </div>
-              <button
-                type="button"
-                onClick={logout}
-                title={t.navLogout}
-                className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-sky-500/20 border border-sky-400/25 text-sky-300 flex items-center justify-center text-xs font-bold shrink-0">
-                  {userInitial}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-100 truncate">
-                    {displayName}
-                  </div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    {user?.roles?.join(', ') || t.userDefaultRole}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={logout}
-                title={t.navLogout}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </div>
       </div>
     );
   };
@@ -308,116 +260,287 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenMobileMenu,
   onOpenCommand,
 }) => {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { language, toggleLanguage, t } = useLanguage();
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  const displayName = user?.name || user?.email || '';
+  const userInitial = displayName ? displayName.trim().charAt(0).toUpperCase() : 'U';
+  const roleLabel = user?.roles?.join(', ') || t.userDefaultRole;
+  const isEn = language === 'en';
+
+  useEffect(() => {
+    if (!userMenuOpen && !showLogoutConfirm) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (userMenuOpen && userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (userMenuOpen) setUserMenuOpen(false);
+        if (showLogoutConfirm && !loggingOut) setShowLogoutConfirm(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [userMenuOpen, showLogoutConfirm, loggingOut]);
+
+  const handleConfirmLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      setShowLogoutConfirm(false);
+    }
+  };
 
   const tabLabelMap: Record<ActiveTab, string> = {
     dashboard: t.navDashboard,
     products: t.navProducts,
     movements: t.navMovements,
-    requests: language === 'en' ? 'Stock Requests' : 'คำขอเบิก / อนุมัติ',
+    requests: isEn ? 'Stock Requests' : 'คำขอเบิก / อนุมัติ',
     adjustments: t.navAdjustments,
     alerts: t.navAlerts,
   };
 
   return (
-    <header className="h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shrink-0 print:hidden">
-      <div className="h-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-        {/* Left: Mobile Drawer Trigger + Breadcrumb */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={onOpenMobileMenu}
-            className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="Open menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0">
+    <>
+      <header className="h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40 shrink-0 print:hidden">
+        <div className="h-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          {/* Left: Mobile Drawer Trigger + Breadcrumb */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => onSelectTab('dashboard')}
-              className="font-semibold text-slate-400 hover:text-slate-700 transition-colors hidden sm:inline cursor-pointer"
+              onClick={onOpenMobileMenu}
+              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label="Open menu"
             >
-              Cirrus Marine
+              <Menu className="w-5 h-5" />
             </button>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-300 hidden sm:inline shrink-0" />
-            <span className="font-semibold text-slate-900 truncate">
-              {tabLabelMap[activeTab]}
-            </span>
+
+            <div className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0">
+              <button
+                type="button"
+                onClick={() => onSelectTab('dashboard')}
+                className="font-semibold text-slate-400 hover:text-slate-700 transition-colors hidden sm:inline cursor-pointer"
+              >
+                Cirrus Marine
+              </button>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-300 hidden sm:inline shrink-0" />
+              <span className="font-semibold text-slate-900 truncate">
+                {tabLabelMap[activeTab]}
+              </span>
+            </div>
+          </div>
+
+          {/* Right: Quick Command Trigger, Notification Bell, Language Segmented Toggle, User Profile & Logout */}
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenCommand && (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenCommand}
+                  className="hidden md:flex items-center justify-between gap-4 w-56 lg:w-64 px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-slate-100 border border-slate-200/80 hover:border-slate-300 text-xs text-slate-500 transition-all cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate">{t.cmdSearchPlaceholder}</span>
+                  </span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-slate-400 shrink-0">
+                    Ctrl K
+                  </kbd>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenCommand}
+                  title={t.cmdSearchPlaceholder}
+                  aria-label={t.cmdSearchPlaceholder}
+                  className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              </>
+            )}
+
+            <NotificationBell onSelectTab={onSelectTab} />
+
+            {/* Language Segmented Pill */}
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              title={language === 'th' ? 'Switch to English' : 'เปลี่ยนเป็นภาษาไทย'}
+              className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/70 text-[11px] font-semibold cursor-pointer"
+            >
+              <span
+                className={`px-2 py-1 rounded-md transition-all ${
+                  language === 'th'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                TH
+              </span>
+              <span
+                className={`px-2 py-1 rounded-md transition-all ${
+                  language === 'en'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                EN
+              </span>
+            </button>
+
+            <div className="h-5 w-px bg-slate-200/80 hidden sm:block" />
+
+            {/* User Profile Dropdown */}
+            <div className="relative" ref={userMenuRef}>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                title={displayName ? `${displayName} (${roleLabel})` : t.navLogout}
+                className={`flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-xl border transition-all cursor-pointer ${
+                  userMenuOpen
+                    ? 'bg-slate-100 border-slate-300/90 shadow-xs'
+                    : 'bg-white/80 hover:bg-slate-100/90 border-slate-200/80 hover:border-slate-300/80'
+                }`}
+              >
+                <div className="w-7 h-7 rounded-full bg-sky-50 border border-sky-200/80 text-sky-700 flex items-center justify-center text-xs font-bold shrink-0">
+                  {userInitial}
+                </div>
+                <div className="hidden sm:block text-left leading-tight max-w-[130px]">
+                  <div className="text-xs font-semibold text-slate-800 truncate">
+                    {displayName || 'User'}
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate">
+                    {roleLabel}
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 hidden sm:block shrink-0 ${
+                    userMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200/90 shadow-xl ring-1 ring-slate-900/5 z-50 overflow-hidden animate-scale-up"
+                >
+                  <div className="p-3.5 bg-slate-50/80 border-b border-slate-200/80 flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-sky-50 border border-sky-200/80 text-sky-700 flex items-center justify-center text-sm font-bold shrink-0">
+                      {userInitial}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        {displayName || 'User'}
+                      </div>
+                      {user?.email && user.email !== displayName && (
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {user.email}
+                        </div>
+                      )}
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100/80 text-sky-700 border border-sky-200/70 truncate max-w-full">
+                        {roleLabel}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-1.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        setShowLogoutConfirm(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span>{t.navLogout}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
+      </header>
 
-        {/* Right: Quick Command Trigger, Notification Bell, Language Segmented Toggle, Mobile Logout */}
-        <div className="flex items-center gap-2 shrink-0">
-          {onOpenCommand && (
-            <>
-              <button
-                type="button"
-                onClick={onOpenCommand}
-                className="hidden md:flex items-center justify-between gap-4 w-56 lg:w-64 px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-slate-100 border border-slate-200/80 hover:border-slate-300 text-xs text-slate-500 transition-all cursor-pointer"
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">{t.cmdSearchPlaceholder}</span>
-                </span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-slate-400 shrink-0">
-                  Ctrl K
-                </kbd>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenCommand}
-                title={t.cmdSearchPlaceholder}
-                aria-label={t.cmdSearchPlaceholder}
-                className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-            </>
-          )}
-
-          <NotificationBell onSelectTab={onSelectTab} />
-
-          {/* Language Segmented Pill */}
-          <button
-            type="button"
-            onClick={toggleLanguage}
-            title={language === 'th' ? 'Switch to English' : 'เปลี่ยนเป็นภาษาไทย'}
-            className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/70 text-[11px] font-semibold cursor-pointer"
+      {/* Confirm Logout Modal */}
+      {showLogoutConfirm &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !loggingOut) {
+                setShowLogoutConfirm(false);
+              }
+            }}
+            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn print:hidden"
           >
-            <span
-              className={`px-2 py-1 rounded-md transition-all ${
-                language === 'th'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="logout-confirm-title"
+              className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-sm overflow-hidden animate-scale-up"
             >
-              TH
-            </span>
-            <span
-              className={`px-2 py-1 rounded-md transition-all ${
-                language === 'en'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              EN
-            </span>
-          </button>
+              <div className="h-1 w-full bg-rose-500" />
+              <div className="p-5 space-y-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center shrink-0">
+                    <LogOut className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 id="logout-confirm-title" className="text-base font-bold text-slate-900">
+                      {isEn ? 'Confirm Sign Out' : 'ยืนยันการออกจากระบบ'}
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                      {isEn
+                        ? `Are you sure you want to sign out from "${displayName || 'your account'}"? Any unsaved changes will be lost.`
+                        : `คุณต้องการออกจากระบบจากบัญชี "${displayName || 'ผู้ใช้งาน'}" ใช่หรือไม่? ข้อมูลที่ยังไม่ได้บันทึกอาจสูญหาย`}
+                    </p>
+                  </div>
+                </div>
 
-          <button
-            type="button"
-            onClick={logout}
-            title={t.navLogout}
-            className="lg:hidden p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </header>
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={loggingOut}
+                    onClick={() => setShowLogoutConfirm(false)}
+                    className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isEn ? 'Cancel' : 'ยกเลิก'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loggingOut}
+                    onClick={() => void handleConfirmLogout()}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>{isEn ? 'Sign Out' : 'ออกจากระบบ'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 };
 

@@ -110,9 +110,9 @@
         <rect x="110" y="0" width="136" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.06" stroke="#94A3B8" stroke-opacity="0.32" stroke-width="1" />
         <text x="178" y="20.5" fill="#E2E8F0">TypeScript Strict</text>
 
-        <!-- Pill 3: Highlighted EMS API v232 Live -->
+        <!-- Pill 3: Highlighted EMS API v233 Live -->
         <rect x="258" y="0" width="154" height="32" rx="16" fill="#14B8A6" fill-opacity="0.16" stroke="#2DD4BF" stroke-opacity="0.65" stroke-width="1.2" />
-        <text x="335" y="20.5" fill="#5EEAD4">EMS API v232 Live</text>
+        <text x="335" y="20.5" fill="#5EEAD4">EMS API v233 Live</text>
 
         <!-- Pill 4: TH · EN -->
         <rect x="424" y="0" width="90" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.06" stroke="#94A3B8" stroke-opacity="0.32" stroke-width="1" />

@@ -77,6 +77,25 @@
     transform-origin: 50% 10%;
     animation: bell-ring 1.8s ease-in-out infinite;
   }
+
+  .animate-ship-sail {
+    animation: cirrus-ship-sail 38s linear infinite;
+    will-change: transform;
+  }
+
+  .animate-ship-bob {
+    transform-origin: 50% 80%;
+    animation: cirrus-ship-bob 4.2s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .animate-nav-beacon {
+    animation: cirrus-nav-beacon 2.6s ease-in-out infinite;
+  }
+
+  .animate-page-enter {
+    animation: cirrus-page-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
 }
 
 @keyframes cirrus-wave-slide {
@@ -143,6 +162,54 @@
   }
 }
 
+@keyframes cirrus-ship-sail {
+  0% {
+    transform: translate3d(-240px, 0, 0);
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.92;
+  }
+  94% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(calc(100vw + 240px), 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes cirrus-ship-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-1.1deg);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) rotate(1.3deg);
+  }
+}
+
+@keyframes cirrus-nav-beacon {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes cirrus-page-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-wave-slow,
   .animate-wave-medium,
@@ -150,7 +217,11 @@
   .animate-compass-spin,
   .animate-compass-spin-reverse,
   .animate-ocean-glow,
-  .animate-bell-ring {
+  .animate-bell-ring,
+  .animate-ship-sail,
+  .animate-ship-bob,
+  .animate-nav-beacon,
+  .animate-page-enter {
     animation: none !important;
   }
 }

@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![EMS API](https://img.shields.io/badge/Cirrus_EMS_API-v232_Live-10B981?style=flat-square)
+![EMS API](https://img.shields.io/badge/Cirrus_EMS_API-v233_Live-10B981?style=flat-square)
 
 ระบบบริหารจัดการสต็อกและคลังอะไหล่ภายในองค์กรสำหรับ **Cirrus Marine Co., Ltd.** ออกแบบให้ทำงานเชื่อมต่อแบบเรียลไทม์กับ **Cirrus EMS Cloud API** และ **ระบบแจกแจงงานซ่อมเรือ (Ship Repair Dispatch)** รองรับภาษาไทย–อังกฤษ, สิทธิ์การใช้งานระดับโมดูล (RBAC), การจองสต็อกแบบ FIFO, รายงาน PDF 1 หน้า และการส่งออก Excel (`.xlsx`)
 
@@ -109,7 +109,7 @@ cirrus-stock-system/
 │   └── src/
 │       ├── context/                # AuthContext (JWT + RBAC), LanguageContext, ToastContext
 │       ├── lib/
-│       │   ├── api.ts              # Cloud EMS API client (v229/v231/v232)
+│       │   ├── api.ts              # Cloud EMS API client (v229/v231/v232/v233)
 │       │   └── xlsxExport.ts       # Styled .xlsx exporter + Formula Injection guard
 │       ├── pages/                  # Dashboard, Products, Movements, Requests, Adjustments, Alerts, Login
 │       └── components/             # Modals (Add/Edit/Receive/Issue/Return/Sale/MasterData), Navbar, NotificationBell, CommandPalette

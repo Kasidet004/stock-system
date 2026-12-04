@@ -130,31 +130,33 @@ const MainLayout: React.FC = () => {
         />
 
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:px-0 print:py-0">
-          {activeTab === 'dashboard' && <DashboardPage onSelectTab={handleSelectTab} />}
-          {activeTab === 'products' && (
-            <ProductsPage
-              initialSearch={productSearchQuery}
-              initialStockStatus={productStockStatus}
-              filterNonce={filterNonce}
-              initialQuickAction={productQuickAction}
-              onQuickActionHandled={() => setProductQuickAction(null)}
-            />
-          )}
-          {activeTab === 'movements' && <MovementsPage />}
-          {activeTab === 'requests' && (
-            <RequestsPage
-              initialStatus={adjustmentFilterStatus}
-              filterNonce={filterNonce}
-              onStatusChanged={refreshBadges}
-            />
-          )}
-          {activeTab === 'adjustments' && (
-            <AdjustmentsPage
-              initialFilterStatus={adjustmentFilterStatus}
-              filterNonce={filterNonce}
-            />
-          )}
-          {activeTab === 'alerts' && <AlertsPage />}
+          <div key={activeTab} className="animate-page-enter print:animate-none">
+            {activeTab === 'dashboard' && <DashboardPage onSelectTab={handleSelectTab} />}
+            {activeTab === 'products' && (
+              <ProductsPage
+                initialSearch={productSearchQuery}
+                initialStockStatus={productStockStatus}
+                filterNonce={filterNonce}
+                initialQuickAction={productQuickAction}
+                onQuickActionHandled={() => setProductQuickAction(null)}
+              />
+            )}
+            {activeTab === 'movements' && <MovementsPage />}
+            {activeTab === 'requests' && (
+              <RequestsPage
+                initialStatus={adjustmentFilterStatus}
+                filterNonce={filterNonce}
+                onStatusChanged={refreshBadges}
+              />
+            )}
+            {activeTab === 'adjustments' && (
+              <AdjustmentsPage
+                initialFilterStatus={adjustmentFilterStatus}
+                filterNonce={filterNonce}
+              />
+            )}
+            {activeTab === 'alerts' && <AlertsPage />}
+          </div>
         </main>
 
         <footer className="bg-white/80 border-t border-slate-200/80 py-3.5 text-xs text-slate-500 print:hidden">

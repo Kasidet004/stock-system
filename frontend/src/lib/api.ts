@@ -1966,6 +1966,18 @@ export const api = {
     const readIds = getLocalReadNotificationIds();
     readIds.add(id);
     saveLocalReadNotificationIds(readIds);
+
+    // Sync real server notifications to EMS Backend (v233)
+    if (!id.startsWith('smart:')) {
+      try {
+        await request<void>(`/overview/notifications/${encodeURIComponent(id)}/read`, {
+          method: 'PATCH',
+          body: '{}',
+        });
+      } catch {
+        // Keep local read state if server call fails transiently
+      }
+    }
   },
 
   async markAllNotificationsAsRead(): Promise<void> {
@@ -1977,6 +1989,16 @@ export const api = {
       lastFetchedNotificationIds.forEach((id) => readIds.add(id));
     }
     saveLocalReadNotificationIds(readIds);
+
+    // Sync read-all state for server notifications to EMS Backend (v233)
+    try {
+      await request<void>('/overview/notifications/read-all', {
+        method: 'PATCH',
+        body: '{}',
+      });
+    } catch {
+      // Keep local read state if server call fails transiently
+    }
   },
 
   // Master Data CRUD (Brands, Categories, Units)

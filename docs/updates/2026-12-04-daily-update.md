@@ -74,7 +74,7 @@ flowchart TD
 | คิว | รายการ | สถานะ |
 |---|---|---|
 | **`v232`** | `expectedReturnDate` ใน `inventory.requisitions` | ✅ **ขึ้น Production และเชื่อมต่อครบแล้ว** |
-| **`v233`** | `PATCH /overview/notifications/:id/read` & `read-all` | ⏳ รอดำเนินการ |
+| **`v233`** | `PATCH /overview/notifications/:id/read` & `read-all` | ✅ **ขึ้น Production และเชื่อมต่อครบแล้ว** |
 | **`v234`** | `Low-Stock Email Alerts` (`GET / POST`) | ⏳ รอดำเนินการ |
 
 ---
@@ -84,4 +84,6 @@ flowchart TD
 1. `24dfe8d` — `feat(frontend): add prominent bell-ring animation for unread notifications and update 2026-12-03 daily report`
 2. `e4a9f9e` — `feat(frontend): integrate v232 expectedReturnDate, fix UTC+7 date shift, and show accurate return completion status`
 3. `35e7b3f` — `feat(frontend): hide inactive items across modals/search, convert request detail to modal popup, and add click-to-zoom image lightbox`
-4. *(Commit ล่าสุด)* — เพิ่ม Smart Alert พัสดุยืมเกินกำหนดบนกระดิ่ง + Dashboard (`print:hidden`), อัปเดต `README.md` (`v232 Live`) และเพิ่มรายงานประจำวัน `2026-12-04`
+4. `f028ae6` — `feat(frontend): add v232 overdue/due-today return alerts on bell and dashboard (print-hidden), refresh README to v232 Live, and add 2026-12-04 daily report`
+5. `d1d6751` — `docs: add Cirrus Marine Group hero SVG banner to README`
+6. *(Commit ล่าสุด)* — เชื่อมต่อ `v233` (`PATCH /overview/notifications/:id/read` & `read-all`), ปรับแต่ง UI (`App`/`Navbar`/`LoginPage`/`index.css`), และอัปเดตป้ายเป็น `v233 Live`

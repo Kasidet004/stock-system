@@ -125,6 +125,51 @@ export const LoginPage: React.FC = () => {
             fill="#0369a1"
           />
         </svg>
+        {/* Sailing Cirrus Supply Vessel (between Middle & Front Wave) */}
+        <div className="absolute bottom-7 sm:bottom-10 left-0 animate-ship-sail pointer-events-none">
+          <svg
+            viewBox="0 0 260 96"
+            className="w-44 sm:w-56 h-auto animate-ship-bob drop-shadow-[0_6px_14px_rgba(2,132,199,0.28)]"
+            fill="none"
+            aria-hidden="true"
+          >
+            {/* Trailing Water Wake */}
+            <path d="M4 77 Q30 74 56 77" stroke="#7dd3fc" strokeOpacity="0.35" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M16 82 Q44 80 72 82" stroke="#38bdf8" strokeOpacity="0.25" strokeWidth="1.2" strokeLinecap="round" />
+
+            {/* Aft Deck Cargo Containers & Crane Silhouette */}
+            <rect x="66" y="54" width="22" height="11" rx="1.5" fill="#164b70" stroke="#38bdf8" strokeOpacity="0.3" strokeWidth="0.8" />
+            <rect x="91" y="51" width="24" height="14" rx="1.5" fill="#123c5a" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="0.8" />
+            <rect x="118" y="55" width="18" height="10" rx="1.5" fill="#164b70" stroke="#38bdf8" strokeOpacity="0.28" strokeWidth="0.8" />
+            <path d="M74 54 V40 L92 31" stroke="#7dd3fc" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+
+            {/* Tiered Deckhouse & Bridge Superstructure */}
+            <path d="M138 65 L142 42 H178 L184 65 Z" fill="#123c5a" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="0.9" />
+            <path d="M148 42 L152 28 H177 L182 42 Z" fill="#164b70" stroke="#7dd3fc" strokeOpacity="0.4" strokeWidth="0.9" />
+
+            {/* Glowing Bridge Windows */}
+            <rect x="155" y="32" width="6" height="4" rx="0.8" fill="#bae6fd" fillOpacity="0.9" />
+            <rect x="163" y="32" width="6" height="4" rx="0.8" fill="#bae6fd" fillOpacity="0.85" />
+            <rect x="171" y="32" width="5" height="4" rx="0.8" fill="#bae6fd" fillOpacity="0.75" />
+            <rect x="148" y="47" width="8" height="3.5" rx="0.8" fill="#7dd3fc" fillOpacity="0.5" />
+            <rect x="160" y="47" width="8" height="3.5" rx="0.8" fill="#7dd3fc" fillOpacity="0.5" />
+
+            {/* Mast, Radar Crossbar & Masthead Beacon */}
+            <line x1="164" y1="28" x2="164" y2="11" stroke="#7dd3fc" strokeOpacity="0.7" strokeWidth="1.4" />
+            <line x1="156" y1="18" x2="173" y2="18" stroke="#38bdf8" strokeOpacity="0.6" strokeWidth="1.2" strokeLinecap="round" />
+            <circle cx="164" cy="10" r="2.6" fill="#fbbf24" className="animate-nav-beacon" />
+
+            {/* Sleek Hull & Waterline Accent */}
+            <path
+              d="M54 64 L222 64 C232 64 240 67 245 73 L236 81 H60 L54 64 Z"
+              fill="#0b2c44"
+              stroke="#38bdf8"
+              strokeOpacity="0.45"
+              strokeWidth="1.1"
+            />
+            <path d="M56 68 H238" stroke="#38bdf8" strokeOpacity="0.45" strokeWidth="1.2" strokeLinecap="round" />
+          </svg>
+        </div>
         {/* Front Wave */}
         <svg
           className="absolute bottom-0 left-0 w-[200%] h-20 sm:h-28 animate-wave-fast opacity-30"
@@ -291,7 +336,7 @@ export const LoginPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-2.5 px-4 bg-[#0B192C] hover:bg-[#142a47] text-white font-semibold rounded-xl shadow-md shadow-slate-900/10 flex items-center justify-center gap-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed text-sm cursor-pointer"
+                className="w-full mt-2 py-2.5 px-4 bg-[#0B192C] hover:bg-[#142a47] text-white font-semibold rounded-xl shadow-md shadow-slate-900/10 flex items-center justify-center gap-2 transition-all active:scale-[0.985] disabled:opacity-60 disabled:cursor-not-allowed text-sm cursor-pointer"
               >
                 {loading ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
