@@ -7,15 +7,16 @@
 
 ## 📋 ภาพรวมสรุปผลงานในวันนี้
 
-วันนี้เป็นวันสำคัญที่ **เชื่อมต่อฟีเจอร์ v231 (`isActive` + `reorderPoint` + Low Stock Dashboard) และกฎความปลอดภัย v229 (`stock_adjustments` RBAC + Self-Approval Protection) ของ Production Cloud API (`api.cirrusmarine.site`) ครบทุกหน้าจอ**, อุดรอยรั่ว Security ฝั่ง Frontend ครบทุกจุด, ปรับปรุง UI/UX หน้าขายและตารางสินค้า, และ **ยิงทดสอบจริงแบบ End-to-End ครบทุกกระบวนการ (รับ–เบิก–คืน–ขาย–ปรับยอด–v231) บน Production Cloud API ผ่าน 25/25 (100%)** พร้อมจัดทำรายงานผลทดสอบในรูปแบบ Excel
+วันนี้เป็นวันสำคัญที่ **เชื่อมต่อฟีเจอร์ v231 (`isActive` + `reorderPoint` + Low Stock Dashboard) และกฎความปลอดภัย v229 (`stock_adjustments` RBAC + Self-Approval Protection) ของ Production Cloud API (`api.cirrusmarine.site`) ครบทุกหน้าจอ**, อุดรอยรั่ว Security ฝั่ง Frontend ครบทุกจุด, ปรับปรุง UI/UX (หน้าขาย, ตารางสินค้า, และอนิเมชั่นกระดิ่งแจ้งเตือน), **ยิงทดสอบจริงแบบ End-to-End ครบทุกกระบวนการบน Production Cloud API ผ่าน 25/25 (100%)**, พร้อมตั้งค่า **Private GitHub Repo องค์กร (`Cirrusmarinegroup/cirrus-stock-system`)** และรีเฟรช `README.md` ให้พร้อมนำเสนอ
 
 ```mermaid
 flowchart TD
-    Root["อัปเดตประจำวัน 3 ธ.ค. 2026<br/>(v231 Live, v229 RBAC, Security Hardening & 25/25 Live E2E Tests)"]
+    Root["อัปเดตประจำวัน 3 ธ.ค. 2026<br/>(v231 Live, v229 RBAC, Security, Live E2E 25/25 & Org GitHub)"]
     Root --> M1["1. เปิดใช้งาน v231 (isActive & reorderPoint)"]
-    Root --> M2["2. รองรับ v229 (Stock Adjustments) & Requests 24h Expiry"]
-    Root --> M3["3. อุดรอยรั่ว Security ฝั่ง Frontend ครบทุกจุด"]
-    Root --> M4["4. ทดสอบยิงจริงบน Production Cloud API (25/25 ผ่าน 100%)"]
+    Root --> M2["2. รองรับ v229 & Requests 24h Expiry"]
+    Root --> M3["3. อุดรอยรั่ว Security ฝั่ง Frontend"]
+    Root --> M4["4. ทดสอบ Live E2E (25/25 ผ่าน 100%)"]
+    Root --> M5["5. UI กระดิ่งแจ้งเตือน, README & Org Repo"]
 
     M1 --> M1A["ปลดล็อกปุ่ม 🚫 ปิด/เปิดใช้งานสินค้า (Soft Delete) & สวิตช์ isActive"]
     M1 --> M1B["คำนวณ Low Stock บน Dashboard/ตาราง/กระดิ่งจาก reorderPoint จริง"]
@@ -31,6 +32,9 @@ flowchart TD
 
     M4 --> M4A["ทดสอบจริงครบ: รับเข้า / เบิก / คืน / ขาย / ปรับยอด / v231"]
     M4 --> M4B["62-Case QA Suite ผ่าน 60/60 (100% ฝั่งเรา) + Live E2E ผ่าน 25/25"]
+
+    M5 --> M5A["เพิ่มอนิเมชั่นกระดิ่งสั่นเด่นๆ + วงคลื่น Ping เมื่อมีแจ้งเตือน"]
+    M5 --> M5B["ซิงก์ Private Repo องค์กร (cirrus-stock-system) + รีเฟรช README"]
 ```
 
 ---
@@ -73,7 +77,19 @@ flowchart TD
 
 ---
 
-## 5. รายการที่ยังรอฝั่ง Backend กลาง (`cirrus_backend-main`) ตามแผนพี่ 📌
+## 5. ปรับปรุง UI กระดิ่งแจ้งเตือน, GitHub องค์กร และเอกสาร `README.md` 🔔📚
+
+- **อนิเมชั่นกระดิ่งแจ้งเตือน (`NotificationBell.tsx` & `index.css`)**:
+  - เพิ่ม `@keyframes bell-ring` และคลาส `.animate-bell-ring` (สั่นสลับซ้าย-ขวาพร้อมขยายเล็กน้อยเป็นจังหวะทุก `1.8s` เมื่อมีแจ้งเตือนที่ยังไม่ได้อ่านและยังไม่เปิดเมนู) พร้อมรองรับ `prefers-reduced-motion: reduce`
+  - ไฮไลต์ปุ่มกระดิ่งสีแดงอ่อน (`bg-rose-50/90 text-rose-600`) และเพิ่มวงคลื่นกระเพื่อม (`motion-safe:animate-ping`) รอบตัวเลข badge และหยุดอัตโนมัติทันทีเมื่อกดเปิดดูหรืออ่านครบ
+- **ตั้งค่า Repository องค์กรบน GitHub**:
+  - เชื่อมต่อ remote `cirrus` (`https://github.com/Cirrusmarinegroup/cirrus-stock-system.git` — **Private**) แยกคู่กับ `origin` (`Kasidet004/stock-system`) และ push ซิงก์โค้ด `main` ครบทั้ง 2 ที่
+- **ปรับปรุง `README.md` ให้พร้อมแสดงบน GitHub (`e56e667`)**:
+  - เพิ่ม Tech Stack Badges (`React 19`, `TypeScript Strict`, `Vite 6`, `Tailwind CSS 3`, `Cirrus EMS API v231 Live`), แผนภาพสถาปัตยกรรม Mermaid, ตารางฟีเจอร์ครบทุกโมดูล, คิว API ที่รอ (`v232`–`v234`), คู่มือ Quick Start ที่ปลอดภัย (ลบรหัสผ่านทดสอบเก่าออก), และลิงก์เอกสารแบบ relative ที่ใช้งานได้จริงบน GitHub
+
+---
+
+## 6. รายการที่ยังรอฝั่ง Backend กลาง (`cirrus_backend-main`) ตามแผนพี่ 📌
 
 | คิว | รายการ | สถานะ |
 |---|---|---|
@@ -83,8 +99,10 @@ flowchart TD
 
 ---
 
-## 6. รายการ Commit ที่อัปโหลดขึ้น GitHub วันนี้ (`main`) 🚀
+## 7. รายการ Commit ที่อัปโหลดขึ้น GitHub วันนี้ (`main` — ซิงก์ทั้ง `origin` และ `cirrus`) 🚀
 
 1. `9963798` — `fix(frontend): resolve return line part names from approved requisitions and add 2026-12-02 daily update`
 2. `939ef72` — `fix(frontend): polish SaleStockModal/ProductCombobox, align v229 adjustment permissions, add 24h request expiry guard, and batch return lookup`
-3. *(Commit ล่าสุด)* — `feat(frontend): enable v231 isActive/reorderPoint, harden frontend security, and add 2026-12-03 daily update`
+3. `6499efc` — `feat(frontend): enable v231 isActive/reorderPoint, harden frontend security, and add 2026-12-03 daily update`
+4. `e56e667` — `docs: refresh README with current EMS Cloud API v231 architecture, features, and GitHub-ready links`
+5. *(กำลังจะ Commit)* — เพิ่มอนิเมชั่นกระดิ่งแจ้งเตือน (`NotificationBell.tsx` + `index.css`) และอัปเดตรายงานประจำวันฉบับสมบูรณ์

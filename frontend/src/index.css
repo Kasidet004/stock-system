@@ -72,6 +72,11 @@
   .animate-ocean-glow {
     animation: cirrus-glow-drift 12s ease-in-out infinite alternate;
   }
+
+  .animate-bell-ring {
+    transform-origin: 50% 10%;
+    animation: bell-ring 1.8s ease-in-out infinite;
+  }
 }
 
 @keyframes cirrus-wave-slide {
@@ -103,13 +108,49 @@
   }
 }
 
+@keyframes bell-ring {
+  0%,
+  56%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  6% {
+    transform: rotate(22deg) scale(1.1);
+  }
+  12% {
+    transform: rotate(-20deg) scale(1.1);
+  }
+  18% {
+    transform: rotate(18deg) scale(1.08);
+  }
+  24% {
+    transform: rotate(-16deg) scale(1.08);
+  }
+  30% {
+    transform: rotate(12deg) scale(1.05);
+  }
+  36% {
+    transform: rotate(-10deg) scale(1.04);
+  }
+  42% {
+    transform: rotate(6deg) scale(1.02);
+  }
+  48% {
+    transform: rotate(-4deg) scale(1.01);
+  }
+  53% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-wave-slow,
   .animate-wave-medium,
   .animate-wave-fast,
   .animate-compass-spin,
   .animate-compass-spin-reverse,
-  .animate-ocean-glow {
+  .animate-ocean-glow,
+  .animate-bell-ring {
     animation: none !important;
   }
 }
