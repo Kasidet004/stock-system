@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="Cirrus Stock System — Cirrus Marine Group Inventory Operations">
+  <defs>
+    <!-- Deep Marine Background Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#061622" />
+      <stop offset="52%" stop-color="#0A293B" />
+      <stop offset="100%" stop-color="#0E4A5A" />
+    </linearGradient>
+
+    <!-- Subtle Radial Ocean Glow on Right -->
+    <radialGradient id="glowGrad" cx="80%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#0EA5E9" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#061622" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Cirrus Logo Tile Gradient -->
+    <linearGradient id="tileGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60BACB" />
+      <stop offset="100%" stop-color="#459CAE" />
+    </linearGradient>
+
+    <!-- Wave Gradients -->
+    <linearGradient id="waveGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.06" />
+      <stop offset="50%" stop-color="#2DD4BF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.05" />
+    </linearGradient>
+    <linearGradient id="waveGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.04" />
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0.18" />
+    </linearGradient>
+
+    <!-- Clip Path for Rounded Banner -->
+    <clipPath id="bannerClip">
+      <rect x="0" y="0" width="1200" height="300" rx="18" ry="18" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#bannerClip)">
+    <!-- Base Background -->
+    <rect x="0" y="0" width="1200" height="300" fill="url(#bgGrad)" />
+    <rect x="0" y="0" width="1200" height="300" fill="url(#glowGrad)" />
+
+    <!-- Subtle Sonar / Radar Concentric Rings (Right Side) -->
+    <g fill="none" stroke="#67E8F9" stroke-opacity="0.07" stroke-width="1.2">
+      <circle cx="980" cy="145" r="78" />
+      <circle cx="980" cy="145" r="145" />
+      <circle cx="980" cy="145" r="218" />
+      <circle cx="980" cy="145" r="295" />
+    </g>
+
+    <!-- Subtle Bottom Ocean Waves -->
+    <path d="M0,252 C220,218 420,268 680,248 C900,232 1060,255 1200,234 L1200,300 L0,300 Z" fill="url(#waveGrad1)" />
+    <path d="M0,268 C260,246 520,282 820,258 C990,244 1110,260 1200,248 L1200,300 L0,300 Z" fill="url(#waveGrad2)" />
+    <path d="M0,252 C220,218 420,268 680,248 C900,232 1060,255 1200,234" fill="none" stroke="#5EEAD4" stroke-opacity="0.22" stroke-width="1.2" />
+
+    <!-- Left Brand Block: CIRRUS GROUP 6-Tile Logo -->
+    <g transform="translate(68, 102)">
+      <!-- Tiles -->
+      <rect x="0"   y="0" width="46" height="52" rx="7" fill="url(#tileGrad)" />
+      <rect x="52"  y="0" width="46" height="52" rx="7" fill="url(#tileGrad)" />
+      <rect x="104" y="0" width="46" height="52" rx="7" fill="url(#tileGrad)" />
+      <rect x="156" y="0" width="46" height="52" rx="7" fill="url(#tileGrad)" />
+      <rect x="208" y="0" width="46" height="52" rx="7" fill="url(#tileGrad)" />
+      <rect x="260" y="0" width="46" height="52" rx="7" fill="url(#tileGrad)" />
+
+      <!-- Tile Letters -->
+      <g fill="#FFFFFF" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="31" font-weight="800" text-anchor="middle">
+        <text x="23"  y="37">c</text>
+        <text x="75"  y="37">i</text>
+        <text x="127" y="37">r</text>
+        <text x="179" y="37">r</text>
+        <text x="231" y="37">u</text>
+        <text x="283" y="37">s</text>
+      </g>
+
+      <!-- GROUP subtitle -->
+      <text x="153" y="80" fill="#CBD5E1" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" letter-spacing="11" text-anchor="middle">GROUP</text>
+    </g>
+
+    <!-- Vertical Divider -->
+    <line x1="426" y1="68" x2="426" y2="218" stroke="#94A3B8" stroke-opacity="0.28" stroke-width="1.2" />
+
+    <!-- Right Title & Badges Block -->
+    <g transform="translate(466, 0)">
+      <!-- Eyebrow -->
+      <text x="0" y="96" fill="#2DD4BF" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700" letter-spacing="2.4">
+        CIRRUS MARINE GROUP · INVENTORY OPERATIONS
+      </text>
+
+      <!-- Main Title -->
+      <text x="0" y="144" fill="#FFFFFF" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="44" font-weight="900" letter-spacing="0.8">
+        CIRRUS STOCK SYSTEM
+      </text>
+
+      <!-- Subtitle -->
+      <text x="0" y="177" fill="#CBD5E1" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="17" font-weight="400">
+        Warehouse, FIFO Ledger, Approvals &amp; Real-Time Alerts Suite
+      </text>
+
+      <!-- Glass Pill Badges Row -->
+      <g transform="translate(0, 198)" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+        <!-- Pill 1: React 19 -->
+        <rect x="0" y="0" width="98" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.06" stroke="#94A3B8" stroke-opacity="0.32" stroke-width="1" />
+        <text x="49" y="20.5" fill="#E2E8F0">React 19</text>
+
+        <!-- Pill 2: TypeScript -->
+        <rect x="110" y="0" width="136" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.06" stroke="#94A3B8" stroke-opacity="0.32" stroke-width="1" />
+        <text x="178" y="20.5" fill="#E2E8F0">TypeScript Strict</text>
+
+        <!-- Pill 3: Highlighted EMS API v232 Live -->
+        <rect x="258" y="0" width="154" height="32" rx="16" fill="#14B8A6" fill-opacity="0.16" stroke="#2DD4BF" stroke-opacity="0.65" stroke-width="1.2" />
+        <text x="335" y="20.5" fill="#5EEAD4">EMS API v232 Live</text>
+
+        <!-- Pill 4: TH · EN -->
+        <rect x="424" y="0" width="90" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.06" stroke="#94A3B8" stroke-opacity="0.32" stroke-width="1" />
+        <text x="469" y="20.5" fill="#E2E8F0">TH · EN</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Crisp Outer Border -->
+  <rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="17.5" ry="17.5" fill="none" stroke="#38BDF8" stroke-opacity="0.22" stroke-width="1.5" />
+</svg>

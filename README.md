@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/readme-banner.svg" alt="Cirrus Stock System — Cirrus Marine Group" width="100%" />
+</p>
+
 # Cirrus Marine — Stock & Warehouse Management System
 
 ![React](https://img.shields.io/badge/React-19-0EA5E9?style=flat-square&logo=react&logoColor=white)
