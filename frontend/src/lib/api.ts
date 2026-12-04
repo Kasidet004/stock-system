@@ -48,6 +48,31 @@ let cachedCurrentUser: UserPrincipal | null = null;
 let lastFetchedNotificationIds: string[] = [];
 const imageObjectUrlCache = new Map<string, string>();
 const requisitionLineCache = new Map<string, { partId: string; unitPriceSnapshot: string | number | null }>();
+const requisitionExpectedReturnCache = new Map<string, string | null>();
+
+function parseCalendarDate(raw: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  return new Date(raw);
+}
+
+function computeReturnDateStatus(
+  expectedReturnDate: string | null | undefined,
+  refDate: Date = new Date(),
+): { isOverdue: boolean; daysDiff: number } {
+  if (!expectedReturnDate) return { isOverdue: false, daysDiff: 0 };
+  const exp = parseCalendarDate(expectedReturnDate);
+  if (Number.isNaN(exp.getTime())) return { isOverdue: false, daysDiff: 0 };
+  const expStart = new Date(exp.getFullYear(), exp.getMonth(), exp.getDate()).getTime();
+  const refStart = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate()).getTime();
+  const diffDays = Math.round((refStart - expStart) / (1000 * 60 * 60 * 24));
+  return {
+    isOverdue: diffDays > 0,
+    daysDiff: diffDays,
+  };
+}
 
 function getReadNotifsStorageKey(): string {
   const uid = cachedCurrentUser?.userId;
@@ -89,6 +114,7 @@ function clearSessionCaches() {
   }
   imageObjectUrlCache.clear();
   requisitionLineCache.clear();
+  requisitionExpectedReturnCache.clear();
 }
 
 function normalizeNotificationType(raw: unknown): AppNotification['type'] {
@@ -937,6 +963,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({
         evidenceImagePath: payload.evidencePhotoUrl || undefined,
+        expectedReturnDate: payload.expectedReturnDate || undefined,
         lines: payload.items.map((l) => ({
           partId: l.itemId,
           quantity: Number(l.quantity),
@@ -955,12 +982,15 @@ export const api = {
       method: 'POST',
     });
 
+    const resolvedExpectedReturnDate = reqObj?.expectedReturnDate ?? payload.expectedReturnDate ?? null;
+    requisitionExpectedReturnCache.set(reqId, resolvedExpectedReturnDate);
+
     return {
       result: {
         requisitionId: reqId,
         requisitionNo: reqObj?.requisitionNo || `REQ-${reqId.slice(0, 8).toUpperCase()}`,
         borrowerName: payload.borrowerName,
-        expectedReturnDate: payload.expectedReturnDate,
+        expectedReturnDate: resolvedExpectedReturnDate,
         itemsCount: payload.items.length,
       },
     };
@@ -1070,15 +1100,19 @@ export const api = {
           if (!hit) continue;
         }
 
+        const expDate: string | null = detail.expectedReturnDate ?? null;
+        requisitionExpectedReturnCache.set(String(detail.id), expDate);
+        const { isOverdue, daysDiff } = computeReturnDateStatus(expDate);
+
         summaries.push({
           id: String(detail.id),
           requisitionNo: reqNo,
           borrowerName: borrower,
           department: null,
           reason: null,
-          expectedReturnDate: null,
-          isOverdue: false,
-          daysDiff: 0,
+          expectedReturnDate: expDate,
+          isOverdue,
+          daysDiff,
           status: detail.status,
           createdAt: detail.createdAt,
           items: mappedLines,
@@ -1127,6 +1161,23 @@ export const api = {
       method: 'POST',
     });
 
+    const cachedExpDate = requisitionExpectedReturnCache.get(String(payload.requisitionId)) ?? null;
+    const actualDate = payload.actualReturnDate ? parseCalendarDate(payload.actualReturnDate) : new Date();
+    const { isOverdue, daysDiff } = computeReturnDateStatus(
+      cachedExpDate,
+      Number.isNaN(actualDate.getTime()) ? new Date() : actualDate,
+    );
+    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+    const daysText = !cachedExpDate
+      ? ''
+      : isOverdue
+        ? isEn
+          ? `Overdue by ${daysDiff} day(s)`
+          : `คืนล่าช้า ${daysDiff} วัน`
+        : isEn
+          ? 'Returned on time'
+          : 'คืนตรงตามกำหนด';
+
     return {
       result: {
         returnId: retId,
@@ -1134,9 +1185,9 @@ export const api = {
         requisitionId: payload.requisitionId,
         requisitionNo: `REQ-${String(payload.requisitionId).slice(0, 8).toUpperCase()}`,
         returnerName: payload.returnerName,
-        daysDifference: 0,
-        isOverdue: false,
-        daysText: '',
+        daysDifference: daysDiff,
+        isOverdue,
+        daysText,
         returnedItemsCount: returnableLines.length,
         requisitionStatus: 'returned',
       },
@@ -2090,6 +2141,7 @@ export const api = {
       status: String(r.status || 'pending').toLowerCase(),
       createdAt: r.createdAt || new Date().toISOString(),
       expiresAt: r.expiresAt ?? null,
+      expectedReturnDate: r.expectedReturnDate ?? null,
       reviewedByName: r.reviewedByName ?? null,
       reviewedAt: r.reviewedAt ?? null,
       evidenceImagePath: r.evidenceImagePath ?? null,
@@ -2181,6 +2233,7 @@ export const api = {
       status: String(head.status || 'pending').toLowerCase(),
       createdAt: head.createdAt || new Date().toISOString(),
       expiresAt: head.expiresAt ?? null,
+      expectedReturnDate: head.expectedReturnDate ?? null,
       reviewedByName: head.reviewedByName ?? null,
       reviewedAt: head.reviewedAt ?? null,
       evidenceImagePath: head.evidenceImagePath ?? null,

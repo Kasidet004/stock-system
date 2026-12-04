@@ -308,10 +308,9 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
 
     setSubmitting(true);
     try {
-      const parsedReturnDate = expectedReturnDate ? new Date(`${expectedReturnDate}T00:00:00`) : null;
       const safeExpectedReturnDate =
-        parsedReturnDate && !Number.isNaN(parsedReturnDate.getTime())
-          ? parsedReturnDate.toISOString()
+        /^\d{4}-\d{2}-\d{2}$/.test(expectedReturnDate.trim())
+          ? expectedReturnDate.trim()
           : undefined;
       const payload = {
         borrowerName: recipientName.trim(),

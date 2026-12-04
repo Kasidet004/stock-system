@@ -571,6 +571,7 @@ export interface InventoryRequestRecord {
   status: 'pending' | 'approved' | 'rejected' | 'expired' | string;
   createdAt: string;
   expiresAt: string | null;
+  expectedReturnDate?: string | null;
   reviewedByName: string | null;
   reviewedAt: string | null;
   evidenceImagePath: string | null;

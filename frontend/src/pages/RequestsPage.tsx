@@ -544,7 +544,23 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           )}
                         </td>
                         <td className="px-4 py-3 font-mono text-slate-500 tabular-nums whitespace-nowrap">
-                          {new Date(rec.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}
+                          <div>
+                            {new Date(rec.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}
+                          </div>
+                          {activeTab === 'requisition' && rec.expectedReturnDate && (
+                            <div className="text-[11px] text-sky-600 font-sans mt-0.5">
+                              {isEn ? 'Due:' : 'กำหนดคืน:'}{' '}
+                              <span className="font-mono">
+                                {(() => {
+                                  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rec.expectedReturnDate.trim());
+                                  const d = m
+                                    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+                                    : new Date(rec.expectedReturnDate);
+                                  return d.toLocaleDateString(locale);
+                                })()}
+                              </span>
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           {renderStatusBadge(isRequestExpired(rec) ? 'expired' : rec.status)}
@@ -622,7 +638,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
             </div>
           ) : selectedDetail ? (
             <div className="p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+              <div className={`grid grid-cols-1 ${selectedDetail.kind === 'requisition' ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 text-xs bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70`}>
                 <div>
                   <span className="text-slate-500">{isEn ? 'Requester / Actor:' : 'ผู้ทำรายการ:'}</span>
                   <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.actorName}</div>
@@ -639,6 +655,22 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                     {selectedDetail.expiresAt ? new Date(selectedDetail.expiresAt).toLocaleString(locale) : '-'}
                   </div>
                 </div>
+                {selectedDetail.kind === 'requisition' && (
+                  <div>
+                    <span className="text-slate-500">{isEn ? 'Expected Return:' : 'กำหนดคืน:'}</span>
+                    <div className="font-mono font-semibold text-slate-800 mt-0.5">
+                      {selectedDetail.expectedReturnDate
+                        ? (() => {
+                            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedDetail.expectedReturnDate.trim());
+                            const d = m
+                              ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+                              : new Date(selectedDetail.expectedReturnDate);
+                            return d.toLocaleDateString(locale);
+                          })()
+                        : '-'}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {selectedDetail.evidenceImagePath && (

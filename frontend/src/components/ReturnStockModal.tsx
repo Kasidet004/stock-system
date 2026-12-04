@@ -193,10 +193,9 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     setError(null);
 
     try {
-      const parsedReturnDate = actualReturnDate ? new Date(`${actualReturnDate}T00:00:00`) : null;
       const safeActualReturnDate =
-        parsedReturnDate && !Number.isNaN(parsedReturnDate.getTime())
-          ? parsedReturnDate.toISOString()
+        /^\d{4}-\d{2}-\d{2}$/.test(actualReturnDate.trim())
+          ? actualReturnDate.trim()
           : undefined;
       const res = await api.recordReturn({
         requisitionId: selectedReq.id,
@@ -207,11 +206,18 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
         items: itemsToReturn,
       });
 
+      const allItemsReturned = selectedReq.items.every((item) => {
+        const remaining = Number(item.remainingQuantity);
+        const returnedNow =
+          itemsToReturn.find((x) => x.requisitionItemId === item.id)?.quantityReturned ?? 0;
+        return Number((remaining - returnedNow).toFixed(3)) <= 0;
+      });
+
       setSuccessResult({
         returnNo: res.result.returnNo,
         daysText: res.result.daysText,
         isOverdue: res.result.isOverdue,
-        requisitionStatus: res.result.requisitionStatus,
+        requisitionStatus: allItemsReturned ? 'completed' : 'partial',
       });
 
       onSuccess();
@@ -357,11 +363,27 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                       <p className="font-semibold flex items-center gap-1 mt-0.5 font-mono tabular-nums">
                         {selectedReq.expectedReturnDate ? (
                           <>
-                            <span className="text-slate-800">{new Date(selectedReq.expectedReturnDate).toLocaleDateString(locale)}</span>
+                            <span className="text-slate-800">
+                              {(() => {
+                                const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedReq.expectedReturnDate.trim());
+                                const d = m
+                                  ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+                                  : new Date(selectedReq.expectedReturnDate);
+                                return d.toLocaleDateString(locale);
+                              })()}
+                            </span>
                             {selectedReq.isOverdue ? (
-                              <span className="text-rose-600 font-bold">({t.returnOverdueDays} {selectedReq.daysDiff} {t.date})</span>
+                              <span className="text-rose-600 font-bold">
+                                ({t.returnOverdueDays} {selectedReq.daysDiff} {locale.startsWith('en') ? 'days' : 'วัน'})
+                              </span>
+                            ) : selectedReq.daysDiff === 0 ? (
+                              <span className="text-amber-600 font-semibold">
+                                ({locale.startsWith('en') ? 'Due today' : 'ครบกำหนดวันนี้'})
+                              </span>
                             ) : (
-                              <span className="text-emerald-600">({Math.abs(selectedReq.daysDiff)} {t.date})</span>
+                              <span className="text-emerald-600">
+                                ({locale.startsWith('en') ? `${Math.abs(selectedReq.daysDiff)} days left` : `เหลือ ${Math.abs(selectedReq.daysDiff)} วัน`})
+                              </span>
                             )}
                           </>
                         ) : (
