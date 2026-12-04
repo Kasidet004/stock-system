@@ -4,7 +4,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![EMS API](https://img.shields.io/badge/Cirrus_EMS_API-v231_Live-10B981?style=flat-square)
+![EMS API](https://img.shields.io/badge/Cirrus_EMS_API-v232_Live-10B981?style=flat-square)
 
 ระบบบริหารจัดการสต็อกและคลังอะไหล่ภายในองค์กรสำหรับ **Cirrus Marine Co., Ltd.** ออกแบบให้ทำงานเชื่อมต่อแบบเรียลไทม์กับ **Cirrus EMS Cloud API** และ **ระบบแจกแจงงานซ่อมเรือ (Ship Repair Dispatch)** รองรับภาษาไทย–อังกฤษ, สิทธิ์การใช้งานระดับโมดูล (RBAC), การจองสต็อกแบบ FIFO, รายงาน PDF 1 หน้า และการส่งออก Excel (`.xlsx`)
 
@@ -24,8 +24,9 @@ flowchart LR
 
 ## Key Features
 
-### 1. Executive Dashboard & 1-Page PDF Report
+### 1. Executive Dashboard, Overdue Return Tracking & 1-Page PDF Report
 - แสดงภาพรวมสถานะคลังแบบเรียลไทม์: จำนวนสินค้าทั้งหมด, สินค้าใกล้หมดตาม **`reorderPoint` รายสินค้า (v231)**, สินค้าหมดสต็อก และใบปรับยอดรออนุมัติ
+- **แถบแจ้งเตือนติดตามพัสดุยืมคืน (v232):** แสดงรายการยืมที่เกินกำหนดคืนหรือครบกำหนดคืนวันนี้ พร้อมปุ่ม **รับคืนพัสดุทันที** (ซ่อนอัตโนมัติตอนปริ้น PDF ด้วย `print:hidden`)
 - กราฟสถิติการรับเข้า–เบิกจ่าย (รายวัน 7 วัน / รายเดือน 6–12 เดือน), กราฟโดนัทสุขภาพสต็อก, 5 อันดับพัสดุเคลื่อนไหวสูงสุด และสัดส่วนแยกตามคลัง/หมวดหมู่
 - รองรับการพิมพ์และบันทึกเป็น **รายงาน PDF ขนาด 1 หน้า A4 แนวนอน** พร้อมส่วนลงนามผู้จัดทำและผู้อนุมัติ
 
@@ -37,15 +38,15 @@ flowchart LR
 
 ### 3. Complete Stock Workflows (FIFO & Append-Only Ledger)
 - **รับสินค้าเข้าคลัง (Batch Receive):** สร้าง Lot ใหม่อัตโนมัติพร้อมเลข PO, ซัพพลายเออร์ และหมายเหตุ
-- **เบิกจ่ายพัสดุ (Goods Issue):** ตัดสต็อกแบบ FIFO อัตโนมัติ, แนบรูปหลักฐาน, ป้องกันเลือกสินค้าซ้ำแถว และดักยอดเบิกเกินสต็อกพร้อมใช้
-- **รับคืนพัสดุ (Goods Return):** รองรับคืนบางส่วนและคืนทั้งหมด, กรองเฉพาะสินค้าที่มีนโยบายคืน (`partial` / `full`), คำนวณยอดค้างคืนสะสม และดึงรายการแบบ Batch ไม่ตกหล่น
+- **เบิกจ่ายพัสดุ (Goods Issue — v232):** ตัดสต็อกแบบ FIFO อัตโนมัติ, ระบุ **วันกำหนดคืนจริง (`expectedReturnDate`)**, แนบรูปหลักฐาน, ป้องกันเลือกสินค้าซ้ำแถว, กรองเฉพาะสินค้าเปิดใช้งาน และดักยอดเบิกเกินสต็อกพร้อมใช้
+- **รับคืนพัสดุ (Goods Return — v232):** รองรับคืนบางส่วนและคืนทั้งหมด, คำนวณสถานะ **ตรงเวลา / เกินกำหนดคืน** จาก `expectedReturnDate` จริง, แสดงสถานะคืนครบ/คืนบางส่วนแม่นยำ, และดึงรายการแบบ Batch ไม่ตกหล่น
 - **บันทึกการขาย (Record Sale):** รองรับการกำหนดราคาขายจริง (`soldPrice`) แยกจากราคาตั้งพร้อมตัดสต็อกทันที
 - **ใบปรับยอดสต็อก (Stock Adjustments — v229):** ตัดยอดลดเฉพาะเจาะจงตาม Lot พร้อมระบบจองสต็อก, ตรวจสิทธิ์ `stock_adjustments.*` และ **นโยบายแยกหน้าที่ (ห้ามผู้สร้างกดอนุมัติใบของตัวเอง)**
 
 ### 4. Approval Center & 2-System Sync (`RequestsPage`)
-- รับคำขอเบิกอะไหล่ (`pending`) แบบเรียลไทม์จากระบบซ่อมเรือของทีมช่าง พร้อมแจ้งเตือนบนกระดิ่งและ Sidebar Badge
+- รับคำขอเบิกอะไหล่ (`pending`) แบบเรียลไทม์จากระบบซ่อมเรือของทีมช่าง พร้อมแจ้งเตือนบน **กระดิ่งแจ้งเตือนแบบสั่นเด่น** (รวม Smart Alert ของยืมเกินกำหนด/ครบกำหนดคืนวันนี้) และ Sidebar Badge
 - ครอบคลุม 4 แท็บหลัก: **คำขอเบิกอะไหล่ / คำขอคืนพัสดุ / คำขอขายสินค้า / รายการจองสต็อก FIFO**
-- รองรับการตรวจวันหมดอายุคำขอ **24 ชั่วโมง (`expiresAt`)**, ดูรูปหลักฐานแนบ, และกด **อนุมัติ / ปฏิเสธ** เพื่อตัดหรือคืนยอดจองสต็อกทันที
+- กดดูรายละเอียดเป็น **หน้าต่าง Modal Popup กลางจอ**, ตรวจวันหมดอายุคำขอ **24 ชั่วโมง (`expiresAt`)**, แสดงวันกำหนดคืน (`expectedReturnDate`), **คลิกขยายดูรูปหลักฐานเต็มจอ (Lightbox)**, และกด **อนุมัติ / ปฏิเสธ** เพื่อตัดหรือคืนยอดจองสต็อกทันที
 
 ### 5. Reporting, Shortcuts & Security
 - **Export Excel (`.xlsx`):** ส่งออกรายงานสต็อกสินค้าและประวัติการเคลื่อนไหว พร้อมหัวรายงาน, Freeze Panes, AutoFilter, สูตร `SUBTOTAL`, และป้องกัน **Excel Formula Injection**
@@ -104,7 +105,7 @@ cirrus-stock-system/
 │   └── src/
 │       ├── context/                # AuthContext (JWT + RBAC), LanguageContext, ToastContext
 │       ├── lib/
-│       │   ├── api.ts              # Cloud EMS API client (v229/v231)
+│       │   ├── api.ts              # Cloud EMS API client (v229/v231/v232)
 │       │   └── xlsxExport.ts       # Styled .xlsx exporter + Formula Injection guard
 │       ├── pages/                  # Dashboard, Products, Movements, Requests, Adjustments, Alerts, Login
 │       └── components/             # Modals (Add/Edit/Receive/Issue/Return/Sale/MasterData), Navbar, NotificationBell, CommandPalette
@@ -123,6 +124,7 @@ cirrus-stock-system/
 - [Requirements](docs/requirements.md) — ข้อกำหนดทางธุรกิจและขอบเขตระบบ
 - [Architecture](docs/architecture.md) — แผนภาพสถาปัตยกรรมและการไหลของข้อมูล
 - [Security Policy](docs/security.md) — แนวทางความปลอดภัยและการควบคุมสิทธิ์
+- [Daily Update — 4 Dec 2026](docs/updates/2026-12-04-daily-update.md) — เชื่อมต่อ v232 (`expectedReturnDate`), Smart Alert พัสดุยืมเกินกำหนดบนกระดิ่งและ Dashboard, Modal ดูคำขอ + คลิกขยายรูป Lightbox และกรองสินค้าปิดใช้งานครบทุกจุด
 - [Daily Update — 3 Dec 2026](docs/updates/2026-12-03-daily-update.md) — เปิดใช้งาน v231 (`isActive`/`reorderPoint`), รองรับ v229, อุดรอยรั่ว Security และผลทดสอบ Live Cloud API 25/25
 - [Daily Update — 2 Dec 2026](docs/updates/2026-12-02-daily-update.md) — เชื่อม 2 ระบบสำเร็จ, ศูนย์อนุมัติคำขอ (`RequestsPage`), Master Data, แก้ไข Lot และรายงาน PDF 1 หน้า
 - [Daily Update — 1 Dec 2026](docs/updates/2026-12-01-daily-update.md) — เชื่อมต่อ Cloud API ครบวงจรและอัปเกรด Excel Export

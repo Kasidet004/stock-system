@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../lib/api';
-import type { DashboardStats, StockMovementItem, Product } from '../types';
+import type { DashboardStats, StockMovementItem, Product, PendingRequisitionSummary } from '../types';
 import type { ActiveTab } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -25,9 +25,12 @@ import {
   TrendingUp,
   Building2,
   Tag,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
+import { ReturnStockModal } from '../components/ReturnStockModal';
 
 interface DashboardPageProps {
   onSelectTab: (
@@ -63,7 +66,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
   const [showIssueModal, setShowIssueModal] = useState(false);
   const [showReceiveModal, setShowReceiveModal] = useState(false);
+  const [showReturnModal, setShowReturnModal] = useState(false);
   const [dashboardProducts, setDashboardProducts] = useState<Product[]>([]);
+  const [urgentReturns, setUrgentReturns] = useState<PendingRequisitionSummary[]>([]);
 
   const fetchStats = async () => {
     try {
@@ -80,16 +85,29 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
   const loadDashboardProducts = async () => {
     try {
-      const res = await api.searchProducts({ limit: 100, offset: 0 });
+      const res = await api.searchProducts({ limit: 100, offset: 0, status: 'active' });
       setDashboardProducts(res.items);
     } catch {
       // ignore
     }
   };
 
+  const loadUrgentReturns = async () => {
+    try {
+      const res = await api.getPendingRequisitions();
+      const urgent = res.requisitions
+        .filter((r) => Boolean(r.expectedReturnDate) && (r.isOverdue || r.daysDiff === 0))
+        .sort((a, b) => b.daysDiff - a.daysDiff);
+      setUrgentReturns(urgent);
+    } catch {
+      setUrgentReturns([]);
+    }
+  };
+
   useEffect(() => {
     fetchStats();
     loadDashboardProducts();
+    loadUrgentReturns();
   }, []);
 
   const handleExport = async () => {
@@ -255,7 +273,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               <span>{t.dashBtnExportPdf}</span>
             </button>
             <button
-              onClick={fetchStats}
+              onClick={() => {
+                fetchStats();
+                loadUrgentReturns();
+              }}
               title={t.refresh}
               className="p-2 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 shadow-sm transition-colors cursor-pointer"
             >
@@ -286,6 +307,106 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
           </div>
         </form>
       </div>
+
+      {/* Overdue / Due-Today Borrowed Returns Alert Banner (Screen Only — Hidden on Print PDF) */}
+      {urgentReturns.length > 0 && (() => {
+        const isEn = locale.startsWith('en');
+        const overdueCount = urgentReturns.filter((r) => r.isOverdue).length;
+        const dueTodayCount = urgentReturns.filter((r) => !r.isOverdue && r.daysDiff === 0).length;
+        const hasOverdue = overdueCount > 0;
+        return (
+          <div
+            className={`rounded-xl p-4 border shadow-sm print:hidden ${
+              hasOverdue
+                ? 'bg-rose-50/90 border-rose-200/90 text-rose-950'
+                : 'bg-amber-50/90 border-amber-200/90 text-amber-950'
+            }`}
+          >
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                    hasOverdue
+                      ? 'bg-rose-100 text-rose-600 border border-rose-200/80'
+                      : 'bg-amber-100 text-amber-600 border border-amber-200/80'
+                  }`}
+                >
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold">
+                      {isEn ? 'Borrowed Items Return Tracking' : 'แจ้งเตือนติดตามพัสดุยืมคืน'}
+                    </h2>
+                    {overdueCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white tabular-nums">
+                        {isEn ? `Overdue ${overdueCount}` : `เกินกำหนด ${overdueCount} ใบ`}
+                      </span>
+                    )}
+                    {dueTodayCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white tabular-nums">
+                        {isEn ? `Due Today ${dueTodayCount}` : `ครบกำหนดวันนี้ ${dueTodayCount} ใบ`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    {urgentReturns.slice(0, 3).map((r) => {
+                      const remainQty = r.items.reduce((sum, it) => sum + Number(it.remainingQuantity || 0), 0);
+                      return (
+                        <span
+                          key={r.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/90 border border-slate-200/80 text-[11px] text-slate-700 font-medium shadow-2xs"
+                        >
+                          <span className="font-mono font-bold text-slate-900">{r.requisitionNo}</span>
+                          <span>• {r.borrowerName}</span>
+                          <span className="text-slate-400">({remainQty} {t.unitPieces})</span>
+                          <span className={r.isOverdue ? 'text-rose-600 font-bold' : 'text-amber-600 font-semibold'}>
+                            {r.isOverdue
+                              ? isEn
+                                ? `-${r.daysDiff}d`
+                                : `เกิน ${r.daysDiff} วัน`
+                              : isEn
+                                ? 'Today'
+                                : 'วันนี้'}
+                          </span>
+                        </span>
+                      );
+                    })}
+                    {urgentReturns.length > 3 && (
+                      <span className="text-xs font-medium opacity-75">
+                        {isEn ? `+${urgentReturns.length - 3} more` : `และอีก ${urgentReturns.length - 3} ใบ`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {hasPermission('inventory.create') && (
+                  <button
+                    type="button"
+                    onClick={() => setShowReturnModal(true)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer ${
+                      hasOverdue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
+                    }`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{isEn ? 'Record Return' : 'รับคืนพัสดุทันที'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('requests')}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <span>{isEn ? 'View All' : 'ดูใบเบิกทั้งหมด'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm flex items-center justify-between print:hidden">
@@ -1103,6 +1224,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
         onSuccess={() => {
           fetchStats();
           loadDashboardProducts();
+          loadUrgentReturns();
         }}
         products={dashboardProducts}
       />
@@ -1115,6 +1237,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
           loadDashboardProducts();
         }}
         products={dashboardProducts}
+      />
+
+      <ReturnStockModal
+        isOpen={showReturnModal}
+        onClose={() => setShowReturnModal(false)}
+        onSuccess={() => {
+          fetchStats();
+          loadDashboardProducts();
+          loadUrgentReturns();
+        }}
       />
     </div>
   );

@@ -1767,6 +1767,72 @@ export const api = {
       });
     }
 
+    // 0.5. Live Overdue & Due-Today Borrowed Requisitions Smart Alerts (v232 expectedReturnDate)
+    const approvedReqsWithDue =
+      reqsRes.status === 'fulfilled' && Array.isArray(reqsRes.value)
+        ? reqsRes.value.filter(
+            (r: any) =>
+              String(r.status).toLowerCase() === 'approved' &&
+              Boolean(r.expectedReturnDate) &&
+              computeReturnDateStatus(r.expectedReturnDate).daysDiff >= 0,
+          )
+        : [];
+
+    if (approvedReqsWithDue.length > 0) {
+      try {
+        const pendingRetRes = await this.getPendingRequisitions();
+        const unreturnedReqs = pendingRetRes.requisitions;
+        const overdueReqs = unreturnedReqs.filter((r) => r.expectedReturnDate && r.isOverdue);
+        const dueTodayReqs = unreturnedReqs.filter(
+          (r) => r.expectedReturnDate && !r.isOverdue && r.daysDiff === 0,
+        );
+
+        if (overdueReqs.length > 0) {
+          const fingerprint = overdueReqs.map((r) => r.id).sort().join(',');
+          const id = `smart:overdue-returns:${fingerprint}`;
+          const preview = overdueReqs
+            .slice(0, 3)
+            .map((r) => `${r.requisitionNo} (${r.borrowerName}, เกิน ${r.daysDiff} วัน)`)
+            .join(', ');
+          const extra = overdueReqs.length > 3 ? ` และอีก ${overdueReqs.length - 3} ใบ` : '';
+          smartAlerts.push({
+            id,
+            userId: currentUserId,
+            moduleId: 'inventory',
+            title: `พัสดุยืมเกินกำหนดคืน (${overdueReqs.length} ใบ)`,
+            message: `${preview}${extra} — กดเพื่อตรวจสอบและติดตามรับคืน`,
+            type: 'error',
+            isRead: readIds.has(id),
+            link: '/requests?status=approved',
+            createdAt: overdueReqs[0]?.createdAt || nowIso,
+          });
+        }
+
+        if (dueTodayReqs.length > 0) {
+          const fingerprint = dueTodayReqs.map((r) => r.id).sort().join(',');
+          const id = `smart:due-today-returns:${fingerprint}`;
+          const preview = dueTodayReqs
+            .slice(0, 3)
+            .map((r) => `${r.requisitionNo} (${r.borrowerName})`)
+            .join(', ');
+          const extra = dueTodayReqs.length > 3 ? ` และอีก ${dueTodayReqs.length - 3} ใบ` : '';
+          smartAlerts.push({
+            id,
+            userId: currentUserId,
+            moduleId: 'inventory',
+            title: `พัสดุยืมครบกำหนดคืนวันนี้ (${dueTodayReqs.length} ใบ)`,
+            message: `${preview}${extra} — ครบกำหนดส่งคืนภายในวันนี้`,
+            type: 'warning',
+            isRead: readIds.has(id),
+            link: '/requests?status=approved',
+            createdAt: dueTodayReqs[0]?.createdAt || nowIso,
+          });
+        }
+      } catch {
+        // Silently ignore if pending requisitions cannot be computed
+      }
+    }
+
     // 1. Live Stock Smart Alerts (Out of stock & Low stock <= 5)
     // Require BOTH items and stock-balances to succeed so a transient balance outage never triggers false out-of-stock alerts
     if (
