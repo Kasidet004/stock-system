@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -154,6 +155,24 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     setLoadingDetail(false);
     void loadData();
   }, [loadData]);
+
+  const closeDetailModal = useCallback(() => {
+    if (actionLoading !== null) return;
+    detailReqIdRef.current += 1;
+    setSelectedDetail(null);
+    setLoadingDetail(false);
+  }, [actionLoading]);
+
+  useEffect(() => {
+    if (!loadingDetail && !selectedDetail) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeDetailModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [loadingDetail, selectedDetail, closeDetailModal]);
 
   const handleViewDetail = async (rec: InventoryRequestRecord) => {
     const reqId = ++detailReqIdRef.current;
@@ -612,167 +631,208 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
         </div>
       </div>
 
-      {/* Selected Request Detail Panel */}
-      {(loadingDetail || selectedDetail) && (
-        <div className="bg-white rounded-xl border border-sky-200 shadow-sm overflow-hidden animate-fadeIn">
-          <div className="px-5 py-3.5 bg-sky-50/70 border-b border-sky-200/80 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono font-bold text-sm text-slate-900">
-                {selectedDetail?.docNo || '...'}
-              </span>
-              {selectedDetail && renderStatusBadge(isRequestExpired(selectedDetail) ? 'expired' : selectedDetail.status)}
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedDetail(null)}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-white cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+      {/* Selected Request Detail Modal */}
+      {(loadingDetail || selectedDetail) &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeDetailModal();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
+          >
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-2xl overflow-hidden flex flex-col max-h-[88vh] animate-scale-up">
+              <div className="h-0.5 w-full bg-sky-600 shrink-0" />
 
-          {loadingDetail ? (
-            <div className="p-8 text-center text-xs text-slate-400">
-              <RefreshCw className="w-4 h-4 animate-spin inline mr-2 text-sky-600" />
-              {isEn ? 'Loading document details...' : 'กำลังโหลดรายละเอียดเอกสาร...'}
-            </div>
-          ) : selectedDetail ? (
-            <div className="p-5 space-y-4">
-              <div className={`grid grid-cols-1 ${selectedDetail.kind === 'requisition' ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 text-xs bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70`}>
-                <div>
-                  <span className="text-slate-500">{isEn ? 'Requester / Actor:' : 'ผู้ทำรายการ:'}</span>
-                  <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.actorName}</div>
+              {/* Modal Header */}
+              <div className="px-5 py-4 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="font-mono font-bold text-sm sm:text-base text-slate-900 truncate">
+                    {selectedDetail?.docNo || (isEn ? 'Loading...' : 'กำลังโหลด...')}
+                  </span>
+                  {selectedDetail &&
+                    renderStatusBadge(isRequestExpired(selectedDetail) ? 'expired' : selectedDetail.status)}
                 </div>
-                <div>
-                  <span className="text-slate-500">{isEn ? 'Created At:' : 'วันที่สร้าง:'}</span>
-                  <div className="font-mono font-semibold text-slate-800 mt-0.5">
-                    {new Date(selectedDetail.createdAt).toLocaleString(locale)}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500">{isEn ? 'Expires At:' : 'หมดอายุคำขอ:'}</span>
-                  <div className="font-mono font-semibold text-slate-800 mt-0.5">
-                    {selectedDetail.expiresAt ? new Date(selectedDetail.expiresAt).toLocaleString(locale) : '-'}
-                  </div>
-                </div>
-                {selectedDetail.kind === 'requisition' && (
-                  <div>
-                    <span className="text-slate-500">{isEn ? 'Expected Return:' : 'กำหนดคืน:'}</span>
-                    <div className="font-mono font-semibold text-slate-800 mt-0.5">
-                      {selectedDetail.expectedReturnDate
-                        ? (() => {
-                            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedDetail.expectedReturnDate.trim());
-                            const d = m
-                              ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-                              : new Date(selectedDetail.expectedReturnDate);
-                            return d.toLocaleDateString(locale);
-                          })()
-                        : '-'}
-                    </div>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={closeDetailModal}
+                  disabled={actionLoading !== null}
+                  aria-label="Close detail"
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              {selectedDetail.evidenceImagePath && (
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                  <AuthImage
-                    storageKey={selectedDetail.evidenceImagePath}
-                    alt="Evidence"
-                    className="w-16 h-16 rounded-lg object-cover border border-slate-200"
-                  />
-                  <div className="text-xs text-slate-600">
-                    <div className="font-semibold text-slate-800">
-                      {isEn ? 'Attached Evidence Image' : 'รูปหลักฐานที่แนบมา'}
-                    </div>
-                    <div className="font-mono text-[11px] text-slate-400 truncate max-w-md">
-                      {selectedDetail.evidenceImagePath}
-                    </div>
-                  </div>
+              {/* Modal Body */}
+              {loadingDetail ? (
+                <div className="p-12 text-center text-xs text-slate-400">
+                  <RefreshCw className="w-5 h-5 animate-spin inline mr-2 text-sky-600" />
+                  {isEn ? 'Loading document details...' : 'กำลังโหลดรายละเอียดเอกสาร...'}
                 </div>
-              )}
-
-              <div className="border border-slate-200/80 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-semibold">
-                    <tr>
-                      <th className="px-4 py-2.5">#</th>
-                      <th className="px-4 py-2.5">{isEn ? 'Item' : 'รายการสินค้า'}</th>
-                      <th className="px-4 py-2.5 text-right">{isEn ? 'Quantity' : 'จำนวน'}</th>
-                      <th className="px-4 py-2.5 text-right">{isEn ? 'Unit Price' : 'ราคาต่อหน่วย'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {selectedDetail.lines.map((line, i) => (
-                      <tr key={line.id}>
-                        <td className="px-4 py-2.5 font-mono text-slate-400">{i + 1}</td>
-                        <td className="px-4 py-2.5">
-                          <div className="font-semibold text-slate-800">{line.partName}</div>
-                          <div className="font-mono text-[11px] text-slate-400">{line.partNo}</div>
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
-                          {line.quantity}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-slate-600 tabular-nums">
-                          {line.unitPriceSnapshot
-                            ? `฿${Number(line.unitPriceSnapshot).toLocaleString(locale, { minimumFractionDigits: 2 })}`
-                            : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {selectedDetail.status === 'pending' && isRequestExpired(selectedDetail) && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-semibold">
-                      {isEn ? 'This request has expired (over 24 hours)' : 'คำขอนี้หมดอายุแล้ว (เกิน 24 ชั่วโมง)'}
+              ) : selectedDetail ? (
+                <>
+                  <div className="p-5 space-y-4 overflow-y-auto flex-1">
+                    <div
+                      className={`grid grid-cols-1 ${
+                        selectedDetail.kind === 'requisition' ? 'sm:grid-cols-2 md:grid-cols-4' : 'sm:grid-cols-3'
+                      } gap-3 text-xs bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70`}
+                    >
+                      <div>
+                        <span className="text-slate-500">{isEn ? 'Requester / Actor:' : 'ผู้ทำรายการ:'}</span>
+                        <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.actorName}</div>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">{isEn ? 'Created At:' : 'วันที่สร้าง:'}</span>
+                        <div className="font-mono font-semibold text-slate-800 mt-0.5">
+                          {new Date(selectedDetail.createdAt).toLocaleString(locale)}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">{isEn ? 'Expires At:' : 'หมดอายุคำขอ:'}</span>
+                        <div className="font-mono font-semibold text-slate-800 mt-0.5">
+                          {selectedDetail.expiresAt ? new Date(selectedDetail.expiresAt).toLocaleString(locale) : '-'}
+                        </div>
+                      </div>
+                      {selectedDetail.kind === 'requisition' && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Expected Return:' : 'กำหนดคืน:'}</span>
+                          <div className="font-mono font-semibold text-slate-800 mt-0.5">
+                            {selectedDetail.expectedReturnDate
+                              ? (() => {
+                                  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedDetail.expectedReturnDate.trim());
+                                  const d = m
+                                    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+                                    : new Date(selectedDetail.expectedReturnDate);
+                                  return d.toLocaleDateString(locale);
+                                })()
+                              : '-'}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="text-rose-700 mt-0.5">
-                      {isEn
-                        ? 'Expired requests can no longer be approved. Please create a new request if still needed.'
-                        : 'ไม่สามารถกดอนุมัติคำขอที่หมดอายุได้ กรุณาสร้างคำขอใหม่หากยังต้องการทำรายการ'}
-                    </div>
-                  </div>
-                </div>
-              )}
 
-              {canApproveRequests && selectedDetail.status === 'pending' && !isRequestExpired(selectedDetail) && (
-                <div className="flex items-center justify-end gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    disabled={actionLoading !== null}
-                    onClick={() => void handleAction(selectedDetail.kind, selectedDetail.id, 'reject')}
-                    className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    {actionLoading === 'reject' ? (
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <XCircle className="w-4 h-4" />
+                    {selectedDetail.evidenceImagePath && (
+                      <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                        <AuthImage
+                          storageKey={selectedDetail.evidenceImagePath}
+                          alt={isEn ? 'Evidence Image' : 'รูปหลักฐานที่แนบมา'}
+                          className="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0"
+                          previewable
+                        />
+                        <div className="text-xs text-slate-600 min-w-0">
+                          <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                            <span>{isEn ? 'Attached Evidence Image' : 'รูปหลักฐานที่แนบมา'}</span>
+                            <span className="text-[10px] font-medium text-sky-600 bg-sky-50 border border-sky-200/80 px-1.5 py-0.5 rounded-md">
+                              {isEn ? 'Click image to zoom' : 'คลิกที่รูปเพื่อขยาย'}
+                            </span>
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-400 truncate mt-0.5">
+                            {selectedDetail.evidenceImagePath}
+                          </div>
+                        </div>
+                      </div>
                     )}
-                    <span>{isEn ? 'Reject Request' : 'ปฏิเสธคำขอ'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={actionLoading !== null}
-                    onClick={() => void handleAction(selectedDetail.kind, selectedDetail.id, 'approve')}
-                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    {actionLoading === 'approve' ? (
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-4 h-4" />
+
+                    <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-semibold">
+                          <tr>
+                            <th className="px-4 py-2.5">#</th>
+                            <th className="px-4 py-2.5">{isEn ? 'Item' : 'รายการสินค้า'}</th>
+                            <th className="px-4 py-2.5 text-right">{isEn ? 'Quantity' : 'จำนวน'}</th>
+                            <th className="px-4 py-2.5 text-right">{isEn ? 'Unit Price' : 'ราคาต่อหน่วย'}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {selectedDetail.lines.map((line, i) => (
+                            <tr key={line.id}>
+                              <td className="px-4 py-2.5 font-mono text-slate-400">{i + 1}</td>
+                              <td className="px-4 py-2.5">
+                                <div className="font-semibold text-slate-800">{line.partName}</div>
+                                <div className="font-mono text-[11px] text-slate-400">{line.partNo}</div>
+                              </td>
+                              <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
+                                {line.quantity}
+                              </td>
+                              <td className="px-4 py-2.5 text-right font-mono text-slate-600 tabular-nums">
+                                {line.unitPriceSnapshot
+                                  ? `฿${Number(line.unitPriceSnapshot).toLocaleString(locale, { minimumFractionDigits: 2 })}`
+                                  : '-'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {selectedDetail.status === 'pending' && isRequestExpired(selectedDetail) && (
+                      <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div>
+                          <div className="font-semibold">
+                            {isEn ? 'This request has expired (over 24 hours)' : 'คำขอนี้หมดอายุแล้ว (เกิน 24 ชั่วโมง)'}
+                          </div>
+                          <div className="text-rose-700 mt-0.5">
+                            {isEn
+                              ? 'Expired requests can no longer be approved. Please create a new request if still needed.'
+                              : 'ไม่สามารถกดอนุมัติคำขอที่หมดอายุได้ กรุณาสร้างคำขอใหม่หากยังต้องการทำรายการ'}
+                          </div>
+                        </div>
+                      </div>
                     )}
-                    <span>{isEn ? 'Approve & Update Stock' : 'อนุมัติและอัปเดตสต็อกทันที'}</span>
-                  </button>
-                </div>
-              )}
+                  </div>
+
+                  {/* Modal Footer */}
+                  <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={closeDetailModal}
+                      disabled={actionLoading !== null}
+                      className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {isEn ? 'Close' : 'ปิดหน้าต่าง'}
+                    </button>
+
+                    {canApproveRequests &&
+                      selectedDetail.status === 'pending' &&
+                      !isRequestExpired(selectedDetail) && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={actionLoading !== null}
+                            onClick={() => void handleAction(selectedDetail.kind, selectedDetail.id, 'reject')}
+                            className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            {actionLoading === 'reject' ? (
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <XCircle className="w-4 h-4" />
+                            )}
+                            <span>{isEn ? 'Reject Request' : 'ปฏิเสธคำขอ'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionLoading !== null}
+                            onClick={() => void handleAction(selectedDetail.kind, selectedDetail.id, 'approve')}
+                            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            {actionLoading === 'approve' ? (
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="w-4 h-4" />
+                            )}
+                            <span>{isEn ? 'Approve & Update Stock' : 'อนุมัติและอัปเดตสต็อกทันที'}</span>
+                          </button>
+                        </>
+                      )}
+                  </div>
+                </>
+              ) : null}
             </div>
-          ) : null}
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

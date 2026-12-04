@@ -87,7 +87,9 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       setPaymentMethod('cash');
       setNotes('');
 
-      const initialProduct = preselectedProduct || (products.length > 0 ? products[0] : null);
+      const activeProducts = products.filter((p) => p.isActive !== false);
+      const safePreselected = preselectedProduct && preselectedProduct.isActive !== false ? preselectedProduct : null;
+      const initialProduct = safePreselected || (activeProducts.length > 0 ? activeProducts[0] : null);
       if (initialProduct) {
         const masterPrice = initialProduct.unitSellPrice !== null && initialProduct.unitSellPrice !== undefined
           ? Number(initialProduct.unitSellPrice)
@@ -517,7 +519,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                             value={item.productId}
                             initialProduct={item.product}
                             onChange={(prod: Product | null) => handleSelectProduct(index, prod)}
-                            fallbackProducts={products}
+                            fallbackProducts={products.filter((p) => p.isActive !== false)}
                             disabledProductIds={items
                               .filter((other, i) => i !== index && other.productId)
                               .map((other) => other.productId)}

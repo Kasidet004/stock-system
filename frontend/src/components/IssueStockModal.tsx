@@ -88,7 +88,9 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       setExpectedReturnDate('');
       setEvidencePhotoUrl('');
 
-      const prod = preselectedProduct || (products.length > 0 ? products[0] : null);
+      const activeProducts = products.filter((p) => p.isActive !== false);
+      const safePreselected = preselectedProduct && preselectedProduct.isActive !== false ? preselectedProduct : null;
+      const prod = safePreselected || (activeProducts.length > 0 ? activeProducts[0] : null);
       const initialRow: IssueItemRow = {
         rowId: Math.random().toString(36).slice(2, 9),
         productId: prod?.id || '',
@@ -594,7 +596,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                             value={item.productId}
                             onChange={(prod) => handleSelectProduct(idx, prod)}
                             initialProduct={item.product}
-                            fallbackProducts={products}
+                            fallbackProducts={products.filter((p) => p.isActive !== false)}
                             disabledProductIds={items
                               .filter((other, i) => i !== idx && other.productId)
                               .map((other) => other.productId)}

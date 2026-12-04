@@ -81,7 +81,7 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
         setSelectedProduct(foundInFallback);
       } else if (!selectedProduct || selectedProduct.id !== value) {
         // Fetch single product stock to get info if not available
-        api.searchProducts({ q: value, limit: 1 })
+        api.searchProducts({ q: value, limit: 1, status: 'active' })
           .then((res) => {
             if (res.items.length > 0) {
               setSelectedProduct(res.items[0]);
@@ -135,8 +135,9 @@ export const ProductCombobox: React.FC<ProductComboboxProps> = ({
     if (!isOpen) return;
 
     if (!query.trim()) {
-      if (fallbackProducts.length > 0) {
-        setSearchResults(fallbackProducts.filter((p) => p.isActive !== false).slice(0, 30));
+      const activeFallbacks = fallbackProducts.filter((p) => p.isActive !== false);
+      if (activeFallbacks.length > 0) {
+        setSearchResults(activeFallbacks.slice(0, 30));
         return;
       }
       let cancelled = false;

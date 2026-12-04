@@ -93,7 +93,9 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
       setSupplierName('');
       setSharedNotes('');
 
-      const prod = preselectedProduct || (products.length > 0 ? products[0] : null);
+      const activeProducts = products.filter((p) => p.isActive !== false);
+      const safePreselected = preselectedProduct && preselectedProduct.isActive !== false ? preselectedProduct : null;
+      const prod = safePreselected || (activeProducts.length > 0 ? activeProducts[0] : null);
       setItems([
         {
           rowId: Math.random().toString(36).slice(2, 9),
@@ -570,7 +572,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             });
                           }}
                           initialProduct={item.product}
-                          fallbackProducts={products}
+                          fallbackProducts={products.filter((p) => p.isActive !== false)}
                           disabled={submitting}
                           onCreateProductRequested={(query) => {
                             setInitialPartNameForAdd(query);

@@ -75,7 +75,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await api.searchProducts({ q: trimmed, limit: 6, offset: 0 });
+        const res = await api.searchProducts({ q: trimmed, limit: 6, offset: 0, status: 'active' });
         if (!cancelled) {
           setProducts(res.items);
         }
