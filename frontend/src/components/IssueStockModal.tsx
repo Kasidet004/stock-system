@@ -274,6 +274,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       setError(t.issueErrBorrowerRequired);
       return;
     }
+    const resolvedBorrower = recipientName.trim();
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
@@ -315,7 +316,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
           ? expectedReturnDate.trim()
           : undefined;
       const payload = {
-        borrowerName: recipientName.trim(),
+        borrowerName: resolvedBorrower,
         warehouseId: defaultWarehouseId || undefined,
         reason: reason.trim() || undefined,
         expectedReturnDate: safeExpectedReturnDate,
@@ -408,7 +409,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {/* Recipient Name */}
+                  {/* Recipient / Borrower Name (stored in requisitions.borrower_name) */}
                   <div className="md:col-span-2">
                     <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <User className="w-3.5 h-3.5 text-slate-400" />
@@ -456,7 +457,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   </div>
                 </div>
 
-                {/* Reason / Work Order */}
+                {/* Reason / Work Order (stored in requisitions.note) */}
                 <div>
                   <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                     <FileText className="w-3.5 h-3.5 text-slate-400" />

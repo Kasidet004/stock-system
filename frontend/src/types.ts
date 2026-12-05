@@ -567,12 +567,20 @@ export interface InventoryRequestRecord {
   kind: InventoryRequestKind;
   docNo: string;
   actorName: string;
+  borrowerName?: string | null;
+  returnerName?: string | null;
   customerName?: string | null;
   vesselName?: string | null;
+  customerPhone?: string | null;
+  customerTaxId?: string | null;
+  customerAddress?: string | null;
+  paymentMethod?: string | null;
+  note?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'expired' | string;
   createdAt: string;
   expiresAt: string | null;
   expectedReturnDate?: string | null;
+  actualReturnDate?: string | null;
   reviewedByName: string | null;
   reviewedAt: string | null;
   evidenceImagePath: string | null;
@@ -584,6 +592,7 @@ export interface InventoryRequestLineItem {
   partName: string;
   partNo: string;
   quantity: string;
+  condition?: string | null;
   unitPriceSnapshot?: string | null;
 }
 

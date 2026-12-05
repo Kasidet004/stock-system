@@ -489,6 +489,19 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     />
                   </div>
                 </div>
+
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-1.5 h-5 text-xs font-semibold text-slate-700">
+                    <span>{isEn ? 'Sale Note' : 'หมายเหตุการขาย (Note)'}</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder={isEn ? 'Optional remarks, invoice or delivery note...' : 'ระบุหมายเหตุเพิ่มเติม เช่น เลขใบเสร็จ หรือรายละเอียดการส่งมอบ...'}
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 transition-all"
+                  />
+                </div>
               </div>
 
               {/* Items List */}

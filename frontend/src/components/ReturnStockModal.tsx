@@ -145,6 +145,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       setError(t.returnErrReturnerRequired);
       return;
     }
+    const resolvedReturner = returnerName.trim();
 
     const itemsToReturn: Array<{
       requisitionItemId: string;
@@ -199,7 +200,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           : undefined;
       const res = await api.recordReturn({
         requisitionId: selectedReq.id,
-        returnerName: returnerName.trim(),
+        returnerName: resolvedReturner,
         actualReturnDate: safeActualReturnDate,
         evidencePhotoUrl: evidencePhotoUrl.trim() || undefined,
         notes: notes.trim() || undefined,
@@ -516,7 +517,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                 </div>
               )}
 
-              {/* General Return Details */}
+              {/* General Return Details (stored in returns.returner_name, actual_return_date, note) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-1.5 h-5 text-xs font-semibold text-slate-700">

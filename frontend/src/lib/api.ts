@@ -964,6 +964,8 @@ export const api = {
       body: JSON.stringify({
         evidenceImagePath: payload.evidencePhotoUrl || undefined,
         expectedReturnDate: payload.expectedReturnDate || undefined,
+        borrowerName: payload.borrowerName?.trim() || undefined,
+        note: payload.reason?.trim() || undefined,
         lines: payload.items.map((l) => ({
           partId: l.itemId,
           quantity: Number(l.quantity),
@@ -1087,7 +1089,7 @@ export const api = {
         if (mappedLines.length === 0) continue;
 
         const reqNo = detail.requisitionNo || `REQ-${String(detail.id).slice(0, 8).toUpperCase()}`;
-        const borrower = detail.requestedByName || 'พนักงาน';
+        const borrower = detail.borrowerName || detail.requestedByName || 'พนักงาน';
 
         if (search && search.trim()) {
           const q = search.trim().toLowerCase();
@@ -1109,7 +1111,7 @@ export const api = {
           requisitionNo: reqNo,
           borrowerName: borrower,
           department: null,
-          reason: null,
+          reason: detail.note ?? null,
           expectedReturnDate: expDate,
           isOverdue,
           daysDiff,
@@ -1131,6 +1133,7 @@ export const api = {
       .map((l) => ({
         requisitionLineId: l.requisitionItemId,
         quantity: Number(l.quantityReturned ?? l.quantity ?? 0),
+        condition: l.condition || 'good',
       }))
       .filter((l) => l.quantity > 0);
 
@@ -1147,6 +1150,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({
         evidenceImagePath: payload.evidencePhotoUrl || undefined,
+        returnerName: payload.returnerName?.trim() || undefined,
+        actualReturnDate: payload.actualReturnDate || undefined,
+        note: payload.notes?.trim() || undefined,
         lines: returnableLines,
       }),
     });
@@ -1201,6 +1207,11 @@ export const api = {
       body: JSON.stringify({
         customerName: payload.customerName,
         vesselName: payload.vesselName ? payload.vesselName.trim() : undefined,
+        customerPhone: payload.customerPhone?.trim() || undefined,
+        customerTaxId: payload.customerTaxId?.trim() || undefined,
+        customerAddress: payload.customerAddress?.trim() || undefined,
+        paymentMethod: payload.paymentMethod || undefined,
+        note: payload.notes?.trim() || undefined,
         evidenceImagePath: undefined,
         lines: payload.items.map((l) => ({
           partId: l.itemId,
@@ -2289,17 +2300,27 @@ export const api = {
       kind,
       docNo: `${prefix}-${String(r.id).slice(0, 8).toUpperCase()}`,
       actorName:
+        r.borrowerName ||
+        r.returnerName ||
         r.requestedByName ||
         r.returnedByName ||
         r.createdByName ||
         r.customerName ||
         '-',
+      borrowerName: r.borrowerName ?? null,
+      returnerName: r.returnerName ?? null,
       customerName: r.customerName ?? null,
       vesselName: r.vesselName ?? null,
+      customerPhone: r.customerPhone ?? null,
+      customerTaxId: r.customerTaxId ?? null,
+      customerAddress: r.customerAddress ?? null,
+      paymentMethod: r.paymentMethod ?? null,
+      note: r.note ?? null,
       status: String(r.status || 'pending').toLowerCase(),
       createdAt: r.createdAt || new Date().toISOString(),
       expiresAt: r.expiresAt ?? null,
       expectedReturnDate: r.expectedReturnDate ?? null,
+      actualReturnDate: r.actualReturnDate ?? null,
       reviewedByName: r.reviewedByName ?? null,
       reviewedAt: r.reviewedAt ?? null,
       evidenceImagePath: r.evidenceImagePath ?? null,
@@ -2386,12 +2407,20 @@ export const api = {
         head.createdByName ||
         head.customerName ||
         '-',
+      borrowerName: head.borrowerName ?? null,
+      returnerName: head.returnerName ?? null,
       customerName: head.customerName ?? null,
       vesselName: head.vesselName ?? null,
+      customerPhone: head.customerPhone ?? null,
+      customerTaxId: head.customerTaxId ?? null,
+      customerAddress: head.customerAddress ?? null,
+      paymentMethod: head.paymentMethod ?? null,
+      note: head.note ?? null,
       status: String(head.status || 'pending').toLowerCase(),
       createdAt: head.createdAt || new Date().toISOString(),
       expiresAt: head.expiresAt ?? null,
       expectedReturnDate: head.expectedReturnDate ?? null,
+      actualReturnDate: head.actualReturnDate ?? null,
       reviewedByName: head.reviewedByName ?? null,
       reviewedAt: head.reviewedAt ?? null,
       evidenceImagePath: head.evidenceImagePath ?? null,
@@ -2405,6 +2434,7 @@ export const api = {
           partName: l.description || it?.description || partId.slice(0, 8),
           partNo: l.partCode || l.stockCode || it?.partCode || it?.stockCode || '-',
           quantity: String(l.quantity ?? '0'),
+          condition: l.condition ?? null,
           unitPriceSnapshot:
             l.unitPriceSnapshot ??
             l.soldPrice ??

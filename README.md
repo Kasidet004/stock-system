@@ -128,6 +128,7 @@ cirrus-stock-system/
 - [Requirements](docs/requirements.md) — ข้อกำหนดทางธุรกิจและขอบเขตระบบ
 - [Architecture](docs/architecture.md) — แผนภาพสถาปัตยกรรมและการไหลของข้อมูล
 - [Security Policy](docs/security.md) — แนวทางความปลอดภัยและการควบคุมสิทธิ์
+- [Daily Update — 5 Dec 2026](docs/updates/2026-12-05-daily-update.md) — เชื่อมต่อคอลัมน์ใหม่ครบทั้ง 10 ฟิลด์ (`borrowerName`, `returnerName`, `actualReturnDate`, `condition`, ข้อมูลลูกค้า/ชำระเงิน, `note`), รัน QA 40/40 PASS (100%) และสแกน Full-System Bug Audit
 - [Daily Update — 4 Dec 2026](docs/updates/2026-12-04-daily-update.md) — เชื่อมต่อ v232 (`expectedReturnDate`), Smart Alert พัสดุยืมเกินกำหนดบนกระดิ่งและ Dashboard, Modal ดูคำขอ + คลิกขยายรูป Lightbox และกรองสินค้าปิดใช้งานครบทุกจุด
 - [Daily Update — 3 Dec 2026](docs/updates/2026-12-03-daily-update.md) — เปิดใช้งาน v231 (`isActive`/`reorderPoint`), รองรับ v229, อุดรอยรั่ว Security และผลทดสอบ Live Cloud API 25/25
 - [Daily Update — 2 Dec 2026](docs/updates/2026-12-02-daily-update.md) — เชื่อม 2 ระบบสำเร็จ, ศูนย์อนุมัติคำขอ (`RequestsPage`), Master Data, แก้ไข Lot และรายงาน PDF 1 หน้า

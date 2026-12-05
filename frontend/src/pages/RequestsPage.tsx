@@ -710,6 +710,74 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           </div>
                         </div>
                       )}
+                      {selectedDetail.kind === 'requisition' && selectedDetail.borrowerName && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Borrower:' : 'ผู้ขอเบิก / ช่าง:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.borrowerName}</div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'return' && selectedDetail.returnerName && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Returner:' : 'ผู้ส่งคืน:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.returnerName}</div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'return' && selectedDetail.actualReturnDate && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Actual Return:' : 'วันที่คืนจริง:'}</span>
+                          <div className="font-mono font-semibold text-slate-800 mt-0.5">
+                            {(() => {
+                              const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedDetail.actualReturnDate.trim());
+                              const d = m
+                                ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+                                : new Date(selectedDetail.actualReturnDate);
+                              return d.toLocaleDateString(locale);
+                            })()}
+                          </div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'sale' && selectedDetail.customerName && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Customer:' : 'ลูกค้า:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.customerName}</div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'sale' && selectedDetail.vesselName && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Vessel:' : 'ชื่อเรือ:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.vesselName}</div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'sale' && selectedDetail.customerPhone && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Phone:' : 'เบอร์โทร:'}</span>
+                          <div className="font-mono font-semibold text-slate-800 mt-0.5">{selectedDetail.customerPhone}</div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'sale' && selectedDetail.paymentMethod && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Payment:' : 'การชำระเงิน:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5 uppercase">{selectedDetail.paymentMethod}</div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'sale' && selectedDetail.customerTaxId && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Tax ID:' : 'เลขผู้เสียภาษี:'}</span>
+                          <div className="font-mono font-semibold text-slate-800 mt-0.5">{selectedDetail.customerTaxId}</div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'sale' && selectedDetail.customerAddress && (
+                        <div className="sm:col-span-2">
+                          <span className="text-slate-500">{isEn ? 'Address:' : 'ที่อยู่:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.customerAddress}</div>
+                        </div>
+                      )}
+                      {selectedDetail.note && (
+                        <div className="sm:col-span-full pt-2 border-t border-slate-200/70">
+                          <span className="text-slate-500">{isEn ? 'Note / Reason:' : 'หมายเหตุ / เหตุผล:'}</span>
+                          <div className="font-medium text-slate-800 mt-0.5">{selectedDetail.note}</div>
+                        </div>
+                      )}
                     </div>
 
                     {selectedDetail.evidenceImagePath && (
@@ -749,7 +817,26 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                             <tr key={line.id}>
                               <td className="px-4 py-2.5 font-mono text-slate-400">{i + 1}</td>
                               <td className="px-4 py-2.5">
-                                <div className="font-semibold text-slate-800">{line.partName}</div>
+                                <div className="font-semibold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                  <span>{line.partName}</span>
+                                  {selectedDetail.kind === 'return' && line.condition && (
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                        line.condition === 'good'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : line.condition === 'damaged'
+                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                      }`}
+                                    >
+                                      {line.condition === 'good'
+                                        ? isEn ? 'Good' : 'สภาพดี'
+                                        : line.condition === 'damaged'
+                                          ? isEn ? 'Damaged' : 'ชำรุด'
+                                          : isEn ? 'Lost' : 'สูญหาย'}
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="font-mono text-[11px] text-slate-400">{line.partNo}</div>
                               </td>
                               <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
