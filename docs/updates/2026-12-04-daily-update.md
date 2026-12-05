@@ -7,19 +7,19 @@
 
 ## 📋 ภาพรวมสรุปผลงานในวันนี้
 
-วันนี้เชื่อมต่อฟีเจอร์ **`v232` (`expectedReturnDate` บน `inventory.requisitions`)** จาก Production Cloud API (`api.cirrusmarine.site`) ครบทุกหน้าจอพร้อมแก้ปัญหา Timezone `UTC+7` และสถานะคืนครบ/คืนบางส่วน, ต่อยอดเป็น **Smart Alert ติดตามพัสดุยืมเกินกำหนดและครบกำหนดคืนวันนี้** ทั้งบนกระดิ่งแจ้งเตือนและแถบเตือนบน Dashboard (`print:hidden`), ปรับหน้าดูรายละเอียดคำขอให้เด้งเป็น **Modal กลางจอ + คลิกขยายดูรูปหลักฐานเต็มจอ (Lightbox)**, และปิดช่องโหว่การแสดงสินค้าที่ปิดใช้งาน (`isActive: false`) ในทุกหน้าต่างธุรกรรมและการค้นหา
+วันนี้เชื่อมต่อ API ใหม่จาก Production Cloud API (`api.cirrusmarine.site`) ครบทั้ง **3 เวอร์ชันรวด (`v232` `expectedReturnDate`, `v233` Notification Read State, และ `v234` Low-Stock Email Alerts)** ทำให้ API ทุกตัวตามแผนออนไลน์และเชื่อมต่อครบ **100%**, แก้บั๊ก Timezone `UTC+7` / สถานะคืนครบ-บางส่วน / การกรองสินค้าปิดใช้งาน, ต่อยอด **Smart Alert ของยืมเกินกำหนดบนกระดิ่งและ Dashboard (`print:hidden`)**, ปรับหน้าคำขอเป็น **Modal กลางจอ + ขยายรูป Lightbox**, แก้ไขการส่งฟิลด์ `vesselName` ในหน้าขายตามรีวิวทีม Backend, สร้าง **Hero Banner SVG ขององค์กรใน `README.md`**, และแยก repo **`stock_backend`** ส่งให้ทีม Backend เรียบร้อย
 
 ```mermaid
 flowchart TD
-    Root["อัปเดตประจำวัน 4 ธ.ค. 2026<br/>(v232 Live, Overdue Alerts, Request Modal + Lightbox & Active Filters)"]
-    Root --> M1["1. เชื่อมต่อ v232 (expectedReturnDate) & แก้บั๊กวันที่/สถานะคืน"]
+    Root["อัปเดตประจำวัน 4 ธ.ค. 2026<br/>(v232 + v233 + v234 Live ครบ 100%, Request Modal + Lightbox & Sales vesselName Fix)"]
+    Root --> M1["1. เชื่อมต่อ v232 (expectedReturnDate) & Smart Alert ของยืมเกินกำหนด"]
     Root --> M2["2. ซ่อนสินค้าปิดใช้งานครบทุก Modal และ Ctrl+K"]
     Root --> M3["3. อัปเกรด RequestsPage Modal + คลิกขยายรูป Lightbox"]
-    Root --> M4["4. Smart Alert ของยืมเกินกำหนดบนกระดิ่ง + Dashboard"]
+    Root --> M4["4. เชื่อมต่อ v233 (Notification Read) & v234 (Low-Stock Email Alerts)"]
+    Root --> M5["5. แก้ Sales vesselName, README Banner & แยก Repo stock_backend"]
 
-    M1 --> M1A["ส่ง/อ่าน expectedReturnDate จริงในใบเบิก, หน้าคืน และหน้าคำขอ"]
-    M1 --> M1B["แก้บั๊ก Timezone UTC+7 ทำให้วันที่ไม่ถอยหลัง 1 วัน"]
-    M1 --> M1C["คำนวณสถานะคืนครบ / คืนบางส่วน จากยอดคงเหลือจริง"]
+    M1 --> M1A["ส่ง/อ่าน expectedReturnDate จริง + แก้บั๊ก Timezone UTC+7 และสถานะคืนครบ/บางส่วน"]
+    M1 --> M1B["Smart Alert กระดิ่ง + แถบเตือนบน Dashboard (print:hidden) พร้อมปุ่มรับคืนทันที"]
 
     M2 --> M2A["กรอง isActive !== false ใน Issue / Sale / Receive Modal"]
     M2 --> M2B["ProductCombobox ดึงเฉพาะ Active อัตโนมัติ + Ctrl+K กรอง Active"]
@@ -27,8 +27,11 @@ flowchart TD
     M3 --> M3A["เปลี่ยนรายละเอียดคำขอจากท้ายหน้าเป็น Modal กลางจอ + กด Esc ปิดได้"]
     M3 --> M3B["เพิ่ม Lightbox ขยายรูปเต็มจอใน AuthImage (previewable)"]
 
-    M4 --> M4A["Smart Alert กระดิ่ง: เกินกำหนดคืน / ครบกำหนดวันนี้ (เฉพาะใบที่ยังค้างคืนจริง)"]
-    M4 --> M4B["แถบแจ้งเตือนบน Dashboard (print:hidden) พร้อมปุ่มรับคืนพัสดุทันที"]
+    M4 --> M4A["v233: PATCH /overview/notifications/:id/read & read-all ลง DB จริง"]
+    M4 --> M4B["v234: ต่อครบ 6 เส้น /inventory/low-stock-alerts/* + เช็กสิทธิ์ inventory.alerts.manage"]
+
+    M5 --> M5A["แก้ recordSale เลิกส่ง notes ทับ vesselName + เพิ่มช่องชื่อเรือแยกใน SaleStockModal"]
+    M5 --> M5B["เพิ่ม SVG Hero Banner ธีม Cirrus Marine Group + แยก repo stock_backend"]
 ```
 
 ---
@@ -69,7 +72,24 @@ flowchart TD
 
 ---
 
-## 5. สถานะคิวฝั่ง Backend กลางล่าสุด (`cirrus_backend-main`) 📌
+## 5. เชื่อมต่อ `v233` (Notification Read) และ `v234` (Low-Stock Email Alerts) (`66c6c12`, `0894f30`) 🔔📧
+
+- **`v233` (`api.ts`)**: เชื่อมต่อ `PATCH /overview/notifications/:id/read` และ `PATCH /overview/notifications/read-all` เพื่อบันทึกสถานะการอ่านแจ้งเตือนลงฐานข้อมูลจริงข้ามเครื่องได้
+- **`v234` (`api.ts` & `AlertsPage.tsx`)**:
+  - เชื่อมต่อครบทั้ง 6 เส้นของ `/inventory/low-stock-alerts/*` (`status`, `items`, `logs`, `recipients`, `settings`, และ `POST /send`)
+  - บังคับตรวจสิทธิ์จริง **`inventory.alerts.manage`** ตรงตาม Backend พร้อมแสดงข้อความแจ้งชัดเจนหากบัญชียังไม่ได้รับสิทธิ์
+
+---
+
+## 6. แก้ไขฟิลด์ `vesselName` หน้าขาย, สร้าง Hero Banner และแยก Repo `stock_backend` (`d1d6751`, `0894f30`) 🚢🎨
+
+- **แก้ไขข้อ 1 ตามรีวิวทีม Backend (`api.ts`, `SaleStockModal.tsx`, `types.ts`)**: เลิกส่ง `payload.notes` ไปบันทึกใน `vesselName` และเพิ่มช่อง **`ชื่อเรือ (Vessel Name)`** แยกออกมาอย่างถูกต้อง (โดยไม่แก้ไขข้อมูลย้อนหลังใน Live DB)
+- **ปรับโฉม `README.md` (`docs/assets/readme-banner.svg`)**: สร้าง Hero Banner SVG ธีม **Cirrus Marine Group** พร้อมอัปเดตป้ายสถานะเป็น **`EMS API v234 Live`**
+- **แยก Repo เฉพาะ Backend**: ใช้ `git subtree split` แยกเฉพาะโฟลเดอร์ `backend/` ขึ้น `Kasidet004/stock_backend` (`40e77ce`) เพื่อให้ทีม Backend ดูโค้ดชุดส่งอีเมล SMTP + Excel ได้สะดวก
+
+---
+
+## 7. สถานะคิวฝั่ง Backend กลางล่าสุด (`cirrus_backend-main`) 📌
 
 | คิว | รายการ | สถานะ |
 |---|---|---|
@@ -79,7 +99,7 @@ flowchart TD
 
 ---
 
-## 6. รายการ Commit ที่อัปโหลดขึ้น GitHub วันนี้ (`main` — ซิงก์ทั้ง `origin` และ `cirrus`) 🚀
+## 8. รายการ Commit ที่อัปโหลดขึ้น GitHub วันนี้ (`main` — ซิงก์ทั้ง `origin` และ `cirrus`) 🚀
 
 1. `24dfe8d` — `feat(frontend): add prominent bell-ring animation for unread notifications and update 2026-12-03 daily report`
 2. `e4a9f9e` — `feat(frontend): integrate v232 expectedReturnDate, fix UTC+7 date shift, and show accurate return completion status`
@@ -87,4 +107,4 @@ flowchart TD
 4. `f028ae6` — `feat(frontend): add v232 overdue/due-today return alerts on bell and dashboard (print-hidden), refresh README to v232 Live, and add 2026-12-04 daily report`
 5. `d1d6751` — `docs: add Cirrus Marine Group hero SVG banner to README`
 6. `66c6c12` — `feat(frontend): integrate v233 notification read endpoints, polish UI, and update docs/banner to v233 Live`
-7. *(Commit ล่าสุด)* — แก้ข้อ 1 (`recordSale` แยก `vesselName` ออกจาก `notes`), เชื่อมต่อ **`v234` (`/inventory/low-stock-alerts/*`)** ใน `api.ts` + `AlertsPage.tsx` พร้อมตรวจสิทธิ์ `inventory.alerts.manage`, และอัปเดตป้าย `README`/Banner เป็น **`EMS API v234 Live`**
+7. `0894f30` — `feat(frontend): fix recordSale vesselName mapping, integrate v234 low-stock email alert APIs with inventory.alerts.manage guard, and update docs to v234 Live`
