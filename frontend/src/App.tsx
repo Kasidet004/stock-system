@@ -10,6 +10,7 @@ import { ProductsPage } from './pages/ProductsPage';
 import { MovementsPage } from './pages/MovementsPage';
 import { RequestsPage } from './pages/RequestsPage';
 import { AdjustmentsPage } from './pages/AdjustmentsPage';
+import { DamagedItemsPage } from './pages/DamagedItemsPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { api } from './lib/api';
@@ -32,14 +33,16 @@ const MainLayout: React.FC = () => {
   const refreshBadges = useCallback(async () => {
     if (!user) return;
     try {
-      const [stats, pendingRequests] = await Promise.all([
+      const [stats, pendingRequests, damagedList] = await Promise.all([
         api.getDashboardStats(),
         api.getPendingRequestsCount().catch(() => 0),
+        api.listDamagedItems().catch(() => []),
       ]);
       setBadges({
         lowStockCount: (stats.lowStockItems ?? 0) + (stats.outOfStockItems ?? 0),
         pendingRequests,
         pendingAdjustments: stats.pendingAdjustments ?? 0,
+        damagedItems: damagedList.filter((d) => d.status === 'damaged').length,
       });
     } catch {
       // ignore background badge refresh failures
@@ -155,6 +158,7 @@ const MainLayout: React.FC = () => {
                 filterNonce={filterNonce}
               />
             )}
+            {activeTab === 'damaged-items' && <DamagedItemsPage onStatusChanged={refreshBadges} />}
             {activeTab === 'alerts' && <AlertsPage />}
           </div>
         </main>

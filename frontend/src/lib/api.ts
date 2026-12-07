@@ -36,6 +36,8 @@ import type {
   InventoryRequestRecord,
   InventoryRequestDetail,
   StockReservationRecord,
+  DamagedItemRecord,
+  DamagedItemDetail,
 } from '../types';
 import { exportProductsToXlsx } from './xlsxExport';
 
@@ -158,10 +160,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (response.status === 401 && endpoint !== '/auth/login') {
-    const hadToken = Boolean(getAuthToken());
-    setAuthToken(null);
-    if (hadToken && endpoint !== '/auth/me' && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+    const isSameToken = Boolean(token) && token === getAuthToken();
+    if (isSameToken) {
+      setAuthToken(null);
+      if (endpoint !== '/auth/me' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+      }
     }
   }
 
@@ -360,8 +364,8 @@ export const api = {
       cachedCurrentUser = mapUserResponse(data);
       return cachedCurrentUser;
     } catch {
-      setAuthToken(null);
-      return null;
+      // request() already clears token & cachedCurrentUser on real 401; preserve session on transient 502/network errors
+      return cachedCurrentUser;
     }
   },
 
@@ -1130,11 +1134,15 @@ export const api = {
   // Returns (รับคืนพัสดุตามใบเบิก)
   async recordReturn(payload: RecordReturnPayload): Promise<RecordReturnResponse> {
     const returnableLines = payload.items
-      .map((l) => ({
-        requisitionLineId: l.requisitionItemId,
-        quantity: Number(l.quantityReturned ?? l.quantity ?? 0),
-        condition: l.condition || 'good',
-      }))
+      .map((l) => {
+        const remarkText = (l.remark ?? l.notes ?? '').trim();
+        return {
+          requisitionLineId: l.requisitionItemId,
+          quantity: Number(l.quantityReturned ?? l.quantity ?? 0),
+          condition: l.condition || 'good',
+          ...(remarkText ? { remark: remarkText } : {}),
+        };
+      })
       .filter((l) => l.quantity > 0);
 
     if (returnableLines.length === 0) {
@@ -2221,10 +2229,11 @@ export const api = {
     });
 
     if (response.status === 401) {
-      const hadToken = Boolean(token);
-      setAuthToken(null);
-      if (hadToken && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+      if (Boolean(token) && token === getAuthToken()) {
+        setAuthToken(null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+        }
       }
     }
 
@@ -2266,10 +2275,11 @@ export const api = {
 
     const response = await fetch(`${API_BASE}/inventory/uploads/${cleanKey}`, { headers });
     if (response.status === 401) {
-      const hadToken = Boolean(getAuthToken());
-      setAuthToken(null);
-      if (hadToken && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+      if (Boolean(token) && token === getAuthToken()) {
+        setAuthToken(null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+        }
       }
       throw new Error('Session expired');
     }
@@ -2435,6 +2445,7 @@ export const api = {
           partNo: l.partCode || l.stockCode || it?.partCode || it?.stockCode || '-',
           quantity: String(l.quantity ?? '0'),
           condition: l.condition ?? null,
+          remark: l.remark ?? null,
           unitPriceSnapshot:
             l.unitPriceSnapshot ??
             l.soldPrice ??
@@ -2465,6 +2476,150 @@ export const api = {
         ? '/inventory/returns'
         : '/inventory/sales';
     await request<any>(`${base}/${id}/reject`, { method: 'POST' });
+  },
+
+  // Damaged Items Quarantine Lifecycle (v232-R7 — /inventory/damaged-items)
+  async listDamagedItems(): Promise<DamagedItemRecord[]> {
+    const [rawList, itemsRes, lotsRes] = await Promise.all([
+      request<any[]>('/inventory/damaged-items'),
+      request<any[]>('/inventory/items').catch(() => []),
+      request<any[]>('/inventory/item-lots').catch(() => []),
+    ]);
+
+    const list: any[] = Array.isArray(rawList) ? rawList : [];
+    const itemMap = new Map<string, any>();
+    if (Array.isArray(itemsRes)) {
+      for (const it of itemsRes) {
+        if (it?.id) itemMap.set(String(it.id), it);
+      }
+    }
+    const lotMap = new Map<string, any>();
+    if (Array.isArray(lotsRes)) {
+      for (const lot of lotsRes) {
+        if (lot?.id) lotMap.set(String(lot.id), lot);
+      }
+    }
+
+    return list.map((row: any) => {
+      const partId = String(row.partId || '');
+      const lotId = String(row.lotId || '');
+      const it = itemMap.get(partId);
+      const lot = lotMap.get(lotId);
+      return {
+        id: String(row.id),
+        returnLineId: String(row.returnLineId || ''),
+        partId,
+        partName: String(row.partName || it?.description || partId.slice(0, 8) || '-'),
+        partNo: String(row.partNo || it?.partCode || it?.stockCode || '-'),
+        lotId,
+        lotNo: String(
+          row.lotNo ||
+            lot?.lotNo ||
+            lot?.lotNumber ||
+            lot?.lotCode ||
+            (lotId ? `LOT-${lotId.slice(0, 6).toUpperCase()}` : '-'),
+        ),
+        quantity: String(row.quantity ?? '0'),
+        remark: String(row.remark ?? ''),
+        status: String(row.status || 'damaged').toLowerCase(),
+        createdAt: String(row.createdAt || new Date().toISOString()),
+        createdBy: String(row.createdBy || ''),
+        createdByName: String(row.createdByName || '-'),
+      };
+    });
+  },
+
+  async getDamagedItemDetail(id: string): Promise<DamagedItemDetail> {
+    const [res, itemsRes, lotsRes] = await Promise.all([
+      request<any>(`/inventory/damaged-items/${encodeURIComponent(id)}`),
+      request<any[]>('/inventory/items').catch(() => []),
+      request<any[]>('/inventory/item-lots').catch(() => []),
+    ]);
+
+    const row = res?.damagedItem ?? res;
+    const rawHistory: any[] = Array.isArray(res?.history)
+      ? res.history
+      : Array.isArray(row?.history)
+        ? row.history
+        : [];
+
+    const partId = String(row?.partId || '');
+    const lotId = String(row?.lotId || '');
+    const it = Array.isArray(itemsRes) ? itemsRes.find((x: any) => String(x?.id) === partId) : null;
+    const lot = Array.isArray(lotsRes) ? lotsRes.find((x: any) => String(x?.id) === lotId) : null;
+
+    return {
+      id: String(row?.id || id),
+      returnLineId: String(row?.returnLineId || ''),
+      partId,
+      partName: String(row?.partName || it?.description || partId.slice(0, 8) || '-'),
+      partNo: String(row?.partNo || it?.partCode || it?.stockCode || '-'),
+      lotId,
+      lotNo: String(
+        row?.lotNo ||
+          lot?.lotNo ||
+          lot?.lotNumber ||
+          lot?.lotCode ||
+          (lotId ? `LOT-${lotId.slice(0, 6).toUpperCase()}` : '-'),
+      ),
+      quantity: String(row?.quantity ?? '0'),
+      remark: String(row?.remark ?? ''),
+      status: String(row?.status || 'damaged').toLowerCase(),
+      createdAt: String(row?.createdAt || new Date().toISOString()),
+      createdBy: String(row?.createdBy || ''),
+      createdByName: String(row?.createdByName || '-'),
+      history: rawHistory.map((h: any, idx: number) => ({
+        id: String(h.id || `hist-${idx}`),
+        damagedItemId: String(h.damagedItemId || id),
+        fromStatus: h.fromStatus ?? null,
+        toStatus: (h.toStatus || 'damaged') as DamagedItemDetail['history'][number]['toStatus'],
+        changedBy: String(h.changedBy || ''),
+        changedByName: h.changedByName ?? null,
+        changedAt: String(h.changedAt || new Date().toISOString()),
+      })),
+    };
+  },
+
+  async markDamagedItemGood(id: string): Promise<DamagedItemRecord> {
+    const res = await request<any>(`/inventory/damaged-items/${encodeURIComponent(id)}/mark-good`, {
+      method: 'PATCH',
+    });
+    return {
+      id: String(res?.id || id),
+      returnLineId: String(res?.returnLineId || ''),
+      partId: String(res?.partId || ''),
+      partName: String(res?.partName || ''),
+      partNo: String(res?.partNo || ''),
+      lotId: String(res?.lotId || ''),
+      lotNo: String(res?.lotNo || ''),
+      quantity: String(res?.quantity ?? '0'),
+      remark: String(res?.remark ?? ''),
+      status: String(res?.status || 'good').toLowerCase(),
+      createdAt: String(res?.createdAt || new Date().toISOString()),
+      createdBy: String(res?.createdBy || ''),
+      createdByName: String(res?.createdByName || '-'),
+    };
+  },
+
+  async deactivateDamagedItem(id: string): Promise<DamagedItemRecord> {
+    const res = await request<any>(`/inventory/damaged-items/${encodeURIComponent(id)}/deactivate`, {
+      method: 'PATCH',
+    });
+    return {
+      id: String(res?.id || id),
+      returnLineId: String(res?.returnLineId || ''),
+      partId: String(res?.partId || ''),
+      partName: String(res?.partName || ''),
+      partNo: String(res?.partNo || ''),
+      lotId: String(res?.lotId || ''),
+      lotNo: String(res?.lotNo || ''),
+      quantity: String(res?.quantity ?? '0'),
+      remark: String(res?.remark ?? ''),
+      status: String(res?.status || 'deactivated').toLowerCase(),
+      createdAt: String(res?.createdAt || new Date().toISOString()),
+      createdBy: String(res?.createdBy || ''),
+      createdByName: String(res?.createdByName || '-'),
+    };
   },
 
   async listStockReservations(status?: string): Promise<StockReservationRecord[]> {

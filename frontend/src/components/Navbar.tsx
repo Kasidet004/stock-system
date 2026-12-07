@@ -19,15 +19,24 @@ import {
   ChevronDown,
   Search,
   FileCheck2,
+  ShieldAlert,
 } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 
-export type ActiveTab = 'dashboard' | 'products' | 'movements' | 'requests' | 'adjustments' | 'alerts';
+export type ActiveTab =
+  | 'dashboard'
+  | 'products'
+  | 'movements'
+  | 'requests'
+  | 'adjustments'
+  | 'damaged-items'
+  | 'alerts';
 
 export interface SidebarBadges {
   lowStockCount?: number;
   pendingRequests?: number;
   pendingAdjustments?: number;
+  damagedItems?: number;
 }
 
 interface SidebarProps {
@@ -108,6 +117,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: <ClipboardList className="w-[18px] h-[18px] shrink-0" />,
           badgeCount: badges?.pendingAdjustments,
           badgeTone: 'sky',
+        },
+        {
+          id: 'damaged-items',
+          label: language === 'en' ? 'Damaged Items' : 'สินค้าชำรุด / กักกัน',
+          icon: <ShieldAlert className="w-[18px] h-[18px] shrink-0" />,
+          badgeCount: badges?.damagedItems,
+          badgeTone: 'amber',
         },
       ],
     },
@@ -310,6 +326,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     movements: t.navMovements,
     requests: isEn ? 'Stock Requests' : 'คำขอเบิก / อนุมัติ',
     adjustments: t.navAdjustments,
+    'damaged-items': isEn ? 'Damaged Items' : 'สินค้าชำรุด / กักกัน',
     alerts: t.navAlerts,
   };
 

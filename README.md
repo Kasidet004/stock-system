@@ -43,7 +43,8 @@ flowchart LR
 ### 3. Complete Stock Workflows (FIFO & Append-Only Ledger)
 - **รับสินค้าเข้าคลัง (Batch Receive):** สร้าง Lot ใหม่อัตโนมัติพร้อมเลข PO, ซัพพลายเออร์ และหมายเหตุ
 - **เบิกจ่ายพัสดุ (Goods Issue — v232):** ตัดสต็อกแบบ FIFO อัตโนมัติ, ระบุ **วันกำหนดคืนจริง (`expectedReturnDate`)**, แนบรูปหลักฐาน, ป้องกันเลือกสินค้าซ้ำแถว, กรองเฉพาะสินค้าเปิดใช้งาน และดักยอดเบิกเกินสต็อกพร้อมใช้
-- **รับคืนพัสดุ (Goods Return — v232):** รองรับคืนบางส่วนและคืนทั้งหมด, คำนวณสถานะ **ตรงเวลา / เกินกำหนดคืน** จาก `expectedReturnDate` จริง, แสดงสถานะคืนครบ/คืนบางส่วนแม่นยำ, และดึงรายการแบบ Batch ไม่ตกหล่น
+- **รับคืนพัสดุ (Goods Return — v232-R7):** รองรับคืนบางส่วนและคืนทั้งหมด, ระบุสภาพสินค้า (`good` / `damaged` บังคับหมายเหตุ / `lost`), แสดงป้าย `[AUTO-WITHHELD]` กรณีสินค้าปิดใช้งาน, คำนวณสถานะ **ตรงเวลา / เกินกำหนดคืน**, และดึงรายการแบบ Batch ไม่ตกหล่น
+- **จัดการสินค้าชำรุด / กักกัน (Damaged Items — v232-R7):** ตรวจสอบพัสดุชำรุดจากการรับคืนพร้อม Timeline ประวัติสถานะ, คืนเข้าสต็อกหลังซ่อม (`mark-good`) หรือตัดจำหน่ายถาวร (`deactivate`) ตามสิทธิ์ `damaged_items.manage`
 - **บันทึกการขาย (Record Sale):** รองรับการกำหนดราคาขายจริง (`soldPrice`) แยกจากราคาตั้งพร้อมตัดสต็อกทันที
 - **ใบปรับยอดสต็อก (Stock Adjustments — v229):** ตัดยอดลดเฉพาะเจาะจงตาม Lot พร้อมระบบจองสต็อก, ตรวจสิทธิ์ `stock_adjustments.*` และ **นโยบายแยกหน้าที่ (ห้ามผู้สร้างกดอนุมัติใบของตัวเอง)**
 
@@ -128,6 +129,7 @@ cirrus-stock-system/
 - [Requirements](docs/requirements.md) — ข้อกำหนดทางธุรกิจและขอบเขตระบบ
 - [Architecture](docs/architecture.md) — แผนภาพสถาปัตยกรรมและการไหลของข้อมูล
 - [Security Policy](docs/security.md) — แนวทางความปลอดภัยและการควบคุมสิทธิ์
+- [Daily Update — 7 Dec 2026](docs/updates/2026-12-07-daily-update.md) — สร้างหน้าจัดการสินค้าชำรุด/กักกัน (`DamagedItemsPage`, `v232-R7`), บังคับกรอก `remark` เมื่อชำรุด + ป้าย `[AUTO-WITHHELD]`, แก้บั๊ก Live UAT (lotNo, inactive detail, 401 race) และบันทึกแนวทางทศนิยม/สถานะ `consumed`
 - [Daily Update — 5 Dec 2026](docs/updates/2026-12-05-daily-update.md) — เชื่อมต่อคอลัมน์ใหม่ครบทั้ง 10 ฟิลด์ (`borrowerName`, `returnerName`, `actualReturnDate`, `condition`, ข้อมูลลูกค้า/ชำระเงิน, `note`), รัน QA 40/40 PASS (100%) และสแกน Full-System Bug Audit
 - [Daily Update — 4 Dec 2026](docs/updates/2026-12-04-daily-update.md) — เชื่อมต่อ v232 (`expectedReturnDate`), Smart Alert พัสดุยืมเกินกำหนดบนกระดิ่งและ Dashboard, Modal ดูคำขอ + คลิกขยายรูป Lightbox และกรองสินค้าปิดใช้งานครบทุกจุด
 - [Daily Update — 3 Dec 2026](docs/updates/2026-12-03-daily-update.md) — เปิดใช้งาน v231 (`isActive`/`reorderPoint`), รองรับ v229, อุดรอยรั่ว Security และผลทดสอบ Live Cloud API 25/25

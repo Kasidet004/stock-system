@@ -505,6 +505,7 @@ export interface ReturnItemPayload {
   quantityReturned?: number;
   quantityConsumed?: number;
   condition?: 'good' | 'damaged' | 'lost';
+  remark?: string;
   notes?: string;
 }
 
@@ -593,6 +594,7 @@ export interface InventoryRequestLineItem {
   partNo: string;
   quantity: string;
   condition?: string | null;
+  remark?: string | null;
   unitPriceSnapshot?: string | null;
 }
 
@@ -612,6 +614,38 @@ export interface StockReservationRecord {
   quantity: string;
   status: 'active' | 'released' | 'consumed' | string;
   createdAt: string;
+}
+
+export type DamagedItemStatus = 'damaged' | 'good' | 'deactivated';
+
+export interface DamagedItemStatusHistoryRecord {
+  id: string;
+  damagedItemId: string;
+  fromStatus: DamagedItemStatus | null;
+  toStatus: DamagedItemStatus;
+  changedBy: string;
+  changedByName?: string | null;
+  changedAt: string;
+}
+
+export interface DamagedItemRecord {
+  id: string;
+  returnLineId: string;
+  partId: string;
+  partName: string;
+  partNo: string;
+  lotId: string;
+  lotNo: string;
+  quantity: string;
+  remark: string;
+  status: DamagedItemStatus | string;
+  createdAt: string;
+  createdBy: string;
+  createdByName: string;
+}
+
+export interface DamagedItemDetail extends DamagedItemRecord {
+  history: DamagedItemStatusHistoryRecord[];
 }
 
 

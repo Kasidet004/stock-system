@@ -134,6 +134,16 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     }));
   };
 
+  const handleLineRemarkChange = (itemId: string, val: string) => {
+    setReturnItemsState((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...prev[itemId],
+        notes: val,
+      },
+    }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || successResult) return;
@@ -153,8 +163,11 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       quantityReturned: number;
       quantityConsumed: number;
       condition: 'good' | 'damaged' | 'lost';
+      remark?: string;
       notes?: string;
     }> = [];
+
+    const isEn = locale.startsWith('en');
 
     for (const item of selectedReq.items) {
       const state = returnItemsState[item.id];
@@ -174,12 +187,21 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           );
           return;
         }
+        if (state.condition === 'damaged' && !state.notes.trim()) {
+          setError(
+            isEn
+              ? `Please enter a damage remark for "${item.partName}" (required when condition is Damaged).`
+              : `กรุณาระบุอาการชำรุด/หมายเหตุสำหรับ "${item.partName}" (บังคับกรอกเมื่อเลือกสภาพชำรุด)`,
+          );
+          return;
+        }
         itemsToReturn.push({
           requisitionItemId: item.id,
           quantity: returnQty,
           quantityReturned: returnQty,
           quantityConsumed: 0,
           condition: state.condition,
+          remark: state.notes.trim() || undefined,
           notes: state.notes.trim() || undefined,
         });
       }
@@ -485,16 +507,40 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                       }`}
                                     />
                                   </td>
-                                  <td className="px-2.5 py-3 text-center w-[150px]">
-                                    <select
-                                      value={state.condition}
-                                      onChange={(e) => handleConditionChange(item.id, e.target.value as 'good' | 'damaged' | 'lost')}
-                                      className="w-full h-9 px-2.5 text-xs bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-700"
-                                    >
-                                      <option value="good">{t.returnConditionGood}</option>
-                                      <option value="damaged">{t.returnConditionDamaged}</option>
-                                      <option value="lost">{t.returnConditionLost}</option>
-                                    </select>
+                                  <td className="px-2.5 py-3 text-center w-[190px]">
+                                    <div className="space-y-1.5">
+                                      <select
+                                        value={state.condition}
+                                        disabled={submitting}
+                                        onChange={(e) => handleConditionChange(item.id, e.target.value as 'good' | 'damaged' | 'lost')}
+                                        className={`w-full h-9 px-2.5 text-xs bg-white border rounded-lg focus:outline-none focus:ring-2 transition-all ${
+                                          state.condition === 'damaged'
+                                            ? 'border-amber-300 text-amber-800 focus:ring-amber-500/20 focus:border-amber-500 font-semibold'
+                                            : state.condition === 'lost'
+                                              ? 'border-rose-300 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500 font-semibold'
+                                              : 'border-slate-200/90 hover:border-slate-300 focus:ring-violet-500/20 focus:border-violet-500 text-slate-700'
+                                        }`}
+                                      >
+                                        <option value="good">{t.returnConditionGood}</option>
+                                        <option value="damaged">{t.returnConditionDamaged}</option>
+                                        <option value="lost">{t.returnConditionLost}</option>
+                                      </select>
+                                      {state.condition === 'damaged' && (
+                                        <input
+                                          type="text"
+                                          required
+                                          disabled={submitting}
+                                          value={state.notes}
+                                          onChange={(e) => handleLineRemarkChange(item.id, e.target.value)}
+                                          placeholder={
+                                            locale.startsWith('en')
+                                              ? 'Damage remark * (required)'
+                                              : 'ระบุอาการชำรุด * (บังคับ)'
+                                          }
+                                          className="w-full h-8 px-2 text-[11px] bg-amber-50/70 border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-amber-950 placeholder-amber-600/80"
+                                        />
+                                      )}
+                                    </div>
                                   </td>
                                   <td className="px-2.5 py-3 text-center w-[112px]">
                                     <button

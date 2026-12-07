@@ -838,6 +838,23 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                                   )}
                                 </div>
                                 <div className="font-mono text-[11px] text-slate-400">{line.partNo}</div>
+                                {line.remark && (
+                                  line.remark.includes('[AUTO-WITHHELD]') ? (
+                                    <div className="mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200/90 text-[11px] text-amber-900 leading-snug">
+                                      <span className="inline-block font-bold text-amber-800 mr-1">
+                                        {isEn ? '⚠ Stock Credit Withheld:' : '⚠ งดคืนยอดเข้าสต็อกอัตโนมัติ:'}
+                                      </span>
+                                      <span className="break-words">{line.remark}</span>
+                                    </div>
+                                  ) : (
+                                    <div className="mt-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/70 rounded-md px-2 py-1">
+                                      <span className="font-semibold text-slate-500 mr-1">
+                                        {isEn ? 'Remark:' : 'หมายเหตุ:'}
+                                      </span>
+                                      <span>{line.remark}</span>
+                                    </div>
+                                  )
+                                )}
                               </td>
                               <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
                                 {line.quantity}

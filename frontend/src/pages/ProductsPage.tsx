@@ -999,7 +999,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0 ml-2">
-                {hasPermission('inventory.create') && (
+                {hasPermission('inventory.create') && selectedProduct.isActive !== false && (
                   <>
                     <button
                       onClick={() => {
