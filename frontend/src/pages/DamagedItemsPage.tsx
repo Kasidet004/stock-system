@@ -244,20 +244,16 @@ export const DamagedItemsPage: React.FC<DamagedItemsPageProps> = ({ onStatusChan
     <div className="space-y-6 animate-fadeIn">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 text-amber-600 shadow-sm flex items-center justify-center shrink-0">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
-              {isEn ? 'Damaged Items Quarantine' : 'จัดการสินค้าชำรุด (Damaged Items)'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              {isEn
-                ? 'Inspect returned damaged items, restore repaired stock, or permanently deactivate unsalvageable items.'
-                : 'ตรวจสอบพัสดุชำรุดจากการรับคืน เพื่อคืนเข้าสต็อกหลังซ่อมแซมหรือตัดจำหน่ายถาวร'}
-            </p>
-          </div>
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display flex items-center gap-2.5">
+            <ShieldAlert className="w-6 h-6 text-amber-600 shrink-0" />
+            <span>{isEn ? 'Damaged Items Quarantine' : 'จัดการสินค้าชำรุด (Damaged Items)'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            {isEn
+              ? 'Inspect returned damaged items, restore repaired stock, or permanently deactivate unsalvageable items.'
+              : 'ตรวจสอบพัสดุชำรุดจากการรับคืน เพื่อคืนเข้าสต็อกหลังซ่อมแซมหรือตัดจำหน่ายถาวร'}
+          </p>
         </div>
 
         <button

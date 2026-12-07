@@ -856,7 +856,7 @@ export const translations: Record<Language, Translations> = {
     dashColNotes: 'หมายเหตุ',
 
     // Products Page
-    prodTitle: 'สินค้าและสต็อกพัสดุ (Inventory Items)',
+    prodTitle: 'สินค้าและสต็อกพัสดุ',
     prodSubtitle: 'จัดการข้อมูลพัสดุ ตรวจสอบยอดคงเหลือจริง และบันทึกการเคลื่อนไหว',
     prodBtnExport: 'ส่งออก Excel',
     prodBtnIssue: 'เบิกพัสดุ (Issue)',

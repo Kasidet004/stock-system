@@ -481,18 +481,14 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
     <div className="space-y-6 animate-fadeIn">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 text-sky-600 shadow-sm flex items-center justify-center shrink-0">
-            <ClipboardList className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
-              {t.adjTitle}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              {t.adjSubtitle}
-            </p>
-          </div>
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display flex items-center gap-2.5">
+            <ClipboardList className="w-6 h-6 text-sky-600 shrink-0" />
+            <span>{t.adjTitle}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            {t.adjSubtitle}
+          </p>
         </div>
 
         {canCreate && (

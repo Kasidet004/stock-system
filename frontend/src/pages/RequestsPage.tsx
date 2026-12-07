@@ -340,20 +340,16 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     <div className="space-y-6 pb-8 animate-fadeIn">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 text-sky-600 shadow-sm flex items-center justify-center shrink-0">
-            <FileCheck2 className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
-              {isEn ? 'Stock Requests & Reservations' : 'ศูนย์อนุมัติคำขอเบิก–คืน–ขาย & รายการจองสต็อก'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              {isEn
-                ? 'Review, approve, or reject stock requests (including requests from Ship Repair dispatch) and monitor active reservations'
-                : 'ตรวจสอบ อนุมัติ หรือปฏิเสธคำขอเบิกอะไหล่ (รวมคำขอจากระบบซ่อมเรือ) พร้อมติดตามรายการจองสต็อกแบบเรียลไทม์'}
-            </p>
-          </div>
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display flex items-center gap-2.5">
+            <FileCheck2 className="w-6 h-6 text-sky-600 shrink-0" />
+            <span>{isEn ? 'Stock Requests & Reservations' : 'ศูนย์อนุมัติคำขอเบิก–คืน–ขาย & รายการจองสต็อก'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            {isEn
+              ? 'Review, approve, or reject stock requests (including requests from Ship Repair dispatch) and monitor active reservations'
+              : 'ตรวจสอบ อนุมัติ หรือปฏิเสธคำขอเบิกอะไหล่ (รวมคำขอจากระบบซ่อมเรือ) พร้อมติดตามรายการจองสต็อกแบบเรียลไทม์'}
+          </p>
         </div>
         <button
           type="button"

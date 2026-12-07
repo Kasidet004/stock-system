@@ -125,49 +125,195 @@ export const LoginPage: React.FC = () => {
             fill="#0369a1"
           />
         </svg>
-        {/* Sailing Cirrus Supply Vessel (between Middle & Front Wave) */}
-        <div className="absolute bottom-7 sm:bottom-10 left-0 animate-ship-sail pointer-events-none">
+        {/* Sailing Cirrus Marine Vessel (between Middle & Front Wave) */}
+        <div className="absolute bottom-5 sm:bottom-7 left-0 animate-ship-sail pointer-events-none">
           <svg
-            viewBox="0 0 260 96"
-            className="w-44 sm:w-56 h-auto animate-ship-bob drop-shadow-[0_6px_14px_rgba(2,132,199,0.28)]"
+            viewBox="0 0 320 112"
+            className="w-56 sm:w-72 h-auto animate-ship-bob drop-shadow-[0_10px_24px_rgba(14,165,233,0.35)]"
             fill="none"
             aria-hidden="true"
           >
-            {/* Trailing Water Wake */}
-            <path d="M4 77 Q30 74 56 77" stroke="#7dd3fc" strokeOpacity="0.35" strokeWidth="1.5" strokeLinecap="round" />
-            <path d="M16 82 Q44 80 72 82" stroke="#38bdf8" strokeOpacity="0.25" strokeWidth="1.2" strokeLinecap="round" />
+            <defs>
+              <linearGradient id="cirrus-hull-grad" x1="60" y1="68" x2="292" y2="92" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#0f2f4f" />
+                <stop offset="55%" stopColor="#123d66" />
+                <stop offset="100%" stopColor="#091e36" />
+              </linearGradient>
+              <linearGradient id="cirrus-super-grad" x1="110" y1="28" x2="225" y2="70" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#f0f9ff" stopOpacity="0.95" />
+                <stop offset="55%" stopColor="#bae6fd" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#7dd3fc" stopOpacity="0.82" />
+              </linearGradient>
+              <linearGradient id="cirrus-upper-grad" x1="140" y1="22" x2="215" y2="48" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+                <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.86" />
+              </linearGradient>
+              <linearGradient id="cirrus-glass-grad" x1="150" y1="36" x2="225" y2="54" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#082f49" />
+                <stop offset="45%" stopColor="#0369a1" />
+                <stop offset="100%" stopColor="#0c4a6e" />
+              </linearGradient>
+              <linearGradient id="cirrus-wake-grad" x1="4" y1="90" x2="105" y2="90" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#bae6fd" stopOpacity="0" />
+                <stop offset="65%" stopColor="#7dd3fc" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#e0f2fe" stopOpacity="0.7" />
+              </linearGradient>
+              <linearGradient id="cirrus-reflect-grad" x1="175" y1="90" x2="175" y2="108" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+              </linearGradient>
+              <radialGradient id="cirrus-beacon-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#fde047" stopOpacity="0.95" />
+                <stop offset="50%" stopColor="#fbbf24" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="cirrus-stbd-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#6ee7b7" stopOpacity="0.95" />
+                <stop offset="55%" stopColor="#10b981" stopOpacity="0.4" />
+                <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+              </radialGradient>
+            </defs>
 
-            {/* Aft Deck Cargo Containers & Crane Silhouette */}
-            <rect x="66" y="54" width="22" height="11" rx="1.5" fill="#164b70" stroke="#38bdf8" strokeOpacity="0.3" strokeWidth="0.8" />
-            <rect x="91" y="51" width="24" height="14" rx="1.5" fill="#123c5a" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="0.8" />
-            <rect x="118" y="55" width="18" height="10" rx="1.5" fill="#164b70" stroke="#38bdf8" strokeOpacity="0.28" strokeWidth="0.8" />
-            <path d="M74 54 V40 L92 31" stroke="#7dd3fc" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Soft Water Reflection Beneath Hull */}
+            <ellipse cx="182" cy="96" rx="92" ry="7" fill="url(#cirrus-reflect-grad)" />
 
-            {/* Tiered Deckhouse & Bridge Superstructure */}
-            <path d="M138 65 L142 42 H178 L184 65 Z" fill="#123c5a" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="0.9" />
-            <path d="M148 42 L152 28 H177 L182 42 Z" fill="#164b70" stroke="#7dd3fc" strokeOpacity="0.4" strokeWidth="0.9" />
+            {/* Multi-layered Trailing Foam Wake */}
+            <path d="M6 88 Q38 84 74 87 T112 88" stroke="url(#cirrus-wake-grad)" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M18 94 Q54 91 92 94" stroke="url(#cirrus-wake-grad)" strokeWidth="1.4" strokeOpacity="0.7" strokeLinecap="round" />
+            <path d="M36 99 Q66 97 96 99" stroke="#7dd3fc" strokeOpacity="0.25" strokeWidth="1" strokeLinecap="round" />
 
-            {/* Glowing Bridge Windows */}
-            <rect x="155" y="32" width="6" height="4" rx="0.8" fill="#bae6fd" fillOpacity="0.9" />
-            <rect x="163" y="32" width="6" height="4" rx="0.8" fill="#bae6fd" fillOpacity="0.85" />
-            <rect x="171" y="32" width="5" height="4" rx="0.8" fill="#bae6fd" fillOpacity="0.75" />
-            <rect x="148" y="47" width="8" height="3.5" rx="0.8" fill="#7dd3fc" fillOpacity="0.5" />
-            <rect x="160" y="47" width="8" height="3.5" rx="0.8" fill="#7dd3fc" fillOpacity="0.5" />
+            {/* Sleek Radar Mast, Crossbar & Satcom Dome */}
+            <path d="M174 36 L167 15" stroke="#bae6fd" strokeWidth="2" strokeLinecap="round" />
+            <path d="M178 36 L173 20" stroke="#7dd3fc" strokeOpacity="0.7" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="158" y1="22" x2="177" y2="22" stroke="#e0f2fe" strokeOpacity="0.8" strokeWidth="1.3" strokeLinecap="round" />
+            {/* Radar Scanner Bar */}
+            <rect x="163" y="18.5" width="9" height="2" rx="1" fill="#f8fafc" />
+            {/* Satcom Radome */}
+            <ellipse cx="156" cy="33" rx="5.5" ry="4" fill="#f0f9ff" stroke="#7dd3fc" strokeWidth="0.7" />
 
-            {/* Mast, Radar Crossbar & Masthead Beacon */}
-            <line x1="164" y1="28" x2="164" y2="11" stroke="#7dd3fc" strokeOpacity="0.7" strokeWidth="1.4" />
-            <line x1="156" y1="18" x2="173" y2="18" stroke="#38bdf8" strokeOpacity="0.6" strokeWidth="1.2" strokeLinecap="round" />
-            <circle cx="164" cy="10" r="2.6" fill="#fbbf24" className="animate-nav-beacon" />
+            {/* Masthead Amber Beacon with Glow */}
+            <circle cx="167" cy="13" r="8" fill="url(#cirrus-beacon-glow)" className="animate-nav-beacon" />
+            <circle cx="167" cy="13" r="2.2" fill="#fef08a" className="animate-nav-beacon" />
 
-            {/* Sleek Hull & Waterline Accent */}
+            {/* Swept-Back Radar Arch / Flybridge Spoiler */}
             <path
-              d="M54 64 L222 64 C232 64 240 67 245 73 L236 81 H60 L54 64 Z"
-              fill="#0b2c44"
+              d="M142 46 L154 31 C156 29 159 29 162 29 L185 33 L182 37 L160 34 L151 46 Z"
+              fill="url(#cirrus-upper-grad)"
               stroke="#38bdf8"
               strokeOpacity="0.45"
+              strokeWidth="0.8"
+            />
+
+            {/* Upper Bridge Deckhouse */}
+            <path
+              d="M126 53 L140 38 C143 35.5 147 35 152 35 L196 36 C203 36.5 210 40 218 48 L224 54 L126 54 Z"
+              fill="url(#cirrus-upper-grad)"
+              stroke="#38bdf8"
+              strokeOpacity="0.4"
+              strokeWidth="0.9"
+            />
+
+            {/* Panoramic Raked Bridge Visor Windows */}
+            <path
+              d="M148 42 L196 42 C202 42 208 45 214 50 L144 50 Z"
+              fill="url(#cirrus-glass-grad)"
+              stroke="#7dd3fc"
+              strokeOpacity="0.55"
+              strokeWidth="0.7"
+            />
+            {/* Subtle Interior Warm Glow inside Bridge */}
+            <path d="M156 44.5 H176 L174 48 H154 Z" fill="#fef08a" fillOpacity="0.42" />
+            <path d="M180 44.5 H197 L200 48 H178 Z" fill="#bae6fd" fillOpacity="0.45" />
+
+            {/* Main Deck Superstructure (Aerodynamic Profile) */}
+            <path
+              d="M90 69 L102 55 C106 52 112 51 119 51 L226 51 C234 51 241 55 248 64 L252 70 L90 70 Z"
+              fill="url(#cirrus-super-grad)"
+              stroke="#38bdf8"
+              strokeOpacity="0.4"
+              strokeWidth="0.9"
+            />
+
+            {/* Main Deck Sculpted Side Windows */}
+            <path
+              d="M116 57 L225 57 C231 57 235 59 239 63 L112 63 Z"
+              fill="url(#cirrus-glass-grad)"
+              stroke="#38bdf8"
+              strokeOpacity="0.45"
+              strokeWidth="0.7"
+            />
+            {/* Warm Cabin Window Highlights */}
+            <rect x="122" y="58.5" width="16" height="2.8" rx="1" fill="#fef08a" fillOpacity="0.7" />
+            <rect x="144" y="58.5" width="22" height="2.8" rx="1" fill="#fef08a" fillOpacity="0.65" />
+            <rect x="172" y="58.5" width="24" height="2.8" rx="1" fill="#bae6fd" fillOpacity="0.7" />
+            <rect x="202" y="58.5" width="22" height="2.8" rx="1" fill="#fef08a" fillOpacity="0.55" />
+
+            {/* Aft Deck Compact Crane / Rail Accent */}
+            <path d="M76 69 V62 H92" stroke="#bae6fd" strokeOpacity="0.6" strokeWidth="1.2" strokeLinecap="round" />
+            <path d="M84 68 L94 56 L104 59" stroke="#7dd3fc" strokeOpacity="0.65" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+
+            {/* Sculpted Flared Hull */}
+            <path
+              d="M68 68 L266 68 C279 68 291 71 298 78 L286 90 L76 90 C71 84 69 76 68 68 Z"
+              fill="url(#cirrus-hull-grad)"
+              stroke="#38bdf8"
+              strokeOpacity="0.55"
               strokeWidth="1.1"
             />
-            <path d="M56 68 H238" stroke="#38bdf8" strokeOpacity="0.45" strokeWidth="1.2" strokeLinecap="round" />
+
+            {/* Crisp White/Sky Sheer Accent Stripe */}
+            <path
+              d="M70 72 L274 72 C282 72 289 74 294 78"
+              stroke="#e0f2fe"
+              strokeOpacity="0.75"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            {/* Subtle Cyan Signature Accent Line */}
+            <path
+              d="M73 76.5 L286 76.5"
+              stroke="#38bdf8"
+              strokeOpacity="0.55"
+              strokeWidth="1"
+              strokeLinecap="round"
+            />
+            {/* Lower Hull Portholes */}
+            <circle cx="132" cy="80.5" r="1.6" fill="#fef08a" fillOpacity="0.8" />
+            <circle cx="146" cy="80.5" r="1.6" fill="#fef08a" fillOpacity="0.8" />
+            <circle cx="160" cy="80.5" r="1.6" fill="#bae6fd" fillOpacity="0.75" />
+            <circle cx="174" cy="80.5" r="1.6" fill="#fef08a" fillOpacity="0.7" />
+            <circle cx="188" cy="80.5" r="1.6" fill="#bae6fd" fillOpacity="0.75" />
+
+            {/* Antifouling Waterline Accent Stripe */}
+            <path
+              d="M77 88.5 L287 88.5"
+              stroke="#fb7185"
+              strokeOpacity="0.72"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+
+            {/* Starboard Green Navigation Light */}
+            <circle cx="230" cy="52" r="6" fill="url(#cirrus-stbd-glow)" />
+            <circle cx="230" cy="52" r="1.8" fill="#6ee7b7" />
+
+            {/* Crisp Bow Wave & Spray */}
+            <path
+              d="M276 89 Q294 84 307 88"
+              stroke="#e0f2fe"
+              strokeOpacity="0.75"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M286 84 Q298 78 308 82"
+              stroke="#bae6fd"
+              strokeOpacity="0.55"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+            />
+            <circle cx="305" cy="79" r="1.2" fill="#e0f2fe" fillOpacity="0.7" />
+            <circle cx="310" cy="83" r="0.9" fill="#bae6fd" fillOpacity="0.6" />
           </svg>
         </div>
         {/* Front Wave */}

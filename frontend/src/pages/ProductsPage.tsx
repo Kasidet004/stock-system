@@ -373,16 +373,18 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   ]);
 
   const handleSort = (col: 'partNo' | 'partName' | 'stock') => {
+    const initialDir: 'asc' | 'desc' = col === 'stock' ? 'desc' : 'asc';
+    const secondDir: 'asc' | 'desc' = initialDir === 'asc' ? 'desc' : 'asc';
     if (sortBy === col) {
-      if (sortDir === 'asc') {
-        setSortDir('desc');
+      if (sortDir === initialDir) {
+        setSortDir(secondDir);
       } else {
         setSortBy('default');
         setSortDir('asc');
       }
     } else {
       setSortBy(col);
-      setSortDir(col === 'stock' ? 'desc' : 'asc');
+      setSortDir(initialDir);
     }
   };
 
@@ -420,81 +422,35 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Page Header */}
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 text-sky-600 shadow-sm flex items-center justify-center shrink-0">
-            <Package className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display">
-              {t.prodTitle}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              {t.prodSubtitle}
-            </p>
-          </div>
+      {/* Page Header — Tier 1: Title & Catalog Management Actions */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-display flex items-center gap-2.5">
+            <Package className="w-6 h-6 text-sky-600 shrink-0" />
+            <span>{t.prodTitle}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            {t.prodSubtitle}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {hasPermission('inventory.create') && (
-            <>
-              {/* Stock Operations Segmented Group */}
-              <div className="bg-white border border-slate-200/90 rounded-lg p-0.5 shadow-sm inline-flex flex-wrap items-center gap-0.5">
-                <button
-                  onClick={() => {
-                    setIssueTargetProduct(null);
-                    setShowIssueModal(true);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
-                >
-                  <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
-                  <span>{t.prodBtnIssue}</span>
-                </button>
-                <button
-                  onClick={() => setShowReturnModal(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-violet-600" />
-                  <span>{t.prodBtnReturn}</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setSaleTargetProduct(null);
-                    setShowSaleModal(true);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{t.prodBtnSale}</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setReceiveTargetProduct(null);
-                    setShowReceiveModal(true);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
-                >
-                  <PackagePlus className="w-3.5 h-3.5 text-teal-600" />
-                  <span>{t.prodBtnReceive}</span>
-                </button>
-              </div>
-
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4 text-sky-400" />
-                <span>{t.prodBtnAdd}</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-sky-400" />
+              <span>{t.prodBtnAdd}</span>
+            </button>
           )}
 
           {hasPermission('inventory.update') && (
             <button
               type="button"
               onClick={() => setShowMasterDataModal(true)}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/90 hover:border-sky-200 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200/90 hover:border-sky-200 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all whitespace-nowrap cursor-pointer"
               title={locale.startsWith('en') ? 'Manage Brands, Categories & Units' : 'จัดการแบรนด์ หมวดหมู่ และหน่วยนับ'}
             >
               <Database className="w-4 h-4 text-sky-600" />
@@ -503,23 +459,112 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           )}
 
           <button
+            type="button"
             onClick={handleExport}
             disabled={exporting}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all disabled:opacity-50 whitespace-nowrap cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>{exporting ? t.loading : t.prodBtnExport}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 text-xs sm:text-sm font-medium rounded-lg shadow-sm transition-all cursor-pointer"
+            title={t.refresh}
+            aria-label={t.refresh}
+            className="w-9 h-9 inline-flex items-center justify-center bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200/90 rounded-lg shadow-sm transition-all shrink-0 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>{t.refresh}</span>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-sky-600' : ''}`} />
           </button>
         </div>
       </div>
+
+      {/* Tier 2: Quick Stock Operations (4-Column Compact Action Cards) */}
+      {hasPermission('inventory.create') && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setIssueTargetProduct(null);
+              setShowIssueModal(true);
+            }}
+            className="group bg-white hover:bg-rose-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-rose-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-lg bg-rose-50 group-hover:bg-rose-100 text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <PackageMinus className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-rose-700 truncate transition-colors">
+                {t.prodBtnIssue}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {locale.startsWith('en') ? 'Borrow or consume stock' : 'เบิกใช้งาน / ยืมพัสดุ'}
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowReturnModal(true)}
+            className="group bg-white hover:bg-violet-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-violet-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-lg bg-violet-50 group-hover:bg-violet-100 text-violet-600 border border-violet-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <RotateCcw className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-violet-700 truncate transition-colors">
+                {t.prodBtnReturn}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {locale.startsWith('en') ? 'Return borrowed items' : 'รับคืนพัสดุตามใบเบิก'}
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSaleTargetProduct(null);
+              setShowSaleModal(true);
+            }}
+            className="group bg-white hover:bg-blue-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-blue-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-lg bg-blue-50 group-hover:bg-blue-100 text-blue-600 border border-blue-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <ShoppingBag className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-blue-700 truncate transition-colors">
+                {t.prodBtnSale}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {locale.startsWith('en') ? 'Issue stock for sales' : 'บันทึกใบขาย / ตัดสต็อกขาย'}
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setReceiveTargetProduct(null);
+              setShowReceiveModal(true);
+            }}
+            className="group bg-white hover:bg-teal-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-teal-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-lg bg-teal-50 group-hover:bg-teal-100 text-teal-600 border border-teal-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <PackagePlus className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-teal-700 truncate transition-colors">
+                {t.prodBtnReceive}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {locale.startsWith('en') ? 'Receive new stock lot' : 'รับพัสดุเข้าคลัง / สร้างล็อต'}
+              </div>
+            </div>
+          </button>
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3">
@@ -837,34 +882,35 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 font-semibold text-slate-800">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <td className="px-5 py-3.5 font-semibold text-slate-800 max-w-[280px] lg:max-w-[320px]">
+                        <div className="flex items-center justify-between gap-3 min-w-0">
                           <button
                             type="button"
                             onClick={() => handleOpenStockDetail(p)}
-                            className="text-left font-semibold text-slate-800 hover:text-sky-700 hover:underline decoration-sky-300 underline-offset-2 transition-colors cursor-pointer"
+                            title={p.partName}
+                            className="truncate min-w-0 text-left font-semibold text-slate-800 hover:text-sky-700 hover:underline decoration-sky-300 underline-offset-2 transition-colors cursor-pointer"
                           >
                             {p.partName}
                           </button>
                           {p.returnPolicy === 'none' ? (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
+                            <span className="shrink-0 min-w-[76px] text-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
                               {t.returnPolicyNoneShort}
                             </span>
                           ) : p.returnPolicy === 'partial' ? (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 whitespace-nowrap">
+                            <span className="shrink-0 min-w-[76px] text-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 whitespace-nowrap">
                               {t.returnPolicyPartialShort}
                             </span>
                           ) : p.returnPolicy === 'full' ? (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
+                            <span className="shrink-0 min-w-[76px] text-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
                               {t.returnPolicyFullShort}
                             </span>
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600 text-xs sm:text-sm">
-                        <div>{p.categoryName || '-'}</div>
+                      <td className="px-5 py-3.5 text-slate-600 text-xs sm:text-sm max-w-[190px]">
+                        <div className="truncate" title={p.categoryName || undefined}>{p.categoryName || '-'}</div>
                         {p.brandName && (
-                          <div className="text-xs text-slate-400 mt-0.5">{t.prodTableBrand}: {p.brandName}</div>
+                          <div className="text-xs text-slate-400 mt-0.5 truncate" title={p.brandName}>{t.prodTableBrand}: {p.brandName}</div>
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap tabular-nums">
