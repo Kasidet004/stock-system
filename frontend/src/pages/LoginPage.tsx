@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { ApiError, type ApiErrorCode } from '../lib/api';
 import {
   Anchor,
   Lock,
@@ -23,17 +24,41 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{
+    code?: ApiErrorCode;
+    status?: number;
+    message: string;
+  } | null>(null);
+
+  const error = errorState
+    ? errorState.code === 'SERVER_UNAVAILABLE'
+      ? language === 'en'
+        ? `Unable to connect to the server right now${errorState.status ? ` (HTTP ${errorState.status})` : ''}. Please try again shortly.`
+        : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งในอีกสักครู่'
+      : errorState.code === 'NETWORK_ERROR'
+      ? language === 'en'
+        ? 'Unable to connect to the server. Please check your connection and try again.'
+        : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง'
+      : errorState.code === 'SERVER_ERROR'
+      ? language === 'en'
+        ? `Temporary server error${errorState.status ? ` (HTTP ${errorState.status})` : ''}. Please try again shortly.`
+        : `เซิร์ฟเวอร์เกิดข้อผิดพลาดชั่วคราว${errorState.status ? ` (รหัส ${errorState.status})` : ''} กรุณาลองใหม่อีกครั้ง`
+      : errorState.message
+    : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setErrorState(null);
     setLoading(true);
 
     try {
       await login(email.trim(), password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.loginErrFallback);
+      if (err instanceof ApiError) {
+        setErrorState({ code: err.code, status: err.status, message: err.message });
+      } else {
+        setErrorState({ message: err instanceof Error ? err.message : t.loginErrFallback });
+      }
     } finally {
       setLoading(false);
     }

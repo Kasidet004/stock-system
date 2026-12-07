@@ -143,6 +143,19 @@ function setAuthToken(token: string | null) {
   }
 }
 
+export type ApiErrorCode = 'NETWORK_ERROR' | 'SERVER_UNAVAILABLE' | 'SERVER_ERROR';
+
+export class ApiError extends Error {
+  code?: ApiErrorCode;
+  status?: number;
+  constructor(message: string, opts?: { code?: ApiErrorCode; status?: number }) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = opts?.code;
+    this.status = opts?.status;
+  }
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has('Content-Type')) {
@@ -154,10 +167,22 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      isEn
+        ? 'Unable to connect to the server. Please check your connection and try again.'
+        : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง',
+      { code: 'NETWORK_ERROR' },
+    );
+  }
 
   if (response.status === 401 && endpoint !== '/auth/login') {
     const isSameToken = Boolean(token) && token === getAuthToken();
@@ -170,7 +195,21 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   }
 
   if (!response.ok) {
-    let errorMessage = `HTTP Error ${response.status}`;
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new ApiError(
+        isEn
+          ? `Unable to connect to the server right now (HTTP ${response.status}). Please try again shortly.`
+          : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งในอีกสักครู่',
+        { code: 'SERVER_UNAVAILABLE', status: response.status },
+      );
+    }
+
+    let errorMessage =
+      response.status >= 500
+        ? isEn
+          ? `Temporary server error (HTTP ${response.status}). Please try again shortly.`
+          : `เซิร์ฟเวอร์เกิดข้อผิดพลาดชั่วคราว (รหัส ${response.status}) กรุณาลองใหม่อีกครั้ง`
+        : `HTTP Error ${response.status}`;
     try {
       const errorData = await response.json();
       if (errorData && typeof errorData.message === 'string') {
@@ -179,9 +218,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
         errorMessage = errorData.message.join(', ');
       }
     } catch {
-      // Keep default error
+      // Keep friendly default error
     }
-    throw new Error(errorMessage);
+    throw new ApiError(errorMessage, {
+      code: response.status >= 500 ? 'SERVER_ERROR' : undefined,
+      status: response.status,
+    });
   }
 
   if (response.status === 204) {
