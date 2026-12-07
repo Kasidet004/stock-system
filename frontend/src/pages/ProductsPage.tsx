@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -31,6 +31,9 @@ import {
   Check,
   Database,
   Layers,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
@@ -82,6 +85,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const detailReqIdRef = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [copiedSkuId, setCopiedSkuId] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<'default' | 'partNo' | 'partName' | 'stock'>('default');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(0);
   const limit = 15;
 
@@ -329,6 +334,18 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   useEffect(() => {
     if (!selectedProduct) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        showIssueModal ||
+        showReceiveModal ||
+        showEditModal ||
+        showAddModal ||
+        showReturnModal ||
+        showSaleModal ||
+        showMasterDataModal ||
+        confirmStatusModal
+      ) {
+        return;
+      }
       if (e.key === 'Escape' && !savingLotEdit) {
         if (editingLotId) {
           lotEditReqIdRef.current += 1;
@@ -341,7 +358,49 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedProduct, editingLotId, savingLotEdit]);
+  }, [
+    selectedProduct,
+    editingLotId,
+    savingLotEdit,
+    showIssueModal,
+    showReceiveModal,
+    showEditModal,
+    showAddModal,
+    showReturnModal,
+    showSaleModal,
+    showMasterDataModal,
+    confirmStatusModal,
+  ]);
+
+  const handleSort = (col: 'partNo' | 'partName' | 'stock') => {
+    if (sortBy === col) {
+      if (sortDir === 'asc') {
+        setSortDir('desc');
+      } else {
+        setSortBy('default');
+        setSortDir('asc');
+      }
+    } else {
+      setSortBy(col);
+      setSortDir(col === 'stock' ? 'desc' : 'asc');
+    }
+  };
+
+  const sortedProducts = useMemo(() => {
+    if (sortBy === 'default') return products;
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return [...products].sort((a, b) => {
+      if (sortBy === 'partNo') {
+        return (a.partNo || '').localeCompare(b.partNo || '', locale) * dir;
+      }
+      if (sortBy === 'partName') {
+        return (a.partName || '').localeCompare(b.partName || '', locale) * dir;
+      }
+      const aQty = Number(a.quantityAvailable ?? a.quantityOnHand ?? 0);
+      const bQty = Number(b.quantityAvailable ?? b.quantityOnHand ?? 0);
+      return (aQty - bQty) * dir;
+    });
+  }, [products, sortBy, sortDir, locale]);
 
   const handleExport = async () => {
     try {
@@ -642,10 +701,49 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50/90 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
               <tr>
-                <th className="px-5 py-3.5 whitespace-nowrap">{t.prodTableSku}</th>
-                <th className="px-5 py-3.5 min-w-[200px]">{t.prodTableName}</th>
+                <th className="px-5 py-3.5 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('partNo')}
+                    className="inline-flex items-center gap-1 hover:text-slate-800 transition-colors cursor-pointer"
+                  >
+                    <span>{t.prodTableSku}</span>
+                    {sortBy === 'partNo' ? (
+                      sortDir === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-sky-600" /> : <ArrowDown className="w-3.5 h-3.5 text-sky-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </button>
+                </th>
+                <th className="px-5 py-3.5 min-w-[200px]">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('partName')}
+                    className="inline-flex items-center gap-1 hover:text-slate-800 transition-colors cursor-pointer"
+                  >
+                    <span>{t.prodTableName}</span>
+                    {sortBy === 'partName' ? (
+                      sortDir === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-sky-600" /> : <ArrowDown className="w-3.5 h-3.5 text-sky-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </button>
+                </th>
                 <th className="px-5 py-3.5 min-w-[150px]">{t.prodTableCategory}</th>
-                <th className="px-5 py-3.5 text-right whitespace-nowrap">{t.prodTableQty}</th>
+                <th className="px-5 py-3.5 text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('stock')}
+                    className="inline-flex items-center gap-1 ml-auto hover:text-slate-800 transition-colors cursor-pointer"
+                  >
+                    <span>{t.prodTableQty}</span>
+                    {sortBy === 'stock' ? (
+                      sortDir === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-sky-600" /> : <ArrowDown className="w-3.5 h-3.5 text-sky-600" />
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300" />
+                    )}
+                  </button>
+                </th>
                 <th className="px-5 py-3.5 text-right whitespace-nowrap">{t.prodTableReorderPoint}</th>
                 <th className="px-5 py-3.5 text-center whitespace-nowrap">{t.prodTableStatus}</th>
                 <th className="px-5 py-3.5 text-center whitespace-nowrap min-w-[175px]">{t.prodTableStockManage}</th>
@@ -684,7 +782,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                   </td>
                 </tr>
               ) : (
-                products.map((p) => {
+                sortedProducts.map((p) => {
                   const availableNum = Number(p.quantityAvailable ?? p.quantityOnHand);
                   const reorderNum = p.reorderPoint !== null ? Number(p.reorderPoint) : null;
                   const effectiveLowThreshold = reorderNum ?? 5;
@@ -1079,6 +1177,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                     storageKey={selectedProduct.imagePath}
                     alt={selectedProduct.partName}
                     className="w-20 h-20 rounded-lg object-cover border border-slate-200 shrink-0"
+                    previewable
                   />
                   <div className="text-xs text-slate-600 space-y-1 min-w-0">
                     <div className="font-semibold text-slate-800 truncate">{selectedProduct.partName}</div>

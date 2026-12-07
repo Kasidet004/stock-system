@@ -250,12 +250,15 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
       <div className="flex items-center gap-3">
         {value ? (
           <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-slate-50">
-            <AuthImage storageKey={value} alt={label} className="w-full h-full object-cover" />
+            <AuthImage storageKey={value} alt={label} className="w-16 h-16 object-cover" previewable />
             {!disabled && (
               <button
                 type="button"
-                onClick={() => onChange('')}
-                className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/75 text-white hover:bg-rose-600 transition-colors cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange('');
+                }}
+                className="absolute top-1 right-1 z-10 p-0.5 rounded-full bg-slate-900/75 text-white hover:bg-rose-600 transition-colors cursor-pointer"
                 title={isEn ? 'Remove image' : 'ลบรูปภาพ'}
               >
                 <X className="w-3 h-3" />

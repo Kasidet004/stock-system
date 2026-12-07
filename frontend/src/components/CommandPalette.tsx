@@ -8,6 +8,7 @@ import {
   ClipboardList,
   FileCheck2,
   BellRing,
+  ShieldAlert,
   PackagePlus,
   PackageMinus,
   Plus,
@@ -159,17 +160,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }
     }
 
-    const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
+    const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode; keywords?: string[] }> = [
       { id: 'dashboard', label: t.navDashboard, icon: <LayoutDashboard className="w-4 h-4 text-sky-600" /> },
       { id: 'products', label: t.navProducts, icon: <Boxes className="w-4 h-4 text-sky-600" /> },
       { id: 'movements', label: t.navMovements, icon: <ArrowLeftRight className="w-4 h-4 text-sky-600" /> },
       { id: 'requests', label: language === 'en' ? 'Stock Requests' : 'คำขอเบิก / อนุมัติ', icon: <FileCheck2 className="w-4 h-4 text-sky-600" /> },
       { id: 'adjustments', label: t.navAdjustments, icon: <ClipboardList className="w-4 h-4 text-sky-600" /> },
+      {
+        id: 'damaged-items',
+        label: language === 'en' ? 'Damaged Items' : 'สินค้าชำรุด / กักกัน',
+        icon: <ShieldAlert className="w-4 h-4 text-rose-600" />,
+        keywords: ['damaged', 'quarantine', 'ชำรุด', 'กักกัน'],
+      },
       { id: 'alerts', label: t.navAlerts, icon: <BellRing className="w-4 h-4 text-sky-600" /> },
     ];
 
     for (const nav of navItems) {
-      if (!q || nav.label.toLowerCase().includes(q) || nav.id.includes(q)) {
+      const matchesKeyword = nav.keywords?.some((kw) => kw.includes(q));
+      if (!q || nav.label.toLowerCase().includes(q) || nav.id.includes(q) || matchesKeyword) {
         list.push({
           key: `nav-${nav.id}`,
           section: 'nav',
@@ -203,6 +211,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         e.preventDefault();
         setSelectedIndex((prev) => (entries.length > 0 ? (prev - 1 + entries.length) % entries.length : 0));
       } else if (e.key === 'Enter' && entries[selectedIndex]) {
+        if (e.isComposing) return;
         e.preventDefault();
         entries[selectedIndex].onExecute();
       }

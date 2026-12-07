@@ -94,7 +94,19 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
   // Approval / Rejection state
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'approve' | 'reject' | null>(null);
   const [approveMessage, setApproveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!confirmAction) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !approving && !rejecting) {
+        setConfirmAction(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmAction, approving, rejecting]);
 
   const loadAdjustmentsList = useCallback(async () => {
     setLoadingList(true);
@@ -363,11 +375,13 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
     }
   };
 
-  const handleApprove = async () => {
-    if (!adjustment) return;
-    if (!window.confirm(`${t.adjConfirmApprove} (${adjustment.adjustmentNo})`)) {
-      return;
-    }
+  const handleApprove = () => {
+    if (!adjustment || approving || rejecting) return;
+    setConfirmAction('approve');
+  };
+
+  const executeApprove = async () => {
+    if (!adjustment || approving || rejecting) return;
 
     setApproving(true);
     setApproveMessage(null);
@@ -383,24 +397,25 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
         setAdjustment(updated);
         loadAdjustmentsList();
       }
+      setConfirmAction(null);
     } catch (err) {
       setApproveMessage({
         type: 'error',
         text: err instanceof Error ? err.message : t.adjErrApproveFallback,
       });
+      setConfirmAction(null);
     } finally {
       setApproving(false);
     }
   };
 
-  const handleReject = async () => {
-    if (!adjustment) return;
-    const confirmMsg = isEn
-      ? `Reject this stock adjustment request (${adjustment.adjustmentNo}) and release reserved stock?`
-      : `ยืนยันการปฏิเสธใบปรับยอดสต็อก (${adjustment.adjustmentNo}) และคืนยอดที่จองไว้หรือไม่?`;
-    if (!window.confirm(confirmMsg)) {
-      return;
-    }
+  const handleReject = () => {
+    if (!adjustment || approving || rejecting) return;
+    setConfirmAction('reject');
+  };
+
+  const executeReject = async () => {
+    if (!adjustment || approving || rejecting) return;
 
     setRejecting(true);
     setApproveMessage(null);
@@ -416,11 +431,13 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
       const updated = await api.getAdjustmentDetail(adjustment.id);
       setAdjustment(updated);
       loadAdjustmentsList();
+      setConfirmAction(null);
     } catch (err) {
       setApproveMessage({
         type: 'error',
         text: err instanceof Error ? err.message : t.error,
       });
+      setConfirmAction(null);
     } finally {
       setRejecting(false);
     }
@@ -1150,6 +1167,100 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                 </div>
               </form>
             )}
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Approve / Reject Confirm Modal */}
+      {confirmAction && adjustment && createPortal(
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          onClick={() => {
+            if (!approving && !rejecting) setConfirmAction(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                    confirmAction === 'approve'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-rose-100 text-rose-700'
+                  }`}
+                >
+                  {confirmAction === 'approve' ? (
+                    <CheckCircle2 className="w-5 h-5" />
+                  ) : (
+                    <XCircle className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {confirmAction === 'approve'
+                      ? (isEn ? 'Approve Stock Adjustment' : 'ยืนยันการอนุมัติใบปรับยอดสต็อก')
+                      : (isEn ? 'Reject Stock Adjustment' : 'ยืนยันการปฏิเสธใบปรับยอดสต็อก')}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-mono">{adjustment.adjustmentNo}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={approving || rejecting}
+                onClick={() => setConfirmAction(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors cursor-pointer disabled:opacity-40"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3">
+              <p className="text-sm text-slate-700 leading-relaxed">
+                {confirmAction === 'approve'
+                  ? `${t.adjConfirmApprove} (${adjustment.adjustmentNo})`
+                  : isEn
+                    ? `Reject this stock adjustment request (${adjustment.adjustmentNo}) and release reserved stock?`
+                    : `ยืนยันการปฏิเสธใบปรับยอดสต็อก (${adjustment.adjustmentNo}) และคืนยอดที่จองไว้หรือไม่?`}
+              </p>
+              {adjustment.reason && (
+                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-600">
+                  <span className="font-semibold text-slate-700">{t.adjReasonHeader}</span>{' '}
+                  {adjustment.reason}
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={approving || rejecting}
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={approving || rejecting}
+                onClick={confirmAction === 'approve' ? executeApprove : executeReject}
+                className={`px-5 py-2 text-white rounded-xl text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  confirmAction === 'approve'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                {(approving || rejecting) && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {confirmAction === 'approve'
+                    ? (approving ? (isEn ? 'Approving...' : 'กำลังอนุมัติ...') : (isEn ? 'Confirm Approve' : 'ยืนยันอนุมัติ'))
+                    : (rejecting ? (isEn ? 'Rejecting...' : 'กำลังปฏิเสธ...') : (isEn ? 'Confirm Reject' : 'ยืนยันปฏิเสธ'))}
+                </span>
+              </button>
+            </div>
           </div>
         </div>,
         document.body,

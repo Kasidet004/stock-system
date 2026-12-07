@@ -263,6 +263,14 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   });
 
   const totalPieces = roundQty(items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0));
+  const distinctUnits = Array.from(
+    new Set(
+      items
+        .map((it) => it.product?.unitAbbreviation?.trim())
+        .filter((u): u is string => Boolean(u)),
+    ),
+  );
+  const summaryUnitLabel = distinctUnits.length === 1 ? distinctUnits[0] : t.unitUnits;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -330,7 +338,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       const res = await api.createRequisition(payload);
 
       setSuccessMessage(
-        `${t.issueSuccessPrefix} ${res.result.requisitionNo} (${res.result.itemsCount} ${t.itemsUnit} | ${t.issueSuccessTotalDeducted}: ${totalPieces} ${t.unitPieces})`,
+        `${t.issueSuccessPrefix} ${res.result.requisitionNo} (${res.result.itemsCount} ${t.itemsUnit} | ${t.issueSuccessTotalDeducted}: ${totalPieces} ${summaryUnitLabel})`,
       );
       onSuccess();
     } catch (err: unknown) {
@@ -724,7 +732,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   </span>
                   <span className="flex items-center gap-1.5 font-medium">
                     <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
-                    {t.issueTotalDeductUnits}: <b>{totalPieces} {t.unitUnits}</b>
+                    {t.issueTotalDeductUnits}: <b>{totalPieces} {summaryUnitLabel}</b>
                   </span>
                 </div>
                 {hasInvalidStock && (

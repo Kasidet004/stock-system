@@ -161,6 +161,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     detailReqIdRef.current += 1;
     setSelectedDetail(null);
     setLoadingDetail(false);
+    setError(null);
   }, [actionLoading]);
 
   useEffect(() => {
@@ -673,6 +674,20 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
               ) : selectedDetail ? (
                 <>
                   <div className="p-5 space-y-4 overflow-y-auto flex-1">
+                    {error && (
+                      <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-start gap-2 animate-fadeIn">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                        <span className="flex-1">{error}</span>
+                        <button
+                          type="button"
+                          onClick={() => setError(null)}
+                          className="text-rose-400 hover:text-rose-700 cursor-pointer"
+                          aria-label="Dismiss error"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                     <div
                       className={`grid grid-cols-1 ${
                         selectedDetail.kind === 'requisition' ? 'sm:grid-cols-2 md:grid-cols-4' : 'sm:grid-cols-3'
