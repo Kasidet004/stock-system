@@ -150,7 +150,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       setLotEditPoNo(detail.poNumber);
     } catch (err) {
       if (lotEditReqIdRef.current !== reqId) return;
-      setLotEditError(err instanceof Error ? err.message : 'โหลดข้อมูล Lot ไม่สำเร็จ');
+      setLotEditError(
+        err instanceof Error
+          ? err.message
+          : locale.startsWith('en')
+          ? 'Failed to load lot details'
+          : 'โหลดข้อมูล Lot ไม่สำเร็จ',
+      );
     } finally {
       if (lotEditReqIdRef.current === reqId) {
         setLoadingLotEdit(false);
@@ -176,7 +182,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         void handleOpenStockDetail(selectedProduct);
       }
     } catch (err) {
-      setLotEditError(err instanceof Error ? err.message : 'บันทึกข้อมูล Lot ไม่สำเร็จ');
+      setLotEditError(
+        err instanceof Error
+          ? err.message
+          : locale.startsWith('en')
+          ? 'Failed to save lot changes'
+          : 'บันทึกข้อมูล Lot ไม่สำเร็จ',
+      );
     } finally {
       setSavingLotEdit(false);
     }
@@ -490,9 +502,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 setIssueTargetProduct(null);
                 setShowIssueModal(true);
               }}
-              className="group bg-white hover:bg-rose-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-rose-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+              className="group bg-white hover:bg-rose-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-rose-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-rose-50 group-hover:bg-rose-100 text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <div className="w-9 h-9 rounded-lg bg-rose-50 group-hover:bg-rose-100 group-hover:scale-105 text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <PackageMinus className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -508,9 +520,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
             <button
               type="button"
               onClick={() => setShowReturnModal(true)}
-              className="group bg-white hover:bg-violet-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-violet-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+              className="group bg-white hover:bg-violet-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-violet-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-violet-50 group-hover:bg-violet-100 text-violet-600 border border-violet-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <div className="w-9 h-9 rounded-lg bg-violet-50 group-hover:bg-violet-100 group-hover:scale-105 text-violet-600 border border-violet-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <RotateCcw className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -529,9 +541,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 setSaleTargetProduct(null);
                 setShowSaleModal(true);
               }}
-              className="group bg-white hover:bg-blue-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-blue-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+              className="group bg-white hover:bg-blue-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-blue-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-blue-50 group-hover:bg-blue-100 text-blue-600 border border-blue-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 group-hover:bg-blue-100 group-hover:scale-105 text-blue-600 border border-blue-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <ShoppingBag className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -550,9 +562,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 setReceiveTargetProduct(null);
                 setShowReceiveModal(true);
               }}
-              className="group bg-white hover:bg-teal-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-teal-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm transition-all flex items-center gap-3 text-left cursor-pointer"
+              className="group bg-white hover:bg-teal-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-teal-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-teal-50 group-hover:bg-teal-100 text-teal-600 border border-teal-200/70 flex items-center justify-center shrink-0 transition-colors">
+              <div className="w-9 h-9 rounded-lg bg-teal-50 group-hover:bg-teal-100 group-hover:scale-105 text-teal-600 border border-teal-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <PackagePlus className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -896,6 +908,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                             ) : p.returnPolicy === 'full' ? (
                               <span className="shrink-0 min-w-[76px] text-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
                                 {t.returnPolicyFullShort}
+                              </span>
+                            ) : p.returnPolicy === 'container_only' ? (
+                              <span className="shrink-0 min-w-[76px] text-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 whitespace-nowrap">
+                                {t.returnPolicyContainerOnlyShort}
                               </span>
                             ) : null}
                           </div>

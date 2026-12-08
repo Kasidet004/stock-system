@@ -1,8 +1,15 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
-import type { AlertHistoryItem } from '../types';
+import type {
+  AlertHistoryItem,
+  LowStockAlertIntervalUnit,
+  LowStockAlertItem,
+  LowStockAlertRecipient,
+  LowStockAlertSettings,
+} from '../types';
 import {
   BellRing,
   Play,
@@ -13,20 +20,43 @@ import {
   Mail,
   User,
   Lock,
+  Settings,
+  Plus,
+  Trash2,
+  Package,
+  Save,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const AlertsPage: React.FC = () => {
   const { hasPermission } = useAuth();
   const { t, locale } = useLanguage();
+  const { showToast } = useToast();
   const isEn = locale.startsWith('en');
   const canManageAlerts = hasPermission('inventory.alerts.manage');
+
   const [history, setHistory] = useState<AlertHistoryItem[]>([]);
+  const [settings, setSettings] = useState<LowStockAlertSettings | null>(null);
+  const [recipients, setRecipients] = useState<LowStockAlertRecipient[]>([]);
+  const [lowItems, setLowItems] = useState<LowStockAlertItem[]>([]);
+
+  // Settings form state
+  const [draftEnabled, setDraftEnabled] = useState(false);
+  const [draftIntervalValue, setDraftIntervalValue] = useState('1');
+  const [draftIntervalUnit, setDraftIntervalUnit] = useState<LowStockAlertIntervalUnit>('day');
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Recipients form state
+  const [newEmail, setNewEmail] = useState('');
+  const [addingRecipient, setAddingRecipient] = useState(false);
+  const [busyRecipientId, setBusyRecipientId] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [triggering, setTriggering] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const loadHistory = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     if (!canManageAlerts) {
       setPermissionDenied(true);
       setHistory([]);
@@ -35,8 +65,21 @@ export const AlertsPage: React.FC = () => {
     setLoading(true);
     setPermissionDenied(false);
     try {
-      const data = await api.getAlertHistory(50, 0);
-      setHistory(data.items);
+      const [histRes, settingsRes, recipientsRes, itemsRes] = await Promise.all([
+        api.getAlertHistory(50, 0),
+        api.getLowStockAlertSettings().catch(() => null),
+        api.getLowStockAlertRecipients().catch(() => []),
+        api.getLowStockAlertItems().catch(() => []),
+      ]);
+      setHistory(histRes.items);
+      if (settingsRes) {
+        setSettings(settingsRes);
+        setDraftEnabled(Boolean(settingsRes.isEnabled));
+        setDraftIntervalValue(String(settingsRes.intervalValue ?? 1));
+        setDraftIntervalUnit(settingsRes.intervalUnit || 'day');
+      }
+      setRecipients(recipientsRes);
+      setLowItems(itemsRes);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('inventory.alerts.manage') || msg.includes('Forbidden') || msg.includes('403')) {
@@ -53,8 +96,103 @@ export const AlertsPage: React.FC = () => {
   }, [canManageAlerts, t.error]);
 
   useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
+    void loadAll();
+  }, [loadAll]);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedInterval = parseInt(draftIntervalValue, 10);
+    if (Number.isNaN(parsedInterval) || parsedInterval < 1) {
+      setMessage({
+        type: 'error',
+        text: isEn ? 'Interval must be an integer of at least 1.' : 'รอบเวลาต้องเป็นจำนวนเต็มอย่างน้อย 1',
+      });
+      return;
+    }
+    setSavingSettings(true);
+    setMessage(null);
+    try {
+      const updated = await api.updateLowStockAlertSettings({
+        isEnabled: draftEnabled,
+        intervalValue: parsedInterval,
+        intervalUnit: draftIntervalUnit,
+      });
+      setSettings(updated);
+      showToast({
+        type: 'success',
+        title: isEn ? 'Alert settings saved' : 'บันทึกการตั้งค่าแจ้งเตือนแล้ว',
+      });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : t.error,
+      });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleAddRecipient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newEmail.trim().toLowerCase();
+    if (!trimmed) return;
+    setAddingRecipient(true);
+    setMessage(null);
+    try {
+      const added = await api.addLowStockAlertRecipient(trimmed);
+      setRecipients((prev) => [...prev, added]);
+      setNewEmail('');
+      showToast({
+        type: 'success',
+        title: isEn ? 'Recipient added' : 'เพิ่มอีเมลผู้รับเรียบร้อยแล้ว',
+        description: added.email,
+      });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : t.error,
+      });
+    } finally {
+      setAddingRecipient(false);
+    }
+  };
+
+  const handleToggleRecipient = async (rec: LowStockAlertRecipient) => {
+    setBusyRecipientId(rec.id);
+    setMessage(null);
+    try {
+      const updated = await api.updateLowStockAlertRecipient(rec.id, !rec.isActive);
+      setRecipients((prev) => prev.map((r) => (r.id === rec.id ? updated : r)));
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : t.error,
+      });
+    } finally {
+      setBusyRecipientId(null);
+    }
+  };
+
+  const handleDeleteRecipient = async (rec: LowStockAlertRecipient) => {
+    setBusyRecipientId(rec.id);
+    setMessage(null);
+    try {
+      await api.deleteLowStockAlertRecipient(rec.id);
+      setRecipients((prev) => prev.filter((r) => r.id !== rec.id));
+      showToast({
+        type: 'info',
+        title: isEn ? 'Recipient removed' : 'ลบอีเมลผู้รับออกแล้ว',
+        description: rec.email,
+      });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : t.error,
+      });
+    } finally {
+      setBusyRecipientId(null);
+    }
+  };
 
   const handleTriggerCheck = async (force: boolean) => {
     setTriggering(true);
@@ -66,7 +204,7 @@ export const AlertsPage: React.FC = () => {
         type: 'success',
         text: `${data.message}`,
       });
-      await loadHistory();
+      await loadAll();
     } catch (err) {
       setMessage({
         type: 'error',
@@ -80,6 +218,7 @@ export const AlertsPage: React.FC = () => {
   const totalAlerts = history.length;
   const sentCount = history.filter((item) => item.deliveryStatus === 'sent').length;
   const pendingOrFailedCount = history.filter((item) => item.deliveryStatus !== 'sent').length;
+  const activeRecipientsCount = recipients.filter((r) => r.isActive).length;
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -97,18 +236,27 @@ export const AlertsPage: React.FC = () => {
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <button
-            onClick={() => loadHistory()}
+            type="button"
+            onClick={() => void loadAll()}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-600 text-xs sm:text-sm font-medium rounded-lg border border-slate-200/90 shadow-sm transition-all cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>{t.refresh}</span>
           </button>
 
-          {canManageAlerts && (
+          {canManageAlerts && !permissionDenied && (
             <button
-              onClick={() => handleTriggerCheck(true)}
-              disabled={triggering}
-              className="flex items-center gap-2 px-4 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+              type="button"
+              onClick={() => void handleTriggerCheck(true)}
+              disabled={triggering || activeRecipientsCount === 0}
+              title={
+                activeRecipientsCount === 0
+                  ? isEn
+                    ? 'Add at least 1 active recipient email first'
+                    : 'กรุณาเพิ่มอีเมลผู้รับที่เปิดใช้งานอย่างน้อย 1 รายชื่อก่อน'
+                  : undefined
+              }
+              className="flex items-center gap-2 px-4 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {triggering ? (
                 <RefreshCw className="w-4 h-4 animate-spin text-sky-400" />
@@ -122,18 +270,33 @@ export const AlertsPage: React.FC = () => {
       </div>
 
       {/* Derived Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-slate-500">
-              {t.alertTotalLogs}
+              {isEn ? 'Active Recipients' : 'อีเมลผู้รับที่เปิดใช้งาน'}
             </div>
-            <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-              {totalAlerts}
+            <div className={`text-2xl font-bold font-mono tabular-nums mt-1 ${activeRecipientsCount > 0 ? 'text-sky-600' : 'text-amber-600'}`}>
+              {activeRecipientsCount}
+              <span className="text-xs font-normal text-slate-400 ml-1">/ {recipients.length}</span>
             </div>
           </div>
           <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 flex items-center justify-center shrink-0">
-            <BellRing className="w-5 h-5" />
+            <Mail className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold text-slate-500">
+              {isEn ? 'Low-Stock Items Now' : 'สินค้าเข้าเกณฑ์สต็อกต่ำตอนนี้'}
+            </div>
+            <div className={`text-2xl font-bold font-mono tabular-nums mt-1 ${lowItems.length > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+              {lowItems.length}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-rose-600 flex items-center justify-center shrink-0">
+            <Package className="w-5 h-5" />
           </div>
         </div>
 
@@ -144,6 +307,7 @@ export const AlertsPage: React.FC = () => {
             </div>
             <div className="text-2xl font-bold text-emerald-600 font-mono tabular-nums mt-1">
               {sentCount}
+              <span className="text-xs font-normal text-slate-400 ml-1">/ {totalAlerts}</span>
             </div>
           </div>
           <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 flex items-center justify-center shrink-0">
@@ -201,8 +365,264 @@ export const AlertsPage: React.FC = () => {
         </div>
       )}
 
+      {/* Settings & Recipients Control Panels */}
+      {canManageAlerts && !permissionDenied && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left: Scheduler Settings */}
+          <form
+            onSubmit={handleSaveSettings}
+            className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 space-y-4 flex flex-col justify-between"
+          >
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-sky-600" />
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {isEn ? 'Automated Alert Schedule' : 'ตั้งค่ารอบแจ้งเตือนอัตโนมัติ'}
+                  </h2>
+                </div>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                  {settings?.timezone || 'Asia/Bangkok'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                <div>
+                  <div className="text-xs font-semibold text-slate-800">
+                    {isEn ? 'Enable Automated Low-Stock Emails' : 'เปิดใช้งานการส่งอีเมลแจ้งเตือนอัตโนมัติ'}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {draftEnabled
+                      ? isEn
+                        ? 'System will automatically check and email active recipients.'
+                        : 'ระบบจะตรวจสต็อกต่ำและส่งอีเมลให้ผู้รับที่เปิดใช้งานตามรอบที่ตั้งไว้'
+                      : isEn
+                        ? 'Currently paused. Enable to run on schedule.'
+                        : 'ขณะนี้ปิดอยู่ (เปิดสวิตช์แล้วกดบันทึกเพื่อเริ่มทำงานตามรอบ)'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={draftEnabled}
+                  onClick={() => setDraftEnabled((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    draftEnabled ? 'bg-emerald-500' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      draftEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="alert-interval-val" className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isEn ? 'Check Every' : 'ตรวจสอบทุกๆ'}
+                  </label>
+                  <input
+                    id="alert-interval-val"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={draftIntervalValue}
+                    onChange={(e) => setDraftIntervalValue(e.target.value)}
+                    className="w-full h-10 px-3 bg-white border border-slate-200/90 rounded-xl text-sm font-mono font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="alert-interval-unit" className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isEn ? 'Time Unit' : 'หน่วยเวลา'}
+                  </label>
+                  <select
+                    id="alert-interval-unit"
+                    value={draftIntervalUnit}
+                    onChange={(e) => setDraftIntervalUnit(e.target.value as LowStockAlertIntervalUnit)}
+                    className="w-full h-10 px-3 bg-white border border-slate-200/90 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  >
+                    <option value="minute">{isEn ? 'Minute(s)' : 'นาที'}</option>
+                    <option value="hour">{isEn ? 'Hour(s)' : 'ชั่วโมง'}</option>
+                    <option value="day">{isEn ? 'Day(s)' : 'วัน'}</option>
+                  </select>
+                </div>
+              </div>
+
+              {settings && (
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-500 pt-1">
+                  <div>
+                    <span className="font-semibold text-slate-600">{isEn ? 'Last Run:' : 'รันล่าสุด:'}</span>{' '}
+                    <span className="font-mono">
+                      {settings.lastRunAt ? new Date(settings.lastRunAt).toLocaleString(locale) : '-'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-600">{isEn ? 'Next Run:' : 'รอบถัดไป:'}</span>{' '}
+                    <span className="font-mono">
+                      {settings.nextRunAt ? new Date(settings.nextRunAt).toLocaleString(locale) : '-'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex justify-end">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {savingSettings ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>{isEn ? 'Save Settings' : 'บันทึกการตั้งค่า'}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Right: Recipients Manager */}
+          <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 space-y-4 flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-sky-600" />
+                <h2 className="text-sm font-bold text-slate-900">
+                  {isEn ? 'Email Recipients' : 'รายชื่ออีเมลผู้รับแจ้งเตือน'}
+                </h2>
+              </div>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                {activeRecipientsCount} {isEn ? 'active' : 'เปิดรับ'}
+              </span>
+            </div>
+
+            <form onSubmit={handleAddRecipient} className="flex gap-2">
+              <input
+                type="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder={isEn ? 'Enter staff email (e.g. store@company.com)' : 'กรอกอีเมลพนักงาน (เช่น store@company.com)'}
+                className="flex-1 h-10 px-3.5 bg-white border border-slate-200/90 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+              />
+              <button
+                type="submit"
+                disabled={addingRecipient || !newEmail.trim()}
+                className="inline-flex items-center gap-1.5 px-3.5 h-10 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs font-semibold rounded-xl shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              >
+                {addingRecipient ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-4 h-4 text-sky-400" />
+                )}
+                <span>{isEn ? 'Add Email' : 'เพิ่มอีเมล'}</span>
+              </button>
+            </form>
+
+            {activeRecipientsCount === 0 && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  {isEn
+                    ? 'No active recipient emails yet. Add at least one email to receive low-stock alerts.'
+                    : 'ยังไม่มีอีเมลผู้รับที่เปิดใช้งาน กรุณาเพิ่มอีเมลอย่างน้อย 1 รายชื่อก่อนกดทดสอบส่งแจ้งเตือน'}
+                </span>
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto max-h-48 divide-y divide-slate-100 border border-slate-200/70 rounded-xl">
+              {recipients.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  {isEn ? 'No recipients configured' : 'ยังไม่มีรายชื่ออีเมลผู้รับ'}
+                </div>
+              ) : (
+                recipients.map((rec) => (
+                  <div key={rec.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/70">
+                    <div className="min-w-0 flex items-center gap-2">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          rec.isActive ? 'bg-emerald-500' : 'bg-slate-300'
+                        }`}
+                      />
+                      <span
+                        className={`text-xs font-mono truncate ${
+                          rec.isActive ? 'text-slate-800 font-medium' : 'text-slate-400 line-through'
+                        }`}
+                      >
+                        {rec.email}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyRecipientId === rec.id}
+                        onClick={() => void handleToggleRecipient(rec)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
+                          rec.isActive
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                        }`}
+                      >
+                        {rec.isActive ? (isEn ? 'Active' : 'เปิดรับ') : isEn ? 'Paused' : 'ปิดไว้'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyRecipientId === rec.id}
+                        onClick={() => void handleDeleteRecipient(rec)}
+                        title={isEn ? 'Remove recipient' : 'ลบรายชื่อ'}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Low-Stock Items Preview */}
+      {canManageAlerts && !permissionDenied && lowItems.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-500" />
+              <h2 className="text-sm font-bold text-slate-900">
+                {isEn
+                  ? `Items Qualifying for Alert Right Now (${lowItems.length})`
+                  : `รายการสินค้าที่เข้าเกณฑ์สต็อกต่ำในขณะนี้ (${lowItems.length} รายการ)`}
+              </h2>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {lowItems.map((it) => (
+              <div
+                key={it.partId}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-50/60 border border-rose-200/70 text-xs"
+              >
+                <span className="font-mono font-semibold text-slate-700">{it.stockCode}</span>
+                <span className="text-slate-800 font-medium">{it.description}</span>
+                <span className="font-mono text-[11px] font-bold text-rose-600 tabular-nums">
+                  {Number(it.available)} / {Number(it.reorderPoint)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* History Table */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-900">
+            {isEn ? 'Email Delivery History' : 'ประวัติการส่งอีเมลแจ้งเตือน'}
+          </h2>
+          <span className="text-xs text-slate-400 font-mono tabular-nums">{totalAlerts} {t.itemsUnit}</span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50/90 border-b border-slate-200/80 text-xs uppercase font-semibold text-slate-500 tracking-wider">
@@ -270,22 +690,29 @@ export const AlertsPage: React.FC = () => {
                       {item.reorderPoint}
                     </td>
                     <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                      {item.deliveryStatus === 'sent' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {t.alertStatusSent}
-                        </span>
-                      ) : item.deliveryStatus === 'pending' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
-                          <Clock className="w-3.5 h-3.5" />
-                          {t.alertStatusPending}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
-                          <AlertCircle className="w-3.5 h-3.5" />
-                          {t.alertStatusFailed}
-                        </span>
-                      )}
+                      <div className="inline-flex flex-col items-center gap-1">
+                        {item.deliveryStatus === 'sent' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {t.alertStatusSent}
+                          </span>
+                        ) : item.deliveryStatus === 'pending' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+                            <Clock className="w-3.5 h-3.5" />
+                            {t.alertStatusPending}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            {t.alertStatusFailed}
+                          </span>
+                        )}
+                        {item.lastError && (
+                          <span className="text-[10px] text-rose-600 max-w-[200px] truncate" title={item.lastError}>
+                            {item.lastError}
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))

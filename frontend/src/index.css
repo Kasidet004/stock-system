@@ -96,6 +96,20 @@
   .animate-page-enter {
     animation: cirrus-page-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
+
+  .animate-toast-in {
+    animation: cirrus-toast-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-toast-progress {
+    transform-origin: left center;
+    animation: cirrus-toast-progress linear forwards;
+  }
+
+  .animate-bar-rise {
+    transform-origin: bottom center;
+    animation: cirrus-bar-rise 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
 }
 
 @keyframes cirrus-wave-slide {
@@ -210,6 +224,35 @@
   }
 }
 
+@keyframes cirrus-toast-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, 6px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cirrus-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes cirrus-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-wave-slow,
   .animate-wave-medium,
@@ -221,7 +264,10 @@
   .animate-ship-sail,
   .animate-ship-bob,
   .animate-nav-beacon,
-  .animate-page-enter {
+  .animate-page-enter,
+  .animate-toast-in,
+  .animate-toast-progress,
+  .animate-bar-rise {
     animation: none !important;
   }
 }
@@ -235,6 +281,8 @@
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    animation: none !important;
+    transition: none !important;
   }
 
   html,

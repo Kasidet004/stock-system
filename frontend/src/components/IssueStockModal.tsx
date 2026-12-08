@@ -578,6 +578,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                   {t.returnPolicyPartialLong}
                                 </span>
+                              ) : item.product.returnPolicy === 'container_only' ? (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                                  {t.returnPolicyContainerOnlyLong}
+                                </span>
                               ) : (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 flex items-center gap-1">
                                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>

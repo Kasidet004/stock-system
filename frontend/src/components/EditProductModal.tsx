@@ -40,7 +40,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     partName: '',
     partNo: '',
     itemType: 'part',
-    returnPolicy: 'none' as 'none' | 'partial' | 'full',
+    returnPolicy: 'none' as 'none' | 'partial' | 'full' | 'container_only',
     companyId: '',
     categoryId: '',
     unitId: '',
@@ -109,7 +109,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           partName: current.partName || '',
           partNo: current.partNo || '',
           itemType: current.itemType || 'part',
-          returnPolicy: (current.returnPolicy as 'none' | 'partial' | 'full') || 'none',
+          returnPolicy: (current.returnPolicy as 'none' | 'partial' | 'full' | 'container_only') || 'none',
           companyId: current.companyId || m.companies?.find((comp) => comp.name === current.companyName)?.id || m.companies?.[0]?.id || '',
           categoryId: current.categoryId || m.categories.find((c) => c.name === current.categoryName)?.id || m.categories[0]?.id || '',
           unitId: initialUnitId,
@@ -543,7 +543,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       onChange={(e) =>
                         setFormData({
                           ...formData,
-                          returnPolicy: e.target.value as 'none' | 'partial' | 'full',
+                          returnPolicy: e.target.value as 'none' | 'partial' | 'full' | 'container_only',
                         })
                       }
                       className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
@@ -551,6 +551,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       <option value="none">{t.prodReturnPolicyOptNone}</option>
                       <option value="partial">{t.prodReturnPolicyOptPartial}</option>
                       <option value="full">{t.prodReturnPolicyOptFull}</option>
+                      <option value="container_only">{t.prodReturnPolicyOptContainerOnly}</option>
                     </select>
                   </div>
                 </div>
@@ -558,7 +559,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                 {/* Company Selection */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    สังกัดบริษัท (Company) <span className="text-rose-500">*</span>
+                    {isEn ? 'Company' : 'สังกัดบริษัท (Company)'} <span className="text-rose-500">*</span>
                   </label>
                   <select
                     required

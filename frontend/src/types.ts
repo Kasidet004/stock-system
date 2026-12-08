@@ -13,7 +13,7 @@ export interface Product {
   partNo: string;
   barcode: string | null;
   itemType: string;
-  returnPolicy?: 'full' | 'partial' | 'none' | string | null;
+  returnPolicy?: 'full' | 'partial' | 'none' | 'container_only' | string | null;
   companyId?: string | null;
   companyCode?: string | null;
   companyName?: string | null;
@@ -40,7 +40,7 @@ export interface UpdateProductPayload {
   partName?: string;
   partNo?: string;
   itemType?: 'part' | 'product' | 'service' | 'tool';
-  returnPolicy?: 'full' | 'partial' | 'none';
+  returnPolicy?: 'full' | 'partial' | 'none' | 'container_only';
   companyId?: string;
   categoryId?: string;
   unitId?: string;
@@ -293,7 +293,7 @@ export interface CreateProductPayload {
   partNo: string;
   barcode?: string | null;
   itemType?: string;
-  returnPolicy?: 'full' | 'partial' | 'none';
+  returnPolicy?: 'full' | 'partial' | 'none' | 'container_only';
   companyId?: string;
   categoryId: string;
   unitId: string;
@@ -477,7 +477,7 @@ export interface PendingRequisitionItem {
   itemId: string;
   partName: string;
   partNo: string;
-  returnPolicy?: 'full' | 'partial' | 'none' | string | null;
+  returnPolicy?: 'full' | 'partial' | 'none' | 'container_only' | string | null;
   quantityIssued: string;
   quantityReturned: string;
   quantityConsumed: string;
@@ -647,6 +647,35 @@ export interface DamagedItemRecord {
 export interface DamagedItemDetail extends DamagedItemRecord {
   history: DamagedItemStatusHistoryRecord[];
 }
+
+export type LowStockAlertIntervalUnit = 'minute' | 'hour' | 'day';
+
+export interface LowStockAlertSettings {
+  id: string;
+  isEnabled: boolean;
+  intervalValue: number;
+  intervalUnit: LowStockAlertIntervalUnit;
+  timezone: string;
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface LowStockAlertRecipient {
+  id: string;
+  email: string;
+  isActive: boolean;
+  createdAt?: string | null;
+}
+
+export interface LowStockAlertItem {
+  partId: string;
+  description: string;
+  stockCode: string;
+  available: string;
+  reorderPoint: string;
+}
+
 
 
 

@@ -38,6 +38,10 @@ import type {
   StockReservationRecord,
   DamagedItemRecord,
   DamagedItemDetail,
+  LowStockAlertIntervalUnit,
+  LowStockAlertSettings,
+  LowStockAlertRecipient,
+  LowStockAlertItem,
 } from '../types';
 import { exportProductsToXlsx } from './xlsxExport';
 
@@ -160,6 +164,9 @@ export type ApiErrorCode = 'NETWORK_ERROR' | 'SERVER_UNAVAILABLE' | 'SERVER_ERRO
 
 function translateBackendError(raw: string, isEn: boolean): string {
   if (isEn) return raw;
+  if (raw.includes('already been settled by a prior approved return')) {
+    return 'ใบเบิกสินค้าประเภทคืนเฉพาะภาชนะนี้ถูกปิดภาระการคืนไปแล้วจากการรับคืนรอบก่อนหน้า';
+  }
   if (raw.includes('container return obligation must be discharged in full')) {
     return 'สินค้าประเภทคืนเฉพาะภาชนะต้องยืนยันคืนเต็มจำนวนที่เบิกในครั้งเดียว และไม่สามารถคืนซ้ำได้';
   }
@@ -1180,7 +1187,10 @@ export const api = {
                 const returnPolicy = master?.returnPolicy ?? 'none';
                 const issued = Number(line.quantity || 0);
                 const returned = returnedByLineId.get(line.id) ?? 0;
-                const remaining = Math.max(0, Number((issued - returned).toFixed(3)));
+                const isContainerSettled = returnPolicy === 'container_only' && returned > 0;
+                const remaining = isContainerSettled
+                  ? 0
+                  : Math.max(0, Number((issued - returned).toFixed(3)));
 
                 return {
                   id: String(line.id),
@@ -1190,7 +1200,9 @@ export const api = {
                   returnPolicy,
                   quantityIssued: String(issued),
                   quantityReturned: String(returned),
-                  quantityConsumed: '0',
+                  quantityConsumed: isContainerSettled
+                    ? String(Math.max(0, Number((issued - returned).toFixed(3))))
+                    : '0',
                   remainingQuantity: String(remaining),
                   status: remaining > 0 ? 'issued' : 'returned',
                 };
@@ -1292,9 +1304,15 @@ export const api = {
       throw new Error('ไม่สามารถอ่านรหัสใบรับคืนจากเซิร์ฟเวอร์ได้');
     }
 
-    await request<any>(`/inventory/returns/${retId}/approve`, {
-      method: 'POST',
-    });
+    try {
+      await request<any>(`/inventory/returns/${retId}/approve`, {
+        method: 'POST',
+      });
+    } catch (approveErr) {
+      // Clean up the newly-created pending return so failed auto-approvals never leave zombie pending rows
+      await request<any>(`/inventory/returns/${retId}/reject`, { method: 'POST' }).catch(() => undefined);
+      throw approveErr;
+    }
     invalidatePendingRequisitionsCache();
 
     const cachedExpDate = requisitionExpectedReturnCache.get(String(payload.requisitionId)) ?? null;
@@ -1806,30 +1824,79 @@ export const api = {
     return request<Record<string, unknown>>('/inventory/low-stock-alerts/status');
   },
 
-  async getLowStockAlertItems(): Promise<unknown[]> {
+  async getLowStockAlertItems(): Promise<LowStockAlertItem[]> {
     const res = await request<any>('/inventory/low-stock-alerts/items');
     if (Array.isArray(res)) return res;
     return res?.items || res?.data || [];
   },
 
-  async getLowStockAlertRecipients(): Promise<unknown[]> {
+  async getLowStockAlertRecipients(): Promise<LowStockAlertRecipient[]> {
     const res = await request<any>('/inventory/low-stock-alerts/recipients');
     if (Array.isArray(res)) return res;
     return res?.recipients || res?.items || res?.data || [];
   },
 
-  async getLowStockAlertSettings(): Promise<Record<string, unknown> | null> {
-    return request<Record<string, unknown>>('/inventory/low-stock-alerts/settings');
+  async addLowStockAlertRecipient(email: string): Promise<LowStockAlertRecipient> {
+    return request<LowStockAlertRecipient>('/inventory/low-stock-alerts/recipients', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    });
+  },
+
+  async updateLowStockAlertRecipient(id: string, isActive: boolean): Promise<LowStockAlertRecipient> {
+    return request<LowStockAlertRecipient>(`/inventory/low-stock-alerts/recipients/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive }),
+    });
+  },
+
+  async deleteLowStockAlertRecipient(id: string): Promise<void> {
+    await request<void>(`/inventory/low-stock-alerts/recipients/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getLowStockAlertSettings(): Promise<LowStockAlertSettings> {
+    return request<LowStockAlertSettings>('/inventory/low-stock-alerts/settings');
+  },
+
+  async updateLowStockAlertSettings(payload: {
+    isEnabled?: boolean;
+    intervalValue?: number;
+    intervalUnit?: LowStockAlertIntervalUnit;
+  }): Promise<LowStockAlertSettings> {
+    return request<LowStockAlertSettings>('/inventory/low-stock-alerts/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
   },
 
   async getAlertHistory(limit = 50, offset = 0): Promise<{ items: AlertHistoryItem[] }> {
     const q = new URLSearchParams();
     if (limit) q.set('limit', String(limit));
     if (offset) q.set('offset', String(offset));
-    const res = await request<any>(`/inventory/low-stock-alerts/logs?${q.toString()}`);
+    const [res, rawItems, rawBalances] = await Promise.all([
+      request<any>(`/inventory/low-stock-alerts/logs?${q.toString()}`),
+      request<any[]>('/inventory/items').catch(() => []),
+      request<any[]>('/inventory/stock-balances').catch(() => []),
+    ]);
     const rawList: any[] = Array.isArray(res)
       ? res
       : res?.logs || res?.items || res?.data || [];
+
+    const itemsArr: any[] = Array.isArray(rawItems) ? rawItems : (rawItems as any)?.data || (rawItems as any)?.items || [];
+    const itemMap = new Map<string, any>();
+    for (const it of itemsArr) {
+      if (it?.id) itemMap.set(String(it.id), it);
+    }
+    const balArr: any[] = Array.isArray(rawBalances) ? rawBalances : (rawBalances as any)?.data || (rawBalances as any)?.items || [];
+    const balMap = new Map<string, any>();
+    for (const b of balArr) {
+      const k = b?.partId || b?.itemId || b?.id;
+      if (k) balMap.set(String(k), b);
+    }
+
+    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
 
     const items: AlertHistoryItem[] = rawList.map((row: any, idx: number) => {
       const statusRaw = String(row.deliveryStatus || row.status || 'sent').toLowerCase();
@@ -1840,18 +1907,54 @@ export const api = {
             ? 'pending'
             : 'failed';
 
+      const itemId = String(row.itemId || row.partId || '');
+      const master = itemId ? itemMap.get(itemId) : null;
+      const bal = itemId ? balMap.get(itemId) : null;
+      const triggerLabel =
+        row.alertType === 'manual'
+          ? isEn ? 'Manual Trigger' : 'ส่งด้วยมือ (Manual)'
+          : row.alertType === 'scheduled'
+          ? isEn ? 'Scheduled Alert' : 'ส่งอัตโนมัติ (Scheduled)'
+          : isEn ? 'Email Recipient' : 'ผู้รับแจ้งเตือน';
+
       return {
         id: String(row.id || `alert-log-${idx}`),
-        eventId: String(row.eventId || row.id || `evt-${idx}`),
-        itemId: String(row.itemId || row.partId || ''),
-        partName: String(row.partName || row.description || row.itemName || (row.itemCount !== undefined ? `สรุปสินค้าใกล้หมด (${row.itemCount} รายการ)` : 'รายงานสต็อกต่ำ')),
-        partNo: String(row.partNo || row.partCode || row.stockCode || row.alertType || 'LOW-STOCK'),
+        eventId: String(row.eventId || row.episodeId || row.id || `evt-${idx}`),
+        itemId,
+        partName: String(
+          row.partName ||
+            row.description ||
+            row.itemName ||
+            master?.description ||
+            (isEn ? 'Low-Stock Report' : 'รายงานสต็อกต่ำ'),
+        ),
+        partNo: String(
+          row.partNo ||
+            row.partCode ||
+            row.stockCode ||
+            master?.partCode ||
+            master?.stockCode ||
+            'LOW-STOCK',
+        ),
         warehouseId: String(row.warehouseId || ''),
         warehouseName: String(row.warehouseName || 'Main Warehouse'),
-        quantityOnHand: String(row.quantityOnHand ?? row.available ?? row.balance ?? row.itemCount ?? '-'),
-        reorderPoint: String(row.reorderPoint ?? row.threshold ?? '-'),
+        quantityOnHand: String(
+          row.quantityOnHand ??
+            row.available ??
+            row.balance ??
+            bal?.available ??
+            bal?.balance ??
+            '-',
+        ),
+        reorderPoint: String(
+          row.reorderPoint ??
+            row.threshold ??
+            (master?.reorderPoint !== undefined && master?.reorderPoint !== null
+              ? Number(master.reorderPoint)
+              : '-'),
+        ),
         recipientUserId: String(row.recipientUserId || row.userId || ''),
-        recipientName: String(row.recipientName || row.recipient || row.triggeredByName || 'ผู้รับแจ้งเตือน'),
+        recipientName: String(row.recipientName || row.recipient || row.triggeredByName || triggerLabel),
         recipientEmail: String(
           row.recipientEmail ||
             row.toEmail ||
@@ -1885,6 +1988,7 @@ export const api = {
 
   // Notifications (merges real /overview/notifications + live inventory Smart Alerts)
   async getNotifications(limit = 30): Promise<{ notifications: AppNotification[]; unreadCount: number }> {
+    const isEn = typeof window !== 'undefined' && localStorage.getItem('cirrus_app_lang') === 'en';
     const readIds = getLocalReadNotificationIds();
     const currentUserId = cachedCurrentUser?.userId || 'current';
     const nowIso = new Date().toISOString();
@@ -1922,13 +2026,21 @@ export const api = {
         .slice(0, 3)
         .map((r: any) => r.requestedByName || `REQ-${String(r.id).slice(0, 6).toUpperCase()}`)
         .join(', ');
-      const extra = pendingReqs.length > 3 ? ` และอีก ${pendingReqs.length - 3} ใบ` : '';
+      const extra = pendingReqs.length > 3
+        ? isEn
+          ? ` and ${pendingReqs.length - 3} more`
+          : ` และอีก ${pendingReqs.length - 3} ใบ`
+        : '';
       smartAlerts.push({
         id,
         userId: currentUserId,
         moduleId: 'inventory',
-        title: `คำขอเบิกอะไหล่รออนุมัติ (${pendingReqs.length} รายการ)`,
-        message: `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติจ่ายของ`,
+        title: isEn
+          ? `Pending Requisitions (${pendingReqs.length})`
+          : `คำขอเบิกอะไหล่รออนุมัติ (${pendingReqs.length} รายการ)`,
+        message: isEn
+          ? `From ${preview}${extra} — click to review and approve issue`
+          : `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติจ่ายของ`,
         type: 'reminder',
         isRead: readIds.has(id),
         link: '/requests?status=pending',
@@ -1943,13 +2055,21 @@ export const api = {
         .slice(0, 3)
         .map((r: any) => r.returnedByName || `RET-${String(r.id).slice(0, 6).toUpperCase()}`)
         .join(', ');
-      const extra = pendingRets.length > 3 ? ` และอีก ${pendingRets.length - 3} ใบ` : '';
+      const extra = pendingRets.length > 3
+        ? isEn
+          ? ` and ${pendingRets.length - 3} more`
+          : ` และอีก ${pendingRets.length - 3} ใบ`
+        : '';
       smartAlerts.push({
         id,
         userId: currentUserId,
         moduleId: 'inventory',
-        title: `คำขอคืนพัสดุรออนุมัติ (${pendingRets.length} รายการ)`,
-        message: `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติรับคืน`,
+        title: isEn
+          ? `Pending Return Requests (${pendingRets.length})`
+          : `คำขอคืนพัสดุรออนุมัติ (${pendingRets.length} รายการ)`,
+        message: isEn
+          ? `From ${preview}${extra} — click to review and approve return`
+          : `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติรับคืน`,
         type: 'reminder',
         isRead: readIds.has(id),
         link: '/requests?status=pending',
@@ -1964,13 +2084,21 @@ export const api = {
         .slice(0, 3)
         .map((r: any) => r.customerName || r.createdByName || `SAL-${String(r.id).slice(0, 6).toUpperCase()}`)
         .join(', ');
-      const extra = pendingSales.length > 3 ? ` และอีก ${pendingSales.length - 3} ใบ` : '';
+      const extra = pendingSales.length > 3
+        ? isEn
+          ? ` and ${pendingSales.length - 3} more`
+          : ` และอีก ${pendingSales.length - 3} ใบ`
+        : '';
       smartAlerts.push({
         id,
         userId: currentUserId,
         moduleId: 'inventory',
-        title: `คำขอขายสินค้ารออนุมัติ (${pendingSales.length} รายการ)`,
-        message: `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติรายการขาย`,
+        title: isEn
+          ? `Pending Sales Requests (${pendingSales.length})`
+          : `คำขอขายสินค้ารออนุมัติ (${pendingSales.length} รายการ)`,
+        message: isEn
+          ? `From ${preview}${extra} — click to review and approve sale`
+          : `จาก ${preview}${extra} — กดเพื่อตรวจสอบและอนุมัติรายการขาย`,
         type: 'reminder',
         isRead: readIds.has(id),
         link: '/requests?status=pending',
@@ -2003,15 +2131,27 @@ export const api = {
           const id = `smart:overdue-returns:${fingerprint}`;
           const preview = overdueReqs
             .slice(0, 3)
-            .map((r) => `${r.requisitionNo} (${r.borrowerName}, เกิน ${r.daysDiff} วัน)`)
+            .map((r) =>
+              isEn
+                ? `${r.requisitionNo} (${r.borrowerName}, ${r.daysDiff}d overdue)`
+                : `${r.requisitionNo} (${r.borrowerName}, เกิน ${r.daysDiff} วัน)`,
+            )
             .join(', ');
-          const extra = overdueReqs.length > 3 ? ` และอีก ${overdueReqs.length - 3} ใบ` : '';
+          const extra = overdueReqs.length > 3
+            ? isEn
+              ? ` and ${overdueReqs.length - 3} more`
+              : ` และอีก ${overdueReqs.length - 3} ใบ`
+            : '';
           smartAlerts.push({
             id,
             userId: currentUserId,
             moduleId: 'inventory',
-            title: `พัสดุยืมเกินกำหนดคืน (${overdueReqs.length} ใบ)`,
-            message: `${preview}${extra} — กดเพื่อตรวจสอบและติดตามรับคืน`,
+            title: isEn
+              ? `Overdue Borrowed Returns (${overdueReqs.length})`
+              : `พัสดุยืมเกินกำหนดคืน (${overdueReqs.length} ใบ)`,
+            message: isEn
+              ? `${preview}${extra} — click to review and follow up`
+              : `${preview}${extra} — กดเพื่อตรวจสอบและติดตามรับคืน`,
             type: 'error',
             isRead: readIds.has(id),
             link: '/requests?status=approved',
@@ -2026,13 +2166,21 @@ export const api = {
             .slice(0, 3)
             .map((r) => `${r.requisitionNo} (${r.borrowerName})`)
             .join(', ');
-          const extra = dueTodayReqs.length > 3 ? ` และอีก ${dueTodayReqs.length - 3} ใบ` : '';
+          const extra = dueTodayReqs.length > 3
+            ? isEn
+              ? ` and ${dueTodayReqs.length - 3} more`
+              : ` และอีก ${dueTodayReqs.length - 3} ใบ`
+            : '';
           smartAlerts.push({
             id,
             userId: currentUserId,
             moduleId: 'inventory',
-            title: `พัสดุยืมครบกำหนดคืนวันนี้ (${dueTodayReqs.length} ใบ)`,
-            message: `${preview}${extra} — ครบกำหนดส่งคืนภายในวันนี้`,
+            title: isEn
+              ? `Borrowed Returns Due Today (${dueTodayReqs.length})`
+              : `พัสดุยืมครบกำหนดคืนวันนี้ (${dueTodayReqs.length} ใบ)`,
+            message: isEn
+              ? `${preview}${extra} — due for return today`
+              : `${preview}${extra} — ครบกำหนดส่งคืนภายในวันนี้`,
             type: 'warning',
             isRead: readIds.has(id),
             link: '/requests?status=approved',
@@ -2081,13 +2229,21 @@ export const api = {
         const fingerprint = outOfStock.map((x) => x.id).sort().join(',');
         const id = `smart:out-of-stock:${fingerprint}`;
         const preview = outOfStock.slice(0, 3).map((x) => x.name).join(', ');
-        const extra = outOfStock.length > 3 ? ` และอีก ${outOfStock.length - 3} รายการ` : '';
+        const extra = outOfStock.length > 3
+          ? isEn
+            ? ` and ${outOfStock.length - 3} more`
+            : ` และอีก ${outOfStock.length - 3} รายการ`
+          : '';
         smartAlerts.push({
           id,
           userId: currentUserId,
           moduleId: 'inventory',
-          title: `สินค้าหมดสต็อก (${outOfStock.length} รายการ)`,
-          message: `${preview}${extra} — ยอดคงเหลือ 0 ชิ้น กรุณารับสินค้าเข้าคลัง`,
+          title: isEn
+            ? `Out of Stock (${outOfStock.length} items)`
+            : `สินค้าหมดสต็อก (${outOfStock.length} รายการ)`,
+          message: isEn
+            ? `${preview}${extra} — 0 on hand, please replenish stock`
+            : `${preview}${extra} — ยอดคงเหลือ 0 ชิ้น กรุณารับสินค้าเข้าคลัง`,
           type: 'error',
           isRead: readIds.has(id),
           link: '/products?status=out_of_stock',
@@ -2098,14 +2254,25 @@ export const api = {
       if (lowStock.length > 0) {
         const fingerprint = lowStock.map((x) => `${x.id}:${x.qty}`).sort().join(',');
         const id = `smart:low-stock:${fingerprint}`;
-        const preview = lowStock.slice(0, 3).map((x) => `${x.name} (เหลือ ${x.qty})`).join(', ');
-        const extra = lowStock.length > 3 ? ` และอีก ${lowStock.length - 3} รายการ` : '';
+        const preview = lowStock
+          .slice(0, 3)
+          .map((x) => (isEn ? `${x.name} (${x.qty} left)` : `${x.name} (เหลือ ${x.qty})`))
+          .join(', ');
+        const extra = lowStock.length > 3
+          ? isEn
+            ? ` and ${lowStock.length - 3} more`
+            : ` และอีก ${lowStock.length - 3} รายการ`
+          : '';
         smartAlerts.push({
           id,
           userId: currentUserId,
           moduleId: 'inventory',
-          title: `สินค้าใกล้หมดสต็อก (${lowStock.length} รายการ)`,
-          message: `${preview}${extra} — ต่ำกว่าเกณฑ์เฝ้าระวัง (≤ 5 ชิ้น)`,
+          title: isEn
+            ? `Low Stock Alert (${lowStock.length} items)`
+            : `สินค้าใกล้หมดสต็อก (${lowStock.length} รายการ)`,
+          message: isEn
+            ? `${preview}${extra} — at or below reorder threshold`
+            : `${preview}${extra} — ต่ำกว่าเกณฑ์เฝ้าระวัง`,
           type: 'warning',
           isRead: readIds.has(id),
           link: '/products?status=low_stock',
@@ -2126,13 +2293,21 @@ export const api = {
           .slice(0, 3)
           .map((a: any) => a.requestNumber || a.adjustmentNo || a.id.slice(0, 8))
           .join(', ');
-        const extra = pending.length > 3 ? ` และอีก ${pending.length - 3} ใบ` : '';
+        const extra = pending.length > 3
+          ? isEn
+            ? ` and ${pending.length - 3} more`
+            : ` และอีก ${pending.length - 3} ใบ`
+          : '';
         smartAlerts.push({
           id,
           userId: currentUserId,
           moduleId: 'inventory',
-          title: `ใบปรับปรุงสต็อกรออนุมัติ (${pending.length} รายการ)`,
-          message: `เอกสาร ${preview}${extra} รอการตรวจสอบและอนุมัติ`,
+          title: isEn
+            ? `Pending Stock Adjustments (${pending.length})`
+            : `ใบปรับปรุงสต็อกรออนุมัติ (${pending.length} รายการ)`,
+          message: isEn
+            ? `Documents ${preview}${extra} awaiting review & approval`
+            : `เอกสาร ${preview}${extra} รอการตรวจสอบและอนุมัติ`,
           type: 'reminder',
           isRead: readIds.has(id),
           link: '/adjustments?status=pending',

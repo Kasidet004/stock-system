@@ -45,7 +45,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     partName: '',
     partNo: '',
     itemType: 'part',
-    returnPolicy: 'none' as 'none' | 'partial' | 'full',
+    returnPolicy: 'none' as 'none' | 'partial' | 'full' | 'container_only',
     companyId: '',
     categoryId: '',
     unitId: '',
@@ -346,7 +346,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       onChange={(e) =>
                         setFormData({
                           ...formData,
-                          returnPolicy: e.target.value as 'none' | 'partial' | 'full',
+                          returnPolicy: e.target.value as 'none' | 'partial' | 'full' | 'container_only',
                         })
                       }
                       className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
@@ -354,6 +354,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       <option value="none">{t.prodReturnPolicyOptNone}</option>
                       <option value="partial">{t.prodReturnPolicyOptPartial}</option>
                       <option value="full">{t.prodReturnPolicyOptFull}</option>
+                      <option value="container_only">{t.prodReturnPolicyOptContainerOnly}</option>
                     </select>
                   </div>
                 </div>
@@ -361,7 +362,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 {/* Company Selection */}
                 <div>
                   <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
-                    <span>สังกัดบริษัท (Company)</span> <span className="text-rose-500">*</span>
+                    <span>{isEn ? 'Company' : 'สังกัดบริษัท (Company)'}</span> <span className="text-rose-500">*</span>
                   </label>
                   <select
                     required

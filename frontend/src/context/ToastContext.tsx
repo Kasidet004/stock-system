@@ -16,6 +16,7 @@ interface ToastItem {
   type: ToastType;
   title: string;
   description?: string;
+  durationMs: number;
 }
 
 interface ToastContextValue {
@@ -34,7 +35,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const showToast = useCallback(
     ({ type = 'info', title, description, durationMs = 3500 }: ToastInput) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, type, title, description }]);
+      setToasts((prev) => [...prev.slice(-3), { id, type, title, description, durationMs }]);
       if (durationMs > 0) {
         setTimeout(() => {
           dismissToast(id);
@@ -64,11 +65,18 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   ? 'bg-rose-50 text-rose-600'
                   : 'bg-sky-50 text-sky-600';
 
+              const progressBarClass =
+                toast.type === 'success'
+                  ? 'bg-emerald-500/80'
+                  : toast.type === 'error'
+                  ? 'bg-rose-500/80'
+                  : 'bg-sky-500/80';
+
               return (
                 <div
                   key={toast.id}
                   role="status"
-                  className={`pointer-events-auto bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 border-l-4 ${accentClass} shadow-xl ring-1 ring-slate-900/5 p-3.5 flex items-start gap-3 animate-scale-up`}
+                  className={`relative overflow-hidden pointer-events-auto bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 border-l-4 ${accentClass} shadow-xl ring-1 ring-slate-900/5 p-3.5 flex items-start gap-3 animate-toast-in`}
                 >
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${iconBgClass}`}>
                     {toast.type === 'success' ? (
@@ -95,6 +103,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
+                  {toast.durationMs > 0 && (
+                    <div
+                      className={`absolute bottom-0 left-0 right-0 h-[2.5px] ${progressBarClass} animate-toast-progress`}
+                      style={{ animationDuration: `${toast.durationMs}ms` }}
+                    />
+                  )}
                 </div>
               );
             })}

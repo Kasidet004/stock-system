@@ -555,9 +555,11 @@ export interface Translations {
   returnPolicyNoneShort: string;
   returnPolicyPartialShort: string;
   returnPolicyFullShort: string;
+  returnPolicyContainerOnlyShort: string;
   returnPolicyNoneLong: string;
   returnPolicyPartialLong: string;
   returnPolicyFullLong: string;
+  returnPolicyContainerOnlyLong: string;
   btnRemoveItem: string;
   btnDoneClose: string;
   unitPieces: string;
@@ -606,6 +608,7 @@ export interface Translations {
   prodReturnPolicyOptNone: string;
   prodReturnPolicyOptPartial: string;
   prodReturnPolicyOptFull: string;
+  prodReturnPolicyOptContainerOnly: string;
   prodAddCatalogSubtitle: string;
   prodAddNoInitialStockNotice: string;
 
@@ -1267,9 +1270,11 @@ export const translations: Record<Language, Translations> = {
     returnPolicyNoneShort: 'ของสิ้นเปลือง',
     returnPolicyPartialShort: 'วัสดุเหลือคืน',
     returnPolicyFullShort: 'เครื่องมือยืม',
+    returnPolicyContainerOnlyShort: 'คืนเฉพาะภาชนะ',
     returnPolicyNoneLong: 'ของสิ้นเปลือง (ไม่ต้องคืน)',
     returnPolicyPartialLong: 'วัสดุ (เหลือคืนได้)',
     returnPolicyFullLong: 'เครื่องมือ (ต้องคืนครบ)',
+    returnPolicyContainerOnlyLong: 'คืนเฉพาะภาชนะ (Container Only)',
     btnRemoveItem: 'ลบรายการนี้',
     btnDoneClose: 'เสร็จสิ้น / ปิดหน้าต่าง',
     unitPieces: 'ชิ้น',
@@ -1318,6 +1323,7 @@ export const translations: Record<Language, Translations> = {
     prodReturnPolicyOptNone: '🟢 ของสิ้นเปลือง (ใช้แล้วหมดไป / ไม่ต้องคืน)',
     prodReturnPolicyOptPartial: '🟡 วัสดุใช้งาน (เหลือคืนได้ / ปิดงานได้)',
     prodReturnPolicyOptFull: '🔴 เครื่องมือยืม (ต้องนำส่งคืนคลังครบ)',
+    prodReturnPolicyOptContainerOnly: '🟣 คืนเฉพาะภาชนะ (Container Only)',
     prodAddCatalogSubtitle: 'ลงทะเบียนข้อมูลสินค้าหลักเข้าสู่ระบบ (ยอดสต็อกตั้งต้น = 0)',
     prodAddNoInitialStockNotice: 'การบันทึกนี้เป็นการขึ้นทะเบียนสินค้าในระบบ (ยอดคงเหลือเริ่มต้น = 0 ชิ้น) เมื่อมีของจริงมาส่ง ให้บันทึกรับเข้าที่เมนู "รับพัสดุเข้าคลัง" พร้อมระบุเลขที่ใบสั่งซื้อ (PO) และหมายเลขล็อต (Lot) เพื่อความถูกต้องทางบัญชี',
 
@@ -1978,9 +1984,11 @@ export const translations: Record<Language, Translations> = {
     returnPolicyNoneShort: 'Consumable',
     returnPolicyPartialShort: 'Returnable Material',
     returnPolicyFullShort: 'Loaned Tool',
+    returnPolicyContainerOnlyShort: 'Container Only',
     returnPolicyNoneLong: 'Consumable (No Return)',
     returnPolicyPartialLong: 'Material (Partial Return)',
     returnPolicyFullLong: 'Tool (Full Return)',
+    returnPolicyContainerOnlyLong: 'Container Only',
     btnRemoveItem: 'Remove this item',
     btnDoneClose: 'Done / Close',
     unitPieces: 'pcs',
@@ -2029,6 +2037,7 @@ export const translations: Record<Language, Translations> = {
     prodReturnPolicyOptNone: '🟢 Consumable (No return required)',
     prodReturnPolicyOptPartial: '🟡 Material (Partial return / consumable)',
     prodReturnPolicyOptFull: '🔴 Loaned Tool (Full return required)',
+    prodReturnPolicyOptContainerOnly: '🟣 Container Only',
     prodAddCatalogSubtitle: 'Register product master data into the catalog (initial stock = 0)',
     prodAddNoInitialStockNotice: 'This registers the product in the catalog with 0 initial stock. When physical stock arrives, receive it via "Goods Receipt" with a PO No. and Lot No. for accurate inventory tracking.',
 

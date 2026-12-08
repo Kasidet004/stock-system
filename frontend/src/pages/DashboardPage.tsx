@@ -752,8 +752,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                                     <div className={`w-full flex items-end justify-center ${isDense ? 'gap-1 print:gap-0.5' : 'gap-1.5 print:gap-1'} h-44 print:h-24 relative`}>
                                       {/* Receipt Bar */}
                                       <div
-                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-teal-500 group-hover:bg-teal-400 rounded-t-md transition-all relative`}
-                                        style={{ height: `${receiptH}%` }}
+                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-teal-500 group-hover:bg-teal-400 rounded-t-md transition-all duration-500 ease-out animate-bar-rise relative`}
+                                        style={{ height: `${receiptH}%`, animationDelay: `${Math.min(idx * 30, 240)}ms` }}
                                       >
                                         {d.receipts > 0 && (
                                           <span className="hidden print:block text-[8px] font-mono font-semibold text-teal-800 absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap tabular-nums">
@@ -763,8 +763,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                                       </div>
                                       {/* Issue Bar */}
                                       <div
-                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-rose-500 group-hover:bg-rose-400 rounded-t-md transition-all relative`}
-                                        style={{ height: `${issueH}%` }}
+                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-rose-500 group-hover:bg-rose-400 rounded-t-md transition-all duration-500 ease-out animate-bar-rise relative`}
+                                        style={{ height: `${issueH}%`, animationDelay: `${Math.min(idx * 30 + 40, 280)}ms` }}
                                       >
                                         {d.issues > 0 && (
                                           <span className="hidden print:block text-[8px] font-mono font-semibold text-rose-800 absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap tabular-nums">

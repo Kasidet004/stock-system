@@ -244,7 +244,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectTab 
 
       {/* Popover Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200/90 shadow-2xl ring-1 ring-slate-900/5 z-50 overflow-hidden animate-scale-up">
+        <div className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200/90 shadow-2xl ring-1 ring-slate-900/5 z-50 overflow-hidden origin-top-right animate-scale-up">
           {/* Header */}
           <div className="px-4 py-3 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between">
             <div className="flex items-center gap-2">

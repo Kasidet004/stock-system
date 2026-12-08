@@ -233,6 +233,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
         const remaining = Number(item.remainingQuantity);
         const returnedNow =
           itemsToReturn.find((x) => x.requisitionItemId === item.id)?.quantityReturned ?? 0;
+        if (item.returnPolicy === 'container_only' && returnedNow > 0) return true;
         return Number((remaining - returnedNow).toFixed(3)) <= 0;
       });
 
@@ -470,12 +471,23 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                                       {t.returnPolicyPartialShort}
                                     </span>
+                                  ) : item.returnPolicy === 'container_only' ? (
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
+                                      {t.returnPolicyContainerOnlyShort}
+                                    </span>
                                   ) : (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
                                       {t.returnPolicyFullShort}
                                     </span>
                                   )}
                                 </div>
+                                {item.returnPolicy === 'container_only' && (
+                                  <p className="text-[10px] text-purple-700 mt-1 leading-snug">
+                                    {locale.startsWith('en')
+                                      ? 'One-time return to settle this requisition (unused balance stays consumed).'
+                                      : 'คืนได้ 1 ครั้งเพื่อปิดใบเบิก (กรอกจำนวนที่เหลือคืน ส่วนต่างถือว่าใช้หมดไปกับงาน)'}
+                                  </p>
+                                )}
                               </td>
                               <td className="px-2 py-3 text-center text-slate-600 font-mono tabular-nums whitespace-nowrap">{Number(item.quantityIssued)}</td>
                               <td className="px-2 py-3 text-center text-emerald-600 font-mono tabular-nums whitespace-nowrap">{Number(item.quantityReturned)}</td>
