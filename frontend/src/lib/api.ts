@@ -51,6 +51,15 @@ let lastFetchedNotificationIds: string[] = [];
 const imageObjectUrlCache = new Map<string, string>();
 const requisitionLineCache = new Map<string, { partId: string; unitPriceSnapshot: string | number | null }>();
 const requisitionExpectedReturnCache = new Map<string, string | null>();
+const approvedRequisitionDetailCache = new Map<string, any>();
+const approvedReturnDetailCache = new Map<string, any>();
+const PENDING_REQS_CACHE_TTL_MS = 45_000;
+let pendingRequisitionsCache: { data: PendingRequisitionSummary[]; expiresAt: number } | null = null;
+let pendingRequisitionsInFlight: Promise<PendingRequisitionSummary[]> | null = null;
+
+function invalidatePendingRequisitionsCache() {
+  pendingRequisitionsCache = null;
+}
 
 function parseCalendarDate(raw: string): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
@@ -117,6 +126,10 @@ function clearSessionCaches() {
   imageObjectUrlCache.clear();
   requisitionLineCache.clear();
   requisitionExpectedReturnCache.clear();
+  approvedRequisitionDetailCache.clear();
+  approvedReturnDetailCache.clear();
+  pendingRequisitionsCache = null;
+  pendingRequisitionsInFlight = null;
 }
 
 function normalizeNotificationType(raw: unknown): AppNotification['type'] {
@@ -144,6 +157,32 @@ function setAuthToken(token: string | null) {
 }
 
 export type ApiErrorCode = 'NETWORK_ERROR' | 'SERVER_UNAVAILABLE' | 'SERVER_ERROR';
+
+function translateBackendError(raw: string, isEn: boolean): string {
+  if (isEn) return raw;
+  if (raw.includes('container return obligation must be discharged in full')) {
+    return 'สินค้าประเภทคืนเฉพาะภาชนะต้องยืนยันคืนเต็มจำนวนที่เบิกในครั้งเดียว และไม่สามารถคืนซ้ำได้';
+  }
+  if (raw.includes('This part must be returned in full, in one request')) {
+    return 'สินค้าประเภทนี้ต้องนำส่งคืนเต็มจำนวนที่เบิกในครั้งเดียว ห้ามคืนบางส่วน';
+  }
+  if (raw.includes('Returned quantity would exceed the quantity originally issued')) {
+    return 'จำนวนที่คืนรวมเกินกว่าจำนวนที่เบิกออกไปเดิม';
+  }
+  if (raw.includes("This part's return policy does not allow returns")) {
+    return 'สินค้าประเภทของสิ้นเปลืองไม่อนุญาตให้ทำรายการรับคืน';
+  }
+  if (raw.includes("only include lines from the returner's own requisitions")) {
+    return 'สามารถทำรายการคืนได้เฉพาะใบเบิกที่ตนเองเป็นผู้ขอเบิกเท่านั้น';
+  }
+  if (raw.includes('Cannot approve a return after its 24-hour expiry')) {
+    return 'ไม่สามารถอนุมัติใบคืนที่หมดอายุเกิน 24 ชั่วโมงได้';
+  }
+  if (raw.includes('Cannot approve a requisition after its 24-hour expiry')) {
+    return 'ไม่สามารถอนุมัติใบเบิกที่หมดอายุเกิน 24 ชั่วโมงได้';
+  }
+  return raw;
+}
 
 export class ApiError extends Error {
   code?: ApiErrorCode;
@@ -213,9 +252,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     try {
       const errorData = await response.json();
       if (errorData && typeof errorData.message === 'string') {
-        errorMessage = errorData.message;
+        errorMessage = translateBackendError(errorData.message, isEn);
       } else if (errorData && Array.isArray(errorData.message)) {
-        errorMessage = errorData.message.join(', ');
+        errorMessage = errorData.message.map((m: unknown) => translateBackendError(String(m), isEn)).join(', ');
       }
     } catch {
       // Keep friendly default error
@@ -1032,6 +1071,7 @@ export const api = {
 
     const resolvedExpectedReturnDate = reqObj?.expectedReturnDate ?? payload.expectedReturnDate ?? null;
     requisitionExpectedReturnCache.set(reqId, resolvedExpectedReturnDate);
+    invalidatePendingRequisitionsCache();
 
     return {
       result: {
@@ -1045,132 +1085,171 @@ export const api = {
   },
 
   async getPendingRequisitions(search?: string): Promise<{ requisitions: PendingRequisitionSummary[] }> {
-    try {
-      const [reqsRes, itemsRes, returnsRes] = await Promise.all([
-        request<any>('/inventory/requisitions'),
-        request<any>('/inventory/items').catch(() => []),
-        request<any>('/inventory/returns').catch(() => []),
-      ]);
-
-      const allReqs: any[] = Array.isArray(reqsRes) ? reqsRes : (reqsRes?.value || reqsRes?.data || []);
-      const rawItems: any[] = Array.isArray(itemsRes) ? itemsRes : (itemsRes?.value || itemsRes?.data || []);
-      const allReturns: any[] = Array.isArray(returnsRes) ? returnsRes : (returnsRes?.value || returnsRes?.data || []);
-
-      const itemMap = new Map<string, any>();
-      for (const it of rawItems) {
-        if (it?.id) itemMap.set(it.id, it);
+    const loadAll = async (): Promise<PendingRequisitionSummary[]> => {
+      const now = Date.now();
+      if (pendingRequisitionsCache && pendingRequisitionsCache.expiresAt > now) {
+        return pendingRequisitionsCache.data;
+      }
+      if (pendingRequisitionsInFlight) {
+        return pendingRequisitionsInFlight;
       }
 
-      // Only approved requisitions have actually issued stock that can be returned
-      const approvedReqs = allReqs.filter((r) => r.status === 'approved');
-      if (approvedReqs.length === 0) {
-        return { requisitions: [] };
-      }
+      pendingRequisitionsInFlight = (async () => {
+        try {
+          const [reqsRes, itemsRes, returnsRes] = await Promise.all([
+            request<any>('/inventory/requisitions'),
+            request<any>('/inventory/items').catch(() => []),
+            request<any>('/inventory/returns').catch(() => []),
+          ]);
 
-      // Sum already-returned quantities per requisitionLineId from all approved/pending returns
-      const activeReturns = allReturns.filter((rt) => rt.status === 'approved' || rt.status === 'pending');
+          const allReqs: any[] = Array.isArray(reqsRes) ? reqsRes : (reqsRes?.value || reqsRes?.data || []);
+          const rawItems: any[] = Array.isArray(itemsRes) ? itemsRes : (itemsRes?.value || itemsRes?.data || []);
+          const allReturns: any[] = Array.isArray(returnsRes) ? returnsRes : (returnsRes?.value || returnsRes?.data || []);
 
-      // Fetch details in parallel batches of 10 so older unreturned requisitions are never silently truncated
-      const fetchInBatches = async <T, R>(
-        list: T[],
-        batchSize: number,
-        fn: (item: T) => Promise<R>,
-      ): Promise<R[]> => {
-        const out: R[] = [];
-        for (let i = 0; i < list.length; i += batchSize) {
-          const chunk = list.slice(i, i + batchSize);
-          const results = await Promise.all(chunk.map(fn));
-          out.push(...results);
-        }
-        return out;
-      };
-
-      const [reqDetails, returnDetails] = await Promise.all([
-        fetchInBatches(approvedReqs, 10, (r) =>
-          request<any>(`/inventory/requisitions/${r.id}`).catch(() => null),
-        ),
-        fetchInBatches(activeReturns, 10, (rt) =>
-          request<any>(`/inventory/returns/${rt.id}`).catch(() => null),
-        ),
-      ]);
-
-      const returnedByLineId = new Map<string, number>();
-      for (const rt of returnDetails) {
-        const rtLines: any[] = Array.isArray(rt?.lines) ? rt.lines : [];
-        for (const rl of rtLines) {
-          if (rl?.requisitionLineId) {
-            const prev = returnedByLineId.get(rl.requisitionLineId) ?? 0;
-            returnedByLineId.set(rl.requisitionLineId, prev + Number(rl.quantity || 0));
+          const itemMap = new Map<string, any>();
+          for (const it of rawItems) {
+            if (it?.id) itemMap.set(it.id, it);
           }
+
+          // Only approved requisitions have actually issued stock that can be returned
+          const approvedReqs = allReqs.filter((r) => r.status === 'approved');
+          if (approvedReqs.length === 0) {
+            pendingRequisitionsCache = { data: [], expiresAt: Date.now() + PENDING_REQS_CACHE_TTL_MS };
+            return [];
+          }
+
+          // Sum already-returned quantities per requisitionLineId from all approved/pending returns
+          const activeReturns = allReturns.filter((rt) => rt.status === 'approved' || rt.status === 'pending');
+
+          // Fetch uncached details in parallel batches of 10; reuse immutable approved detail cache
+          const fetchInBatches = async <T, R>(
+            list: T[],
+            batchSize: number,
+            fn: (item: T) => Promise<R>,
+          ): Promise<R[]> => {
+            const out: R[] = [];
+            for (let i = 0; i < list.length; i += batchSize) {
+              const chunk = list.slice(i, i + batchSize);
+              const results = await Promise.all(chunk.map(fn));
+              out.push(...results);
+            }
+            return out;
+          };
+
+          const [reqDetails, returnDetails] = await Promise.all([
+            fetchInBatches(approvedReqs, 10, async (r) => {
+              const cached = approvedRequisitionDetailCache.get(String(r.id));
+              if (cached) return cached;
+              const detail = await request<any>(`/inventory/requisitions/${r.id}`).catch(() => null);
+              if (detail && detail.status === 'approved') {
+                approvedRequisitionDetailCache.set(String(r.id), detail);
+              }
+              return detail;
+            }),
+            fetchInBatches(activeReturns, 10, async (rt) => {
+              if (rt.status === 'approved') {
+                const cached = approvedReturnDetailCache.get(String(rt.id));
+                if (cached) return cached;
+              }
+              const detail = await request<any>(`/inventory/returns/${rt.id}`).catch(() => null);
+              if (detail && detail.status === 'approved') {
+                approvedReturnDetailCache.set(String(rt.id), detail);
+              }
+              return detail;
+            }),
+          ]);
+
+          const returnedByLineId = new Map<string, number>();
+          for (const rt of returnDetails) {
+            const rtLines: any[] = Array.isArray(rt?.lines) ? rt.lines : [];
+            for (const rl of rtLines) {
+              if (rl?.requisitionLineId) {
+                const prev = returnedByLineId.get(rl.requisitionLineId) ?? 0;
+                returnedByLineId.set(rl.requisitionLineId, prev + Number(rl.quantity || 0));
+              }
+            }
+          }
+
+          const summaries: PendingRequisitionSummary[] = [];
+          for (const detail of reqDetails) {
+            if (!detail || !Array.isArray(detail.lines)) continue;
+
+            const mappedLines = detail.lines
+              .map((line: any) => {
+                const master = itemMap.get(line.partId);
+                const returnPolicy = master?.returnPolicy ?? 'none';
+                const issued = Number(line.quantity || 0);
+                const returned = returnedByLineId.get(line.id) ?? 0;
+                const remaining = Math.max(0, Number((issued - returned).toFixed(3)));
+
+                return {
+                  id: String(line.id),
+                  itemId: String(line.partId),
+                  partName: master?.description || 'Unknown Item',
+                  partNo: master?.partCode || master?.stockCode || '',
+                  returnPolicy,
+                  quantityIssued: String(issued),
+                  quantityReturned: String(returned),
+                  quantityConsumed: '0',
+                  remainingQuantity: String(remaining),
+                  status: remaining > 0 ? 'issued' : 'returned',
+                };
+              })
+              .filter((l: any) => l.returnPolicy !== 'none' && Number(l.remainingQuantity) > 0);
+
+            if (mappedLines.length === 0) continue;
+
+            const reqNo = detail.requisitionNo || `REQ-${String(detail.id).slice(0, 8).toUpperCase()}`;
+            const borrower = detail.borrowerName || detail.requestedByName || 'พนักงาน';
+            const expDate: string | null = detail.expectedReturnDate ?? null;
+            requisitionExpectedReturnCache.set(String(detail.id), expDate);
+            const { isOverdue, daysDiff } = computeReturnDateStatus(expDate);
+
+            summaries.push({
+              id: String(detail.id),
+              requisitionNo: reqNo,
+              borrowerName: borrower,
+              department: null,
+              reason: detail.note ?? null,
+              expectedReturnDate: expDate,
+              isOverdue,
+              daysDiff,
+              status: detail.status,
+              createdAt: detail.createdAt,
+              items: mappedLines,
+            });
+          }
+
+          pendingRequisitionsCache = {
+            data: summaries,
+            expiresAt: Date.now() + PENDING_REQS_CACHE_TTL_MS,
+          };
+          return summaries;
+        } catch {
+          return [];
+        } finally {
+          pendingRequisitionsInFlight = null;
         }
-      }
+      })();
 
-      const summaries: PendingRequisitionSummary[] = [];
-      for (const detail of reqDetails) {
-        if (!detail || !Array.isArray(detail.lines)) continue;
+      return pendingRequisitionsInFlight;
+    };
 
-        const mappedLines = detail.lines
-          .map((line: any) => {
-            const master = itemMap.get(line.partId);
-            const returnPolicy = master?.returnPolicy ?? 'none';
-            const issued = Number(line.quantity || 0);
-            const returned = returnedByLineId.get(line.id) ?? 0;
-            const remaining = Math.max(0, Number((issued - returned).toFixed(3)));
-
-            return {
-              id: String(line.id),
-              itemId: String(line.partId),
-              partName: master?.description || 'Unknown Item',
-              partNo: master?.partCode || master?.stockCode || '',
-              returnPolicy,
-              quantityIssued: String(issued),
-              quantityReturned: String(returned),
-              quantityConsumed: '0',
-              remainingQuantity: String(remaining),
-              status: remaining > 0 ? 'issued' : 'returned',
-            };
-          })
-          .filter((l: any) => l.returnPolicy !== 'none' && Number(l.remainingQuantity) > 0);
-
-        if (mappedLines.length === 0) continue;
-
-        const reqNo = detail.requisitionNo || `REQ-${String(detail.id).slice(0, 8).toUpperCase()}`;
-        const borrower = detail.borrowerName || detail.requestedByName || 'พนักงาน';
-
-        if (search && search.trim()) {
-          const q = search.trim().toLowerCase();
-          const hit =
-            reqNo.toLowerCase().includes(q) ||
-            borrower.toLowerCase().includes(q) ||
-            mappedLines.some(
-              (l: any) => l.partName.toLowerCase().includes(q) || l.partNo.toLowerCase().includes(q),
-            );
-          if (!hit) continue;
-        }
-
-        const expDate: string | null = detail.expectedReturnDate ?? null;
-        requisitionExpectedReturnCache.set(String(detail.id), expDate);
-        const { isOverdue, daysDiff } = computeReturnDateStatus(expDate);
-
-        summaries.push({
-          id: String(detail.id),
-          requisitionNo: reqNo,
-          borrowerName: borrower,
-          department: null,
-          reason: detail.note ?? null,
-          expectedReturnDate: expDate,
-          isOverdue,
-          daysDiff,
-          status: detail.status,
-          createdAt: detail.createdAt,
-          items: mappedLines,
-        });
-      }
-
+    const summaries = await loadAll();
+    if (!search || !search.trim()) {
       return { requisitions: summaries };
-    } catch {
-      return { requisitions: [] };
     }
+    const q = search.trim().toLowerCase();
+    return {
+      requisitions: summaries.filter(
+        (s) =>
+          s.requisitionNo.toLowerCase().includes(q) ||
+          s.borrowerName.toLowerCase().includes(q) ||
+          s.items.some(
+            (l) => l.partName.toLowerCase().includes(q) || l.partNo.toLowerCase().includes(q),
+          ),
+      ),
+    };
   },
 
   // Returns (รับคืนพัสดุตามใบเบิก)
@@ -1216,6 +1295,7 @@ export const api = {
     await request<any>(`/inventory/returns/${retId}/approve`, {
       method: 'POST',
     });
+    invalidatePendingRequisitionsCache();
 
     const cachedExpDate = requisitionExpectedReturnCache.get(String(payload.requisitionId)) ?? null;
     const actualDate = payload.actualReturnDate ? parseCalendarDate(payload.actualReturnDate) : new Date();
@@ -2508,6 +2588,7 @@ export const api = {
         ? '/inventory/returns'
         : '/inventory/sales';
     await request<any>(`${base}/${id}/approve`, { method: 'POST' });
+    invalidatePendingRequisitionsCache();
   },
 
   async rejectInventoryRequest(kind: InventoryRequestKind, id: string): Promise<void> {
@@ -2518,6 +2599,7 @@ export const api = {
         ? '/inventory/returns'
         : '/inventory/sales';
     await request<any>(`${base}/${id}/reject`, { method: 'POST' });
+    invalidatePendingRequisitionsCache();
   },
 
   // Damaged Items Quarantine Lifecycle (v232-R7 — /inventory/damaged-items)

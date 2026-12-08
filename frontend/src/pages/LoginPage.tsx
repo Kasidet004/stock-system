@@ -458,7 +458,7 @@ export const LoginPage: React.FC = () => {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor="login-username" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   {t.loginEmailLabel}
                 </label>
                 <div className="relative">
@@ -466,7 +466,10 @@ export const LoginPage: React.FC = () => {
                     <User className="w-4 h-4" />
                   </div>
                   <input
+                    id="login-username"
+                    name="username"
                     type="text"
+                    autoComplete="username"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -477,7 +480,7 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   {t.loginPasswordLabel}
                 </label>
                 <div className="relative">
@@ -485,7 +488,10 @@ export const LoginPage: React.FC = () => {
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
+                    id="login-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

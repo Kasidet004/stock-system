@@ -57,13 +57,23 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onSelectTab 
     }
   }, []);
 
-  // Initial fetch and 30-second interval polling
+  // Initial fetch, 60-second visibility-aware polling, and refresh on tab focus
   useEffect(() => {
     void fetchUnreadCount();
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void fetchUnreadCount();
-    }, 30000);
-    return () => clearInterval(interval);
+    }, 60000);
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        void fetchUnreadCount();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [fetchUnreadCount]);
 
   // When opening the dropdown, reload the list

@@ -436,7 +436,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {hasPermission('inventory.create') && (
+            {(hasPermission('inventory.update') || hasPermission('inventory.create')) && (
               <button
                 type="button"
                 onClick={() => setShowAddModal(true)}
