@@ -183,9 +183,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn print:px-5 print:py-2 print:space-y-2">
+    <div className="space-y-6 animate-fadeIn print:px-4 print:py-1 print:space-y-1.5">
       {/* Print-Only Executive Report Header */}
-      <div className="hidden print:flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#0B192C] text-white">
+      <div className="hidden print:flex items-center justify-between px-4 py-2 rounded-xl bg-[#0B192C] text-white">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0">
             <Anchor className="w-5 h-5" />
@@ -724,7 +724,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                             <div className="border-b border-slate-200 w-full" />
                           </div>
 
-                          <div className="h-56 print:h-32 w-full flex items-end justify-between gap-1.5 sm:gap-2 print:gap-1 px-2 print:px-0 relative z-10">
+                          <div className="h-56 print:h-28 w-full flex items-end justify-between gap-1.5 sm:gap-2 print:gap-1 px-2 print:px-0 relative z-10">
                             {activeChartData.length > 0 ? (
                               activeChartData.map((d, idx) => {
                                 const receiptH = d.receipts > 0 ? Math.max(8, (d.receipts / maxVal) * 100) : 0;
@@ -1201,18 +1201,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       </div>
 
       {/* Print-Only Report Footer */}
-      <div className="hidden print:flex items-end justify-between pt-2 mt-0 border-t border-slate-200 text-[9px] text-slate-500">
+      <div className="hidden print:flex print-avoid-break items-end justify-between pt-3 mt-4 border-t border-slate-200 text-[9px] text-slate-500">
         <div className="space-y-0.5">
           <div className="font-semibold text-slate-700">{t.dashPdfFooterNote}</div>
           <div>© {new Date().getFullYear()} Cirrus Marine Co., Ltd. • Confidential Internal Inventory Report</div>
         </div>
-        <div className="flex items-center gap-8 text-center text-slate-600">
+        <div className="flex items-end gap-8 text-center text-slate-600">
           <div>
-            <div className="w-32 border-b border-slate-300 mb-1" />
+            <div className="w-36 h-5 border-b border-slate-300 mb-1" />
             <span>{locale.startsWith('en') ? 'Prepared By' : 'ผู้จัดทำรายงาน'}</span>
           </div>
           <div>
-            <div className="w-32 border-b border-slate-300 mb-1" />
+            <div className="w-36 h-5 border-b border-slate-300 mb-1" />
             <span>{locale.startsWith('en') ? 'Reviewed / Approved By' : 'ผู้ตรวจสอบ / ผู้อนุมัติ'}</span>
           </div>
         </div>
