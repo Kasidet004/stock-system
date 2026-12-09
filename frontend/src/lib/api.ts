@@ -167,6 +167,9 @@ function translateBackendError(raw: string, isEn: boolean): string {
   if (raw.includes('already been settled by a prior approved return')) {
     return 'ใบเบิกสินค้าประเภทคืนเฉพาะภาชนะนี้ถูกปิดภาระการคืนไปแล้วจากการรับคืนรอบก่อนหน้า';
   }
+  if (raw.includes('cannot be approved by the same user')) {
+    return 'ไม่สามารถอนุมัติเอกสารที่สร้างโดยบัญชีของตนเองได้ กรุณาให้ผู้ดูแลท่านอื่นอนุมัติ';
+  }
   if (raw.includes('container return obligation must be discharged in full')) {
     return 'สินค้าประเภทคืนเฉพาะภาชนะต้องยืนยันคืนเต็มจำนวนที่เบิกในครั้งเดียว และไม่สามารถคืนซ้ำได้';
   }
@@ -1304,14 +1307,26 @@ export const api = {
       throw new Error('ไม่สามารถอ่านรหัสใบรับคืนจากเซิร์ฟเวอร์ได้');
     }
 
+    let pendingApproval = false;
     try {
       await request<any>(`/inventory/returns/${retId}/approve`, {
         method: 'POST',
       });
     } catch (approveErr) {
-      // Clean up the newly-created pending return so failed auto-approvals never leave zombie pending rows
-      await request<any>(`/inventory/returns/${retId}/reject`, { method: 'POST' }).catch(() => undefined);
-      throw approveErr;
+      const errMsg = approveErr instanceof Error ? approveErr.message : String(approveErr);
+      const errStatus = approveErr instanceof ApiError ? approveErr.status : undefined;
+      const isSelfApprovalOrPermissionBlock =
+        errStatus === 403 ||
+        /same user|บัญชีของตนเอง|forbidden|permission/i.test(errMsg);
+
+      if (isSelfApprovalOrPermissionBlock) {
+        // Backend enforces Maker-Checker (self-approval forbidden): keep return as pending for another approver
+        pendingApproval = true;
+      } else {
+        // Clean up the newly-created pending return so failed validation auto-approvals never leave zombie pending rows
+        await request<any>(`/inventory/returns/${retId}/reject`, { method: 'POST' }).catch(() => undefined);
+        throw approveErr;
+      }
     }
     invalidatePendingRequisitionsCache();
 
@@ -1343,7 +1358,7 @@ export const api = {
         isOverdue,
         daysText,
         returnedItemsCount: returnableLines.length,
-        requisitionStatus: 'returned',
+        requisitionStatus: pendingApproval ? 'pending_approval' : 'returned',
       },
     };
   },

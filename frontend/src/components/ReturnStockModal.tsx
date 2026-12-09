@@ -29,6 +29,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   onSuccess,
 }) => {
   const { t, locale } = useLanguage();
+  const isEn = locale.startsWith('en');
   const [pendingReqs, setPendingReqs] = useState<PendingRequisitionSummary[]>([]);
   const [loadingReqs, setLoadingReqs] = useState(false);
   const [selectedReqId, setSelectedReqId] = useState<string>('');
@@ -337,31 +338,88 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           )}
 
           {successResult ? (
-            <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-4 animate-fadeIn">
-              <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
+            <div
+              className={`p-6 rounded-2xl text-center space-y-4 animate-fadeIn border ${
+                successResult.requisitionStatus === 'pending_approval'
+                  ? 'bg-amber-50/80 border-amber-200'
+                  : 'bg-emerald-50 border-emerald-200'
+              }`}
+            >
+              <div
+                className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto ${
+                  successResult.requisitionStatus === 'pending_approval'
+                    ? 'bg-amber-100 text-amber-600'
+                    : 'bg-emerald-100 text-emerald-600'
+                }`}
+              >
+                {successResult.requisitionStatus === 'pending_approval' ? (
+                  <Clock className="w-6 h-6" />
+                ) : (
+                  <CheckCircle2 className="w-6 h-6" />
+                )}
               </div>
               <div>
-                <h3 className="text-lg font-bold text-emerald-900">
-                  {t.returnSuccessTitle}
+                <h3
+                  className={`text-lg font-bold ${
+                    successResult.requisitionStatus === 'pending_approval'
+                      ? 'text-amber-900'
+                      : 'text-emerald-900'
+                  }`}
+                >
+                  {successResult.requisitionStatus === 'pending_approval'
+                    ? isEn
+                      ? 'Return Request Submitted (Pending Approval)'
+                      : 'ส่งคำขอรับคืนเรียบร้อยแล้ว (รออนุมัติ)'
+                    : t.returnSuccessTitle}
                 </h3>
-                <p className="text-sm text-emerald-700 mt-1">
+                <p
+                  className={`text-sm mt-1 ${
+                    successResult.requisitionStatus === 'pending_approval'
+                      ? 'text-amber-800'
+                      : 'text-emerald-700'
+                  }`}
+                >
                   {t.returnDocNo}: <strong className="font-mono">{successResult.returnNo}</strong>
                 </p>
-                <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white shadow-sm border border-emerald-200">
+                {successResult.requisitionStatus === 'pending_approval' && (
+                  <p className="text-xs text-amber-700 mt-1.5 max-w-md mx-auto">
+                    {isEn
+                      ? 'Self-approval is restricted by policy. Please have another approver approve this return in the Approvals Center.'
+                      : 'ระบบไม่อนุญาตให้ผู้สร้างใบคืนกดอนุมัติเอง กรุณาให้ผู้ดูแลท่านอื่นเข้าไปกดอนุมัติที่หน้า "ศูนย์อนุมัติคำขอฯ"'}
+                  </p>
+                )}
+                <div
+                  className={`mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white shadow-sm border ${
+                    successResult.requisitionStatus === 'pending_approval'
+                      ? 'border-amber-200'
+                      : 'border-emerald-200'
+                  }`}
+                >
                   <Clock className="w-3.5 h-3.5 text-slate-500" />
                   <span className={successResult.isOverdue ? 'text-rose-600 font-bold' : 'text-emerald-600'}>
-                    {successResult.daysText}
+                    {successResult.daysText || (isEn ? 'Recorded' : 'บันทึกแล้ว')}
                   </span>
                   <span className="text-slate-300">|</span>
-                  <span className="text-slate-700">{successResult.requisitionStatus === 'completed' ? t.returnStatusAllCompleted : t.returnStatusPartial}</span>
+                  <span className="text-slate-700">
+                    {successResult.requisitionStatus === 'pending_approval'
+                      ? isEn
+                        ? 'Pending Approval'
+                        : 'รอผู้อนุมัติตรวจสอบ'
+                      : successResult.requisitionStatus === 'completed'
+                        ? t.returnStatusAllCompleted
+                        : t.returnStatusPartial}
+                  </span>
                 </div>
               </div>
               <div className="pt-2">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors cursor-pointer"
+                  className={`px-6 py-2 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors cursor-pointer ${
+                    successResult.requisitionStatus === 'pending_approval'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
                 >
                   {t.returnCloseWindow}
                 </button>
