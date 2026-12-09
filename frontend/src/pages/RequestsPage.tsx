@@ -11,6 +11,9 @@ import type {
   StockReservationRecord,
 } from '../types';
 import { AuthImage } from '../components/ImageUploadField';
+import FilterToolbar, {
+  type FilterChip,
+} from '@/components/ui/filter-toolbar';
 import {
   FileCheck2,
   PackageMinus,
@@ -371,9 +374,9 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
       )}
 
       {/* Main Card */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {/* Tabs */}
-        <div className="px-4 pt-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center gap-1.5">
+        <div className="px-4 pt-3 bg-slate-50/80 border-b border-slate-200/80 rounded-t-xl flex flex-wrap items-center gap-1.5">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -425,30 +428,121 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
             )}
           </div>
 
-          {activeTab === 'reservations' ? (
-            <select
-              value={reservationStatusFilter}
-              onChange={(e) => setReservationStatusFilter(e.target.value)}
-              className="h-9 px-3 text-xs sm:text-sm bg-white border border-slate-200/90 rounded-lg text-slate-700 focus:outline-none focus:border-sky-500 cursor-pointer"
-            >
-              <option value="active">{isEn ? 'Active Reservations' : 'กำลังจองสต็อก (Active)'}</option>
-              <option value="consumed">{isEn ? 'Consumed' : 'ตัดสต็อกแล้ว (Consumed)'}</option>
-              <option value="released">{isEn ? 'Released' : 'คืนยอดจองแล้ว (Released)'}</option>
-              <option value="all">{isEn ? 'All Statuses' : 'ทุกสถานะ'}</option>
-            </select>
-          ) : (
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 px-3 text-xs sm:text-sm bg-white border border-slate-200/90 rounded-lg text-slate-700 focus:outline-none focus:border-sky-500 cursor-pointer"
-            >
-              <option value="all">{isEn ? 'All Statuses' : 'ทุกสถานะ'}</option>
-              <option value="pending">{isEn ? 'Pending Approval' : 'รออนุมัติ (Pending)'}</option>
-              <option value="approved">{isEn ? 'Approved' : 'อนุมัติแล้ว (Approved)'}</option>
-              <option value="rejected">{isEn ? 'Rejected' : 'ปฏิเสธ (Rejected)'}</option>
-              <option value="expired">{isEn ? 'Expired' : 'หมดอายุ (Expired)'}</option>
-            </select>
-          )}
+          <div className="flex-1 min-w-[220px]">
+            <FilterToolbar
+              filters={
+                activeTab === 'reservations'
+                  ? reservationStatusFilter !== 'all'
+                    ? [
+                        {
+                          id: 'status',
+                          label: isEn ? 'Status' : 'สถานะ',
+                          value:
+                            reservationStatusFilter === 'active'
+                              ? isEn ? 'Active' : 'กำลังจองสต็อก'
+                              : reservationStatusFilter === 'consumed'
+                                ? isEn ? 'Consumed' : 'ตัดสต็อกแล้ว'
+                                : isEn ? 'Released' : 'คืนยอดจองแล้ว',
+                          optionValue: reservationStatusFilter,
+                        },
+                      ]
+                    : []
+                  : statusFilter !== 'all'
+                    ? [
+                        {
+                          id: 'status',
+                          label: isEn ? 'Status' : 'สถานะ',
+                          value:
+                            statusFilter === 'pending'
+                              ? isEn ? 'Pending' : 'รออนุมัติ'
+                              : statusFilter === 'approved'
+                                ? isEn ? 'Approved' : 'อนุมัติแล้ว'
+                                : statusFilter === 'rejected'
+                                  ? isEn ? 'Rejected' : 'ปฏิเสธ'
+                                  : isEn ? 'Expired' : 'หมดอายุ',
+                          optionValue: statusFilter,
+                        },
+                      ]
+                    : []
+              }
+              onRemove={() => {
+                if (activeTab === 'reservations') setReservationStatusFilter('all');
+                else setStatusFilter('all');
+              }}
+              onClearAll={() => {
+                if (activeTab === 'reservations') setReservationStatusFilter('all');
+                else setStatusFilter('all');
+              }}
+              label={isEn ? 'Status filter' : 'ตัวกรองสถานะ'}
+              emptyLabel={isEn ? 'All statuses' : 'แสดงทุกสถานะ'}
+              clearLabel={isEn ? 'Clear' : 'ล้าง'}
+              addFilter={{
+                fields:
+                  activeTab === 'reservations'
+                    ? [
+                        {
+                          id: 'status',
+                          label: isEn ? 'Reservation Status' : 'สถานะการจอง',
+                          icon: <Lock size={14} />,
+                          options: [
+                            {
+                              value: 'active',
+                              label: isEn ? 'Active' : 'กำลังจองสต็อก',
+                              icon: <span className="w-2 h-2 rounded-full bg-amber-500" />,
+                            },
+                            {
+                              value: 'consumed',
+                              label: isEn ? 'Consumed' : 'ตัดสต็อกแล้ว',
+                              icon: <span className="w-2 h-2 rounded-full bg-emerald-500" />,
+                            },
+                            {
+                              value: 'released',
+                              label: isEn ? 'Released' : 'คืนยอดจองแล้ว',
+                              icon: <span className="w-2 h-2 rounded-full bg-slate-400" />,
+                            },
+                          ],
+                        },
+                      ]
+                    : [
+                        {
+                          id: 'status',
+                          label: isEn ? 'Approval Status' : 'สถานะคำขอ',
+                          icon: <Clock size={14} />,
+                          options: [
+                            {
+                              value: 'pending',
+                              label: isEn ? 'Pending' : 'รออนุมัติ',
+                              icon: <span className="w-2 h-2 rounded-full bg-amber-500" />,
+                            },
+                            {
+                              value: 'approved',
+                              label: isEn ? 'Approved' : 'อนุมัติแล้ว',
+                              icon: <span className="w-2 h-2 rounded-full bg-emerald-500" />,
+                            },
+                            {
+                              value: 'rejected',
+                              label: isEn ? 'Rejected' : 'ปฏิเสธ',
+                              icon: <span className="w-2 h-2 rounded-full bg-rose-500" />,
+                            },
+                            {
+                              value: 'expired',
+                              label: isEn ? 'Expired' : 'หมดอายุ',
+                              icon: <span className="w-2 h-2 rounded-full bg-slate-400" />,
+                            },
+                          ],
+                        },
+                      ],
+                onAdd: (chip: FilterChip) => {
+                  const nextVal = chip.optionValue ?? 'all';
+                  if (activeTab === 'reservations') setReservationStatusFilter(nextVal);
+                  else setStatusFilter(nextVal);
+                },
+                label: isEn ? 'Filter status' : 'กรองสถานะ',
+                backLabel: isEn ? 'Back' : 'ย้อนกลับ',
+                align: 'end',
+              }}
+            />
+          </div>
         </div>
 
         {/* Table */}

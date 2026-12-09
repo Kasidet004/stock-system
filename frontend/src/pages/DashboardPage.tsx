@@ -218,8 +218,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       {/* Light Enterprise Command Header */}
       <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-5 print:hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#0B192C] text-sky-400 flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-[#0B192C] text-sky-400 flex items-center justify-center shrink-0 shadow-sm">
               <Anchor className="w-5 h-5" />
             </div>
             <div>

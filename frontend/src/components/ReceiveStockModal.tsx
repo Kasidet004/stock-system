@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
 import { AddProductModal } from './AddProductModal';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 export interface ReceiveItemRow {
   rowId: string;
@@ -65,6 +66,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
   const [loadingMeta, setLoadingMeta] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -111,17 +113,47 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     }
   }, [isOpen, preselectedProduct]);
 
+  const isDirty =
+    !successMessage &&
+    (Boolean(poNumber.trim()) ||
+      Boolean(supplierName.trim()) ||
+      Boolean(sharedNotes.trim()) ||
+      items.length > 1 ||
+      items.some(
+        (it) =>
+          (Boolean(it.productId) && it.productId !== preselectedProduct?.id) ||
+          (it.quantity !== '' && it.quantity !== '1') ||
+          Boolean(it.notes.trim()),
+      ));
+
+  const requestClose = () => {
+    if (submitting) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+    } else {
+      onClose();
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) setShowDiscardConfirm(false);
+  }, [isOpen]);
+
   // Close on Escape key (only when child AddProductModal is closed)
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting && !showAddProductModal) {
-        onClose();
+      if (e.key === 'Escape' && !submitting && !showAddProductModal && !showDiscardConfirm) {
+        if (isDirty) {
+          setShowDiscardConfirm(true);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, submitting, showAddProductModal, onClose]);
+  }, [isOpen, submitting, showAddProductModal, showDiscardConfirm, isDirty, onClose]);
 
   if (!isOpen) return null;
 
@@ -309,7 +341,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     ? createPortal(
       <div
         onClick={(e) => {
-          if (e.target === e.currentTarget && !submitting && !showAddProductModal) onClose();
+          if (e.target === e.currentTarget && !submitting && !showAddProductModal) requestClose();
         }}
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
@@ -330,7 +362,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submitting}
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
@@ -721,7 +753,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
             <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={submitting}
                 className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-sm font-medium transition-colors cursor-pointer"
               >
@@ -753,6 +785,14 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         </div>
 
         {/* Quick Add Product Modal from Combobox */}
+        <UnsavedChangesDialog
+          isOpen={showDiscardConfirm}
+          onCancel={() => setShowDiscardConfirm(false)}
+          onConfirmDiscard={() => {
+            setShowDiscardConfirm(false);
+            onClose();
+          }}
+        />
         <AddProductModal
           isOpen={showAddProductModal}
           onClose={() => setShowAddProductModal(false)}

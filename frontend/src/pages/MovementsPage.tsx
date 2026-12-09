@@ -1,8 +1,12 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { api } from '../lib/api';
 import { exportMovementsToXlsx } from '../lib/xlsxExport';
 import { useLanguage } from '../context/LanguageContext';
 import type { StockMovementItem, InventoryMetadata } from '../types';
+import FilterToolbar, {
+  type FilterChip,
+  type FilterField,
+} from '@/components/ui/filter-toolbar';
 import {
   ArrowLeftRight,
   RefreshCw,
@@ -122,6 +126,102 @@ export const MovementsPage: React.FC = () => {
   const hasActiveFilters =
     searchTerm !== '' || warehouseId !== '' || movementType !== 'all' || startDate !== '' || endDate !== '';
 
+  const isEn = language === 'en';
+
+  const movementFilterFields = useMemo<FilterField[]>(() => {
+    const fields: FilterField[] = [
+      {
+        id: 'movementType',
+        label: isEn ? 'Movement Type' : 'ประเภทรายการ',
+        icon: <ArrowLeftRight size={14} />,
+        options: [
+          {
+            value: 'receipt',
+            label: t.movTypeReceipt,
+            icon: <span className="w-2 h-2 rounded-full bg-emerald-500" />,
+          },
+          {
+            value: 'issue',
+            label: t.movTypeIssue,
+            icon: <span className="w-2 h-2 rounded-full bg-rose-500" />,
+          },
+          {
+            value: 'return',
+            label: t.movTypeReturn,
+            icon: <span className="w-2 h-2 rounded-full bg-violet-500" />,
+          },
+          {
+            value: 'sale',
+            label: t.movTypeSale,
+            icon: <span className="w-2 h-2 rounded-full bg-blue-500" />,
+          },
+          {
+            value: 'adjustment',
+            label: t.movTypeAdjustment,
+            icon: <span className="w-2 h-2 rounded-full bg-amber-500" />,
+          },
+        ],
+      },
+    ];
+    if (meta?.warehouses && meta.warehouses.length > 0) {
+      fields.push({
+        id: 'warehouse',
+        label: isEn ? 'Warehouse' : 'คลังสินค้า',
+        icon: <Building2 size={14} />,
+        options: meta.warehouses.map((w) => ({
+          value: w.id,
+          label: `${w.name} (${w.code})`,
+        })),
+      });
+    }
+    return fields;
+  }, [isEn, meta, t]);
+
+  const activeMovementFilters = useMemo<FilterChip[]>(() => {
+    const chips: FilterChip[] = [];
+    if (movementType !== 'all') {
+      const labelMap: Record<string, string> = {
+        receipt: t.movTypeReceipt,
+        issue: t.movTypeIssue,
+        return: t.movTypeReturn,
+        sale: t.movTypeSale,
+        adjustment: t.movTypeAdjustment,
+      };
+      chips.push({
+        id: 'movementType',
+        label: isEn ? 'Type' : 'ประเภท',
+        value: labelMap[movementType] ?? movementType,
+        optionValue: movementType,
+      });
+    }
+    if (warehouseId) {
+      const wh = meta?.warehouses.find((w) => w.id === warehouseId);
+      chips.push({
+        id: 'warehouse',
+        label: isEn ? 'Warehouse' : 'คลังสินค้า',
+        value: wh ? `${wh.name} (${wh.code})` : warehouseId,
+        optionValue: warehouseId,
+      });
+    }
+    return chips;
+  }, [movementType, warehouseId, meta, isEn, t]);
+
+  const handleAddMovementFilter = (chip: FilterChip) => {
+    const raw = chip.optionValue ?? chip.value ?? '';
+    if (chip.id === 'movementType') {
+      setMovementType(raw || 'all');
+    } else if (chip.id === 'warehouse') {
+      setWarehouseId(raw);
+    }
+    setPage(1);
+  };
+
+  const handleRemoveMovementFilter = (id: string) => {
+    if (id === 'movementType') setMovementType('all');
+    else if (id === 'warehouse') setWarehouseId('');
+    setPage(1);
+  };
+
   const formatDateTime = (dateStr: string) => {
     try {
       const d = new Date(dateStr);
@@ -187,7 +287,6 @@ export const MovementsPage: React.FC = () => {
   };
 
   const locale = language === 'th' ? 'th-TH' : 'en-US';
-  const isEn = language === 'en';
 
   const handleExportExcel = async () => {
     setExporting(true);
@@ -351,9 +450,9 @@ export const MovementsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
           {/* Search Input */}
-          <div className="lg:col-span-2 relative">
+          <div className="lg:col-span-3 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -367,46 +466,8 @@ export const MovementsPage: React.FC = () => {
             />
           </div>
 
-          {/* Warehouse Dropdown */}
-          <div>
-            <select
-              value={warehouseId}
-              onChange={(e) => {
-                setWarehouseId(e.target.value);
-                setPage(1);
-              }}
-              className="w-full h-9 px-3 text-xs sm:text-sm rounded-lg border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
-            >
-              <option value="">{t.movAllWarehouses}</option>
-              {meta?.warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Movement Type Filter */}
-          <div>
-            <select
-              value={movementType}
-              onChange={(e) => {
-                setMovementType(e.target.value);
-                setPage(1);
-              }}
-              className="w-full h-9 px-3 text-xs sm:text-sm rounded-lg border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-700"
-            >
-              <option value="all">{t.movAllTypes}</option>
-              <option value="receipt">{t.movTypeReceipt}</option>
-              <option value="issue">{t.movTypeIssue}</option>
-              <option value="return">{t.movTypeReturn}</option>
-              <option value="sale">{t.movTypeSale}</option>
-              <option value="adjustment">{t.movTypeAdjustment}</option>
-            </select>
-          </div>
-
           {/* Date Picker Range */}
-          <div className="flex items-center gap-1.5">
+          <div className="lg:col-span-2 flex items-center gap-1.5">
             <input
               type="date"
               value={startDate}
@@ -429,6 +490,29 @@ export const MovementsPage: React.FC = () => {
               title={t.movEndDate}
             />
           </div>
+        </div>
+
+        {/* Animated Filter Toolbar for Movement Type & Warehouse */}
+        <div className="pt-2.5 border-t border-slate-100">
+          <FilterToolbar
+            filters={activeMovementFilters}
+            onRemove={handleRemoveMovementFilter}
+            onClearAll={() => {
+              setMovementType('all');
+              setWarehouseId('');
+              setPage(1);
+            }}
+            label={isEn ? 'Movement filters' : 'ตัวกรองประวัติเคลื่อนไหว'}
+            emptyLabel={isEn ? 'All movement types & warehouses' : 'แสดงทุกประเภทรายการและทุกคลัง'}
+            clearLabel={t.movClearFilters}
+            addFilter={{
+              fields: movementFilterFields,
+              onAdd: handleAddMovementFilter,
+              label: isEn ? 'Add filter' : 'เพิ่มตัวกรอง',
+              backLabel: isEn ? 'Back to filters' : 'กลับไปเลือกหัวข้อ',
+              align: 'end',
+            }}
+          />
         </div>
       </div>
 

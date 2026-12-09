@@ -210,7 +210,37 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
         'สถานะสต็อก',
       ];
 
-  const colWidths = [8, 18, 18, 36, 30, 22, 24, 11, 15, 18, 16, 15, 16, 20, 17];
+  const formatReturnPolicy = (policy?: string | null): string => {
+    switch (policy) {
+      case 'full':
+        return isEn ? 'Full Return' : 'คืนเต็มจำนวน';
+      case 'partial':
+        return isEn ? 'Partial Return' : 'คืนบางส่วน';
+      case 'container_only':
+        return isEn ? 'Container Only' : 'คืนเฉพาะภาชนะ';
+      case 'none':
+      default:
+        return isEn ? 'Consumable' : 'ของสิ้นเปลือง';
+    }
+  };
+
+  /** Estimate Excel column width (accounts for Thai glyphs + AutoFilter dropdown arrow). */
+  const visualLen = (text: string): number => {
+    let w = 0;
+    for (const ch of text) {
+      // Thai combining vowels/tone marks take 0 extra horizontal width
+      if (/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(ch)) continue;
+      // Wide/uppercase chars slightly wider
+      w += /[\u0E00-\u0E7F]/.test(ch) ? 1.05 : /[A-Z0-9]/.test(ch) ? 1.1 : 0.95;
+    }
+    return Math.ceil(w);
+  };
+
+  const minWidths = [9, 20, 20, 32, 26, 20, 18, 12, 18, 20, 18, 16, 18, 21, 16];
+  const maxWidths = [10, 26, 26, 52, 38, 34, 28, 16, 22, 24, 20, 18, 20, 24, 20];
+  const colWidths = headers.map((h, i) =>
+    Math.min(maxWidths[i], Math.max(minWidths[i], visualLen(h) + 6)),
+  );
   const lastCol = colLetter(headers.length - 1); // 'O'
 
   // Summary counts for subtitle bar
@@ -257,7 +287,7 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
   // Row 1: Executive Navy Banner
   rows.push({
     rowNum: 1,
-    height: 32,
+    height: 36,
     cells: headers.map((_, idx) => ({
       type: 'str',
       value: idx === 0 ? bannerText : '',
@@ -268,7 +298,7 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
   // Row 2: Export Metadata & Summary
   rows.push({
     rowNum: 2,
-    height: 22,
+    height: 24,
     cells: headers.map((_, idx) => ({
       type: 'str',
       value: idx === 0 ? subtitleText : '',
@@ -287,7 +317,7 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
   const headerRowNum = 4;
   rows.push({
     rowNum: headerRowNum,
-    height: 26,
+    height: 32,
     cells: headers.map((h) => ({ type: 'str', value: h, style: STYLE.HEADER })),
   });
 
@@ -322,9 +352,28 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
       statusStyle = STYLE.STATUS_LOW;
     }
 
+    const policyLabel = formatReturnPolicy(p.returnPolicy);
+    const rowStrings = [
+      String(idx + 1),
+      p.partNo || '-',
+      p.barcode || '-',
+      p.partName || '-',
+      p.companyName || '-',
+      p.categoryName || '-',
+      p.brandName || '-',
+      p.unitAbbreviation || p.unitName || 'EA',
+      policyLabel,
+    ];
+    rowStrings.forEach((s, ci) => {
+      const needed = visualLen(s) + 4;
+      if (needed > colWidths[ci]) {
+        colWidths[ci] = Math.min(maxWidths[ci], needed);
+      }
+    });
+
     rows.push({
       rowNum: rNum,
-      height: 22,
+      height: 24,
       cells: [
         { type: 'num', value: idx + 1, style: centerStyle },
         { type: 'str', value: p.partNo || '-', style: textStyle },
@@ -334,7 +383,7 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
         { type: 'str', value: p.categoryName || '-', style: textStyle },
         { type: 'str', value: p.brandName || '-', style: textStyle },
         { type: 'str', value: p.unitAbbreviation || p.unitName || 'EA', style: centerStyle },
-        { type: 'str', value: String(p.returnPolicy || 'none'), style: centerStyle },
+        { type: 'str', value: policyLabel, style: centerStyle },
         { type: 'num', value: safePrice, style: priceStyle },
         { type: 'num', value: safeOnHand, style: qtyStyle },
         { type: 'num', value: safeReserved, style: qtyStyle },
@@ -438,7 +487,7 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="2">
-    <numFmt numFmtId="164" formatCode="#,##0.000"/>
+    <numFmt numFmtId="164" formatCode="#,##0.00"/>
     <numFmt numFmtId="165" formatCode="#,##0.00"/>
   </numFmts>
   <fonts count="8">
@@ -488,8 +537,8 @@ export function exportProductsToXlsx(items: Product[], filename: string, isEn: b
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
@@ -824,8 +873,8 @@ export function exportMovementsToXlsx(
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import { ImageUploadField } from './ImageUploadField';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import type { PendingRequisitionSummary } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -50,6 +51,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   >({});
 
   const [submitting, setSubmitting] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successResult, setSuccessResult] = useState<{
     returnNo: string;
@@ -252,24 +254,49 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
     }
   };
 
+  const isDirty =
+    !successResult &&
+    (Boolean(notes.trim()) ||
+      Boolean(evidencePhotoUrl.trim()) ||
+      Object.values(returnItemsState).some(
+        (st) => st.condition !== 'good' || Boolean(st.notes.trim()),
+      ));
+
+  const requestClose = () => {
+    if (submitting) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+    } else {
+      onClose();
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) setShowDiscardConfirm(false);
+  }, [isOpen]);
+
   // Close on Escape key
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) {
-        onClose();
+      if (e.key === 'Escape' && !submitting && !showDiscardConfirm) {
+        if (isDirty) {
+          setShowDiscardConfirm(true);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, submitting, onClose]);
+  }, [isOpen, submitting, showDiscardConfirm, isDirty, onClose]);
 
   if (!isOpen) return null;
 
   return createPortal(
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
+        if (e.target === e.currentTarget && !submitting) requestClose();
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
@@ -292,7 +319,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={submitting}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40"
           >
@@ -636,7 +663,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           <div className="flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-slate-200/80 bg-slate-50/80 shrink-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submitting}
               className="px-4 py-2 text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
             >
@@ -653,6 +680,14 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
           </div>
         )}
       </div>
+      <UnsavedChangesDialog
+        isOpen={showDiscardConfirm}
+        onCancel={() => setShowDiscardConfirm(false)}
+        onConfirmDiscard={() => {
+          setShowDiscardConfirm(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body,
   );

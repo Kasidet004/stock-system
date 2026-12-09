@@ -43,6 +43,10 @@ import { AddProductModal } from '../components/AddProductModal';
 import { EditProductModal } from '../components/EditProductModal';
 import { MasterDataModal } from '../components/MasterDataModal';
 import { AuthImage } from '../components/ImageUploadField';
+import FilterToolbar, {
+  type FilterChip,
+  type FilterField,
+} from '@/components/ui/filter-toolbar';
 
 export interface ProductsPageProps {
   initialSearch?: string;
@@ -256,6 +260,123 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     setPage(0);
   };
 
+  const isEn = locale.startsWith('en');
+
+  const productFilterFields = useMemo<FilterField[]>(() => {
+    const fields: FilterField[] = [
+      {
+        id: 'stockStatus',
+        label: t.prodFilterStock,
+        icon: <Layers size={14} />,
+        options: [
+          {
+            value: 'normal',
+            label: t.prodFilterNormal,
+            icon: <span className="w-2 h-2 rounded-full bg-emerald-500" />,
+          },
+          {
+            value: 'low_stock',
+            label: t.prodFilterLow,
+            icon: <span className="w-2 h-2 rounded-full bg-amber-500" />,
+          },
+          {
+            value: 'out_of_stock',
+            label: t.prodFilterEmpty,
+            icon: <span className="w-2 h-2 rounded-full bg-rose-500" />,
+          },
+        ],
+      },
+      {
+        id: 'activeStatus',
+        label: isEn ? 'Item Status' : 'สถานะสินค้า',
+        icon: <CheckCircle2 size={14} />,
+        options: [
+          {
+            value: 'active',
+            label: t.prodStatusActive,
+            icon: <span className="w-2 h-2 rounded-full bg-emerald-500" />,
+          },
+          {
+            value: 'inactive',
+            label: t.prodStatusInactive,
+            icon: <span className="w-2 h-2 rounded-full bg-rose-500" />,
+          },
+          {
+            value: 'all',
+            label: t.prodStatusAllShort,
+            icon: <span className="w-2 h-2 rounded-full bg-slate-400" />,
+          },
+        ],
+      },
+    ];
+    if (companies.length > 0) {
+      fields.push({
+        id: 'company',
+        label: t.prodCompanyFilterLabel,
+        icon: <Building2 size={14} />,
+        options: companies.map((c) => ({
+          value: c.id,
+          label: `${c.code} - ${c.name}`,
+        })),
+      });
+    }
+    return fields;
+  }, [companies, isEn, t]);
+
+  const activeProductFilters = useMemo<FilterChip[]>(() => {
+    const chips: FilterChip[] = [];
+    if (stockStatus !== 'all') {
+      const labelMap: Record<string, string> = {
+        normal: t.prodFilterNormal,
+        low_stock: t.prodFilterLow,
+        out_of_stock: t.prodFilterEmpty,
+      };
+      chips.push({
+        id: 'stockStatus',
+        label: t.prodFilterStock,
+        value: labelMap[stockStatus] ?? stockStatus,
+        optionValue: stockStatus,
+      });
+    }
+    if (activeStatus !== 'active') {
+      chips.push({
+        id: 'activeStatus',
+        label: isEn ? 'Item Status' : 'สถานะสินค้า',
+        value: activeStatus === 'inactive' ? t.prodStatusInactive : t.prodStatusAllShort,
+        optionValue: activeStatus,
+      });
+    }
+    if (selectedCompanyId !== 'all') {
+      const comp = companies.find((c) => c.id === selectedCompanyId);
+      chips.push({
+        id: 'company',
+        label: t.prodCompanyFilterLabel,
+        value: comp ? `${comp.code} - ${comp.name}` : selectedCompanyId,
+        optionValue: selectedCompanyId,
+      });
+    }
+    return chips;
+  }, [stockStatus, activeStatus, selectedCompanyId, companies, isEn, t]);
+
+  const handleAddProductFilter = (chip: FilterChip) => {
+    const raw = chip.optionValue ?? chip.value ?? '';
+    if (chip.id === 'stockStatus') {
+      setStockStatus(raw as 'all' | 'normal' | 'low_stock' | 'out_of_stock');
+    } else if (chip.id === 'activeStatus') {
+      setActiveStatus(raw as 'active' | 'inactive' | 'all');
+    } else if (chip.id === 'company') {
+      setSelectedCompanyId(raw);
+    }
+    setPage(0);
+  };
+
+  const handleRemoveProductFilter = (id: string) => {
+    if (id === 'stockStatus') setStockStatus('all');
+    else if (id === 'activeStatus') setActiveStatus('active');
+    else if (id === 'company') setSelectedCompanyId('all');
+    setPage(0);
+  };
+
   const handleCopySku = async (product: Product) => {
     if (!product.partNo || typeof navigator === 'undefined' || !navigator.clipboard) return;
     try {
@@ -424,6 +545,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           q: searchTerm || undefined,
           companyId: selectedCompanyId !== 'all' ? selectedCompanyId : undefined,
           stockStatus: stockStatus !== 'all' ? stockStatus : undefined,
+          activeStatus,
         });
         showToast({ type: 'success', title: t.prodToastExportSuccess });
       } catch (err: unknown) {
@@ -581,168 +703,67 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
         {/* Search & Filters */}
         <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3">
-          {/* Row 1: Search Input + Company Filter + Active/Inactive Segmented Control */}
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-            <form onSubmit={handleSearchSubmit} className="flex-1 flex gap-2">
-              <div className="relative flex-1">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Search className="w-4 h-4" />
-                </div>
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
+          {/* Row 1: Search Input */}
+          <form onSubmit={handleSearchSubmit} className="flex gap-2">
+            <div className="relative flex-1">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <Search className="w-4 h-4" />
+              </div>
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setPage(0);
+                }}
+                placeholder={t.prodSearchPlaceholder}
+                className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm('');
                     setPage(0);
                   }}
-                  placeholder={t.prodSearchPlaceholder}
-                  className="w-full h-10 pl-10 pr-9 bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
-                />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchTerm('');
-                      setPage(0);
-                    }}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
-                    aria-label="Clear search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-              <button
-                type="submit"
-                className="h-10 px-5 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold rounded-lg text-sm shadow-sm transition-all whitespace-nowrap cursor-pointer"
-              >
-                {t.search}
-              </button>
-            </form>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {companies.length > 0 && (
-                <div className="flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <select
-                    value={selectedCompanyId}
-                    onChange={(e) => {
-                      setSelectedCompanyId(e.target.value);
-                      setPage(0);
-                    }}
-                    aria-label={t.prodCompanyFilterLabel}
-                    className="h-10 px-2.5 bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all cursor-pointer"
-                  >
-                    <option value="all">{t.prodCompanyAll}</option>
-                    {companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} - {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               )}
-
-              {/* Active Status Segmented Toggle */}
-              <div className="bg-slate-100 p-1 rounded-lg inline-flex items-center gap-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => { setActiveStatus('active'); setPage(0); }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeStatus === 'active'
-                      ? 'bg-white text-emerald-700 shadow-sm'
-                      : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>{t.prodStatusActive}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setActiveStatus('inactive'); setPage(0); }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeStatus === 'inactive'
-                      ? 'bg-white text-rose-700 shadow-sm'
-                      : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                  <span>{t.prodStatusInactive}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setActiveStatus('all'); setPage(0); }}
-                  className={`px-2.5 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${activeStatus === 'all'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  {t.prodStatusAllShort}
-                </button>
-              </div>
             </div>
-          </div>
+            <button
+              type="submit"
+              className="h-10 px-5 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold rounded-lg text-sm shadow-sm transition-all whitespace-nowrap cursor-pointer"
+            >
+              {t.search}
+            </button>
+          </form>
 
-          {/* Row 2: Stock Status Filter Chips & Clear Action */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-semibold text-slate-500 mr-1.5 flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-slate-400" />
-                <span>{t.prodFilterStock}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => { setStockStatus('all'); setPage(0); }}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${stockStatus === 'all'
-                    ? 'bg-[#0B192C] text-white shadow-sm'
-                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-              >
-                {t.prodFilterAll}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setStockStatus('normal'); setPage(0); }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${stockStatus === 'normal'
-                    ? 'bg-[#0B192C] text-white shadow-sm'
-                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>{t.prodFilterNormal}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setStockStatus('low_stock'); setPage(0); }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${stockStatus === 'low_stock'
-                    ? 'bg-[#0B192C] text-white shadow-sm'
-                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                <span>{t.prodFilterLow}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setStockStatus('out_of_stock'); setPage(0); }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer ${stockStatus === 'out_of_stock'
-                    ? 'bg-[#0B192C] text-white shadow-sm'
-                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                <span>{t.prodFilterEmpty}</span>
-              </button>
-            </div>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>{t.prodClearFilters}</span>
-              </button>
-            )}
+          {/* Row 2: Animated Filter Toolbar */}
+          <div className="pt-2.5 border-t border-slate-100 flex items-center gap-2.5">
+            <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <FilterToolbar
+              filters={activeProductFilters}
+              onRemove={handleRemoveProductFilter}
+              onClearAll={() => {
+                setStockStatus('all');
+                setActiveStatus('active');
+                setSelectedCompanyId('all');
+                setPage(0);
+              }}
+              label={isEn ? 'Product filters' : 'ตัวกรองสินค้า'}
+              emptyLabel={isEn ? 'All active products (no extra filters)' : 'แสดงสินค้าที่เปิดใช้งานทั้งหมด'}
+              clearLabel={t.prodClearFilters}
+              addFilter={{
+                fields: productFilterFields,
+                onAdd: handleAddProductFilter,
+                label: isEn ? 'Add filter' : 'เพิ่มตัวกรอง',
+                backLabel: isEn ? 'Back to filters' : 'กลับไปเลือกหัวข้อ',
+                align: 'end',
+              }}
+            />
           </div>
         </div>
 

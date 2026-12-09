@@ -1675,6 +1675,7 @@ export const api = {
     categoryId?: string;
     brandId?: string;
     stockStatus?: string;
+    activeStatus?: 'active' | 'inactive' | 'all';
   }): Promise<void> {
     const res = await this.searchProducts({
       q: params?.q,
@@ -1682,6 +1683,7 @@ export const api = {
       categoryId: params?.categoryId,
       brandId: params?.brandId,
       stockStatus: params?.stockStatus,
+      status: params?.activeStatus ?? 'active',
       limit: 5000,
       offset: 0,
     });

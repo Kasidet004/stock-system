@@ -17,6 +17,7 @@ import {
   Coins,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 export interface SaleItemRow {
   rowId: string;
@@ -56,6 +57,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   const [items, setItems] = useState<SaleItemRow[]>([]);
 
   const [submitting, setSubmitting] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successResult, setSuccessResult] = useState<{
     saleNo: string;
@@ -79,6 +81,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   // Reset form on open
   useEffect(() => {
     if (isOpen) {
+      setShowDiscardConfirm(false);
       setError(null);
       setSuccessResult(null);
       setCustomerName('');
@@ -311,24 +314,45 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
     }
   };
 
+  const isDirty =
+    !successResult &&
+    (customerName.trim().length > 0 ||
+      vesselName.trim().length > 0 ||
+      customerPhone.trim().length > 0 ||
+      customerTaxId.trim().length > 0 ||
+      customerAddress.trim().length > 0 ||
+      notes.trim().length > 0 ||
+      paymentMethod !== 'cash' ||
+      items.length > 1 ||
+      items.some((it) => it.quantity !== '1'));
+
+  const requestClose = () => {
+    if (submitting) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+    } else {
+      onClose();
+    }
+  };
+
   // Close on Escape key
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || showDiscardConfirm) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !submitting) {
-        onClose();
+        requestClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, submitting, onClose]);
+  }, [isOpen, showDiscardConfirm, submitting, isDirty, onClose]);
 
   if (!isOpen) return null;
 
   return createPortal(
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
+        if (e.target === e.currentTarget && !submitting) requestClose();
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
@@ -351,7 +375,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -686,7 +710,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
           <div className="flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-slate-200/80 bg-slate-50/80 shrink-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submitting}
               className="px-4 py-2 text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
             >
@@ -703,6 +727,15 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
           </div>
         )}
       </div>
+
+      <UnsavedChangesDialog
+        isOpen={showDiscardConfirm}
+        onCancel={() => setShowDiscardConfirm(false)}
+        onConfirmDiscard={() => {
+          setShowDiscardConfirm(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body,
   );

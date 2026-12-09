@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
 import { ImageUploadField } from './ImageUploadField';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import type { InventoryMetadata } from '../types';
 import {
   X,
@@ -57,6 +58,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   });
 
   const [submitting, setSubmitting] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -77,6 +79,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   // Reset form and load metadata when modal opens
   useEffect(() => {
     if (isOpen) {
+      setShowDiscardConfirm(false);
       setError(null);
       setSuccessMessage(null);
       setLoadingMeta(true);
@@ -115,17 +118,35 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     }
   }, [isOpen, initialPartName]);
 
+  const isDirty =
+    !successMessage &&
+    ((formData.partName.trim().length > 0 && formData.partName !== (initialPartName || '')) ||
+      formData.partNo.trim().length > 0 ||
+      formData.unitCost.trim().length > 0 ||
+      formData.unitSellPrice.trim().length > 0 ||
+      formData.reorderPoint.trim().length > 0 ||
+      Boolean(formData.imagePath));
+
+  const requestClose = () => {
+    if (submitting) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+    } else {
+      onClose();
+    }
+  };
+
   // Close on Escape key
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || showDiscardConfirm) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !submitting) {
-        onClose();
+        requestClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, submitting, onClose]);
+  }, [isOpen, showDiscardConfirm, submitting, isDirty, onClose]);
 
   // Handle Item Type change with Smart Default for Return Policy
   const handleItemTypeChange = (newItemType: string) => {
@@ -234,7 +255,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   return createPortal(
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
+        if (e.target === e.currentTarget && !submitting) requestClose();
       }}
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn overflow-y-auto"
     >
@@ -257,7 +278,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={submitting}
             className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
           >
@@ -524,7 +545,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           <div className="px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submitting}
               className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-200/70 rounded-xl transition-all cursor-pointer"
             >
@@ -541,6 +562,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           </div>
         </form>
       </div>
+
+      <UnsavedChangesDialog
+        isOpen={showDiscardConfirm}
+        onCancel={() => setShowDiscardConfirm(false)}
+        onConfirmDiscard={() => {
+          setShowDiscardConfirm(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body
   );

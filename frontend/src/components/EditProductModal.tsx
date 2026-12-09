@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
 import { ImageUploadField } from './ImageUploadField';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import type { Product, InventoryMetadata, InventoryUnitItem } from '../types';
 import {
   X,
@@ -53,6 +54,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   });
 
   const [originalUnitId, setOriginalUnitId] = useState<string>('');
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   // Inline "Add New Unit" state
   const [showNewUnitForm, setShowNewUnitForm] = useState(false);
@@ -85,6 +88,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     }
 
     let active = true;
+    setShowDiscardConfirm(false);
+    setInitialSnapshot(null);
     setError(null);
     setSuccessMessage(null);
     setShowNewUnitForm(false);
@@ -105,7 +110,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         const initialUnitId = current.unitId || m.units.find((u) => u.abbreviation === current.unitAbbreviation)?.id || m.units[0]?.id || '';
         setOriginalUnitId(initialUnitId);
 
-        setFormData({
+        const loadedForm = {
           partName: current.partName || '',
           partNo: current.partNo || '',
           itemType: current.itemType || 'part',
@@ -119,7 +124,9 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           reorderPoint: current.reorderPoint !== null && current.reorderPoint !== undefined ? String(current.reorderPoint) : '',
           isActive: current.isActive !== false,
           imagePath: current.imagePath || '',
-        });
+        };
+        setFormData(loadedForm);
+        setInitialSnapshot(JSON.stringify(loadedForm));
       })
       .catch((err) => {
         if (!active) return;
@@ -135,15 +142,31 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     };
   }, [isOpen, product]);
 
+  const isDirty =
+    !successMessage &&
+    !loadingMeta &&
+    initialSnapshot !== null &&
+    (JSON.stringify(formData) !== initialSnapshot ||
+      (showNewUnitForm && (newUnitName.trim().length > 0 || newUnitAbbr.trim().length > 0)));
+
+  const requestClose = () => {
+    if (submitting) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+    } else {
+      onClose();
+    }
+  };
+
   // Close on Escape key
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || showDiscardConfirm) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape' && !submitting) requestClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose, submitting]);
+  }, [isOpen, showDiscardConfirm, onClose, submitting, isDirty]);
 
   if (!isOpen || !product) return null;
 
@@ -275,7 +298,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   return createPortal(
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
+        if (e.target === e.currentTarget && !submitting) requestClose();
       }}
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn overflow-y-auto"
     >
@@ -308,7 +331,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={submitting}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
             aria-label="Close"
@@ -723,7 +746,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submitting}
               className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 rounded-xl font-medium text-xs sm:text-sm transition-colors cursor-pointer"
             >
@@ -746,6 +769,15 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           </div>
         </form>
       </div>
+
+      <UnsavedChangesDialog
+        isOpen={showDiscardConfirm}
+        onCancel={() => setShowDiscardConfirm(false)}
+        onConfirmDiscard={() => {
+          setShowDiscardConfirm(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body,
   );
