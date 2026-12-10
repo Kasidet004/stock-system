@@ -42,6 +42,9 @@ import type {
   LowStockAlertSettings,
   LowStockAlertRecipient,
   LowStockAlertItem,
+  SupplierRecord,
+  CreateSupplierPayload,
+  UpdateSupplierPayload,
 } from '../types';
 import { exportProductsToXlsx } from './xlsxExport';
 
@@ -2516,6 +2519,147 @@ export const api = {
       name: res.name,
       abbreviation: res.abbreviation || res.name,
     };
+  },
+
+  // Procurement Suppliers CRUD (/procurement/suppliers)
+  async getSuppliers(): Promise<SupplierRecord[]> {
+    const res = await request<any>('/procurement/suppliers');
+    const list: any[] = Array.isArray(res) ? res : (res?.data || res?.value || []);
+    return list.map((s: any) => ({
+      id: String(s.id),
+      name: String(s.name || ''),
+      abbreviation: s.abbreviation ?? null,
+      contactName: s.contactName ?? null,
+      email: s.email ?? null,
+      phone: s.phone ?? null,
+      website: s.website ?? null,
+      address: s.address ?? null,
+      city: s.city ?? null,
+      country: s.country ?? null,
+      category: s.category ?? null,
+      status: String(s.status || 'active').toLowerCase(),
+      taxId: s.taxId ?? null,
+      paymentTerms: s.paymentTerms ?? null,
+      rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
+      notes: s.notes ?? null,
+      bankName: s.bankName ?? null,
+      bankAccountName: s.bankAccountName ?? null,
+      bankAccountNumber: s.bankAccountNumber ?? null,
+      companyId: s.companyId ?? null,
+      companyCode: s.companyCode ?? null,
+      companyName: s.companyName ?? null,
+      brands: Array.isArray(s.brands) ? s.brands : undefined,
+      createdAt: s.createdAt ?? null,
+      updatedAt: s.updatedAt ?? null,
+    }));
+  },
+
+  async createSupplier(payload: CreateSupplierPayload): Promise<SupplierRecord> {
+    if (!cachedCurrentUser) {
+      await this.getCurrentUser();
+    }
+    const createdBy = cachedCurrentUser?.userId;
+    if (!createdBy) {
+      throw new Error('กรุณาเข้าสู่ระบบใหม่อีกครั้งก่อนเพิ่มซัพพลายเออร์');
+    }
+
+    const body: Record<string, unknown> = {
+      name: payload.name.trim(),
+      createdBy,
+    };
+    if (payload.abbreviation?.trim()) body.abbreviation = payload.abbreviation.trim().toUpperCase();
+    if (payload.contactName?.trim()) body.contactName = payload.contactName.trim();
+    if (payload.email?.trim()) body.email = payload.email.trim();
+    if (payload.phone?.trim()) body.phone = payload.phone.trim();
+    if (payload.address?.trim()) body.address = payload.address.trim();
+    if (payload.taxId?.trim()) body.taxId = payload.taxId.trim();
+    if (payload.paymentTerms?.trim()) body.paymentTerms = payload.paymentTerms.trim();
+    if (payload.notes?.trim()) body.notes = payload.notes.trim();
+    if (payload.status) body.status = payload.status;
+
+    const s = await request<any>('/procurement/suppliers', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    return {
+      id: String(s.id),
+      name: String(s.name || payload.name.trim()),
+      abbreviation: s.abbreviation ?? null,
+      contactName: s.contactName ?? null,
+      email: s.email ?? null,
+      phone: s.phone ?? null,
+      website: s.website ?? null,
+      address: s.address ?? null,
+      city: s.city ?? null,
+      country: s.country ?? null,
+      category: s.category ?? null,
+      status: String(s.status || 'active').toLowerCase(),
+      taxId: s.taxId ?? null,
+      paymentTerms: s.paymentTerms ?? null,
+      rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
+      notes: s.notes ?? null,
+      bankName: s.bankName ?? null,
+      bankAccountName: s.bankAccountName ?? null,
+      bankAccountNumber: s.bankAccountNumber ?? null,
+      companyId: s.companyId ?? null,
+      companyCode: s.companyCode ?? null,
+      companyName: s.companyName ?? null,
+      brands: Array.isArray(s.brands) ? s.brands : undefined,
+      createdAt: s.createdAt ?? null,
+      updatedAt: s.updatedAt ?? null,
+    };
+  },
+
+  async updateSupplier(id: string, payload: UpdateSupplierPayload): Promise<SupplierRecord> {
+    const body: Record<string, unknown> = {};
+    if (payload.name !== undefined) body.name = payload.name.trim();
+    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim().toUpperCase() || null;
+    if (payload.contactName !== undefined) body.contactName = payload.contactName.trim() || null;
+    if (payload.email !== undefined) body.email = payload.email.trim() || null;
+    if (payload.phone !== undefined) body.phone = payload.phone.trim() || null;
+    if (payload.address !== undefined) body.address = payload.address.trim() || null;
+    if (payload.taxId !== undefined) body.taxId = payload.taxId.trim() || null;
+    if (payload.paymentTerms !== undefined) body.paymentTerms = payload.paymentTerms.trim() || null;
+    if (payload.notes !== undefined) body.notes = payload.notes.trim() || null;
+    if (payload.status !== undefined) body.status = payload.status;
+
+    const s = await request<any>(`/procurement/suppliers/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+    return {
+      id: String(s.id || id),
+      name: String(s.name || payload.name || ''),
+      abbreviation: s.abbreviation ?? null,
+      contactName: s.contactName ?? null,
+      email: s.email ?? null,
+      phone: s.phone ?? null,
+      website: s.website ?? null,
+      address: s.address ?? null,
+      city: s.city ?? null,
+      country: s.country ?? null,
+      category: s.category ?? null,
+      status: String(s.status || payload.status || 'active').toLowerCase(),
+      taxId: s.taxId ?? null,
+      paymentTerms: s.paymentTerms ?? null,
+      rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
+      notes: s.notes ?? null,
+      bankName: s.bankName ?? null,
+      bankAccountName: s.bankAccountName ?? null,
+      bankAccountNumber: s.bankAccountNumber ?? null,
+      companyId: s.companyId ?? null,
+      companyCode: s.companyCode ?? null,
+      companyName: s.companyName ?? null,
+      brands: Array.isArray(s.brands) ? s.brands : undefined,
+      createdAt: s.createdAt ?? null,
+      updatedAt: s.updatedAt ?? null,
+    };
+  },
+
+  async deleteSupplier(id: string): Promise<void> {
+    await request<void>(`/procurement/suppliers/${id}`, {
+      method: 'DELETE',
+    });
   },
 
   // Lot Detail & Update (PATCH /inventory/item-lots/:id — accepts only supplierId & note)

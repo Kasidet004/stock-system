@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import type {
   InventoryBrandItem,
   InventoryCategoryItem,
   InventoryUnitItem,
+  SupplierRecord,
 } from '../types';
 import {
   X,
@@ -13,12 +15,23 @@ import {
   Tag,
   Layers,
   Ruler,
+  Truck,
   Plus,
   Pencil,
   Check,
   RefreshCw,
   AlertCircle,
   CheckCircle2,
+  Search,
+  Mail,
+  Phone,
+  MapPin,
+  User,
+  Building2,
+  Landmark,
+  Trash2,
+  Power,
+  Info,
 } from 'lucide-react';
 
 interface MasterDataModalProps {
@@ -27,50 +40,95 @@ interface MasterDataModalProps {
   onUpdated?: () => void;
 }
 
-type MasterTab = 'brands' | 'categories' | 'units';
+type MasterTab = 'brands' | 'categories' | 'units' | 'suppliers';
+
+interface SupplierFormState {
+  name: string;
+  abbreviation: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  address: string;
+  taxId: string;
+  paymentTerms: string;
+  notes: string;
+  status: 'active' | 'inactive';
+}
+
+const EMPTY_SUPPLIER_FORM: SupplierFormState = {
+  name: '',
+  abbreviation: '',
+  contactName: '',
+  email: '',
+  phone: '',
+  address: '',
+  taxId: '',
+  paymentTerms: '',
+  notes: '',
+  status: 'active',
+};
 
 export const MasterDataModal: React.FC<MasterDataModalProps> = ({
   isOpen,
   onClose,
   onUpdated,
 }) => {
+  const { hasPermission, isAdmin } = useAuth();
   const { language } = useLanguage();
   const isEn = language === 'en';
+
+  const canReadSuppliers = isAdmin || hasPermission('procurement.read');
+  const canCreateSupplier = isAdmin || hasPermission('procurement.create');
+  const canUpdateSupplier = isAdmin || hasPermission('procurement.update');
+  const canDeleteSupplier = isAdmin || hasPermission('procurement.delete');
 
   const [activeTab, setActiveTab] = useState<MasterTab>('brands');
   const [brands, setBrands] = useState<InventoryBrandItem[]>([]);
   const [categories, setCategories] = useState<InventoryCategoryItem[]>([]);
   const [units, setUnits] = useState<InventoryUnitItem[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Add form state
+  // Add form state (brands / categories / units)
   const [newName, setNewName] = useState('');
   const [newAbbr, setNewAbbr] = useState('');
   const [newCode, setNewCode] = useState('');
 
-  // Inline edit state
+  // Inline edit state (brands / categories / units)
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editAbbr, setEditAbbr] = useState('');
   const [editCode, setEditCode] = useState('');
 
+  // Suppliers tab state
+  const [supplierSearch, setSupplierSearch] = useState('');
+  const [supplierStatusFilter, setSupplierStatusFilter] = useState<'active' | 'inactive' | 'all'>('active');
+  const [showSupplierForm, setShowSupplierForm] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
+  const [supplierForm, setSupplierForm] = useState<SupplierFormState>(EMPTY_SUPPLIER_FORM);
+  const [confirmDeleteSupplierId, setConfirmDeleteSupplierId] = useState<string | null>(null);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const meta = await api.getInventoryMeta();
+      const [meta, supList] = await Promise.all([
+        api.getInventoryMeta(),
+        canReadSuppliers ? api.getSuppliers().catch(() => []) : Promise.resolve([]),
+      ]);
       setBrands(meta.brands);
       setCategories(meta.categories);
       setUnits(meta.units);
+      setSuppliers(supList);
     } catch (err) {
       setError(err instanceof Error ? err.message : isEn ? 'Failed to load master data' : 'โหลดข้อมูลหลักไม่สำเร็จ');
     } finally {
       setLoading(false);
     }
-  }, [isEn]);
+  }, [isEn, canReadSuppliers]);
 
   useEffect(() => {
     if (isOpen) {
@@ -80,6 +138,10 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
       setNewName('');
       setNewAbbr('');
       setNewCode('');
+      setShowSupplierForm(false);
+      setEditingSupplierId(null);
+      setSupplierForm(EMPTY_SUPPLIER_FORM);
+      setConfirmDeleteSupplierId(null);
       void loadAll();
     }
   }, [isOpen, loadAll]);
@@ -91,13 +153,20 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     setNewName('');
     setNewAbbr('');
     setNewCode('');
+    setConfirmDeleteSupplierId(null);
   }, [activeTab]);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !saving) {
-        if (editingId) {
+        if (confirmDeleteSupplierId) {
+          setConfirmDeleteSupplierId(null);
+        } else if (showSupplierForm) {
+          setShowSupplierForm(false);
+          setEditingSupplierId(null);
+          setError(null);
+        } else if (editingId) {
           setEditingId(null);
           setError(null);
         } else {
@@ -107,7 +176,26 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, saving, editingId, onClose]);
+  }, [isOpen, saving, editingId, showSupplierForm, confirmDeleteSupplierId, onClose]);
+
+  const filteredSuppliers = useMemo(() => {
+    const q = supplierSearch.trim().toLowerCase();
+    return suppliers.filter((s) => {
+      const st = s.status.toLowerCase();
+      if (supplierStatusFilter === 'active' && st !== 'active') return false;
+      if (supplierStatusFilter === 'inactive' && st === 'active') return false;
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        (s.abbreviation || '').toLowerCase().includes(q) ||
+        (s.contactName || '').toLowerCase().includes(q) ||
+        (s.email || '').toLowerCase().includes(q) ||
+        (s.phone || '').toLowerCase().includes(q) ||
+        (s.taxId || '').toLowerCase().includes(q) ||
+        (s.companyName || '').toLowerCase().includes(q)
+      );
+    });
+  }, [suppliers, supplierSearch, supplierStatusFilter]);
 
   if (!isOpen) return null;
 
@@ -141,7 +229,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
         }
         await api.createCategory({ name: newName, abbreviation: newAbbr, code: newCode });
         setSuccessMsg(isEn ? 'Category created successfully.' : 'เพิ่มหมวดหมู่เรียบร้อยแล้ว');
-      } else {
+      } else if (activeTab === 'units') {
         await api.createUnit({
           name: newName.trim(),
           abbreviation: newAbbr.trim() || newName.trim(),
@@ -190,7 +278,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
           abbreviation: editAbbr.trim() || undefined,
           code: editCode.trim() || undefined,
         });
-      } else {
+      } else if (activeTab === 'units') {
         await api.updateUnit(editingId, {
           name: editName,
           abbreviation: editAbbr.trim() || undefined,
@@ -207,10 +295,131 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     }
   };
 
+  const openAddSupplier = () => {
+    setError(null);
+    setSuccessMsg(null);
+    setEditingSupplierId(null);
+    setSupplierForm(EMPTY_SUPPLIER_FORM);
+    setShowSupplierForm(true);
+  };
+
+  const openEditSupplier = (sup: SupplierRecord) => {
+    setError(null);
+    setSuccessMsg(null);
+    setEditingSupplierId(sup.id);
+    setSupplierForm({
+      name: sup.name || '',
+      abbreviation: sup.abbreviation || '',
+      contactName: sup.contactName || '',
+      email: sup.email || '',
+      phone: sup.phone || '',
+      address: sup.address || '',
+      taxId: sup.taxId || '',
+      paymentTerms: sup.paymentTerms || '',
+      notes: sup.notes || '',
+      status: sup.status.toLowerCase() === 'active' ? 'active' : 'inactive',
+    });
+    setShowSupplierForm(true);
+  };
+
+  const handleSaveSupplier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+
+    if (!supplierForm.name.trim()) {
+      setError(isEn ? 'Supplier name is required.' : 'กรุณาระบุชื่อซัพพลายเออร์');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (editingSupplierId) {
+        await api.updateSupplier(editingSupplierId, {
+          name: supplierForm.name,
+          abbreviation: supplierForm.abbreviation,
+          contactName: supplierForm.contactName,
+          email: supplierForm.email,
+          phone: supplierForm.phone,
+          address: supplierForm.address,
+          taxId: supplierForm.taxId,
+          paymentTerms: supplierForm.paymentTerms,
+          notes: supplierForm.notes,
+          status: supplierForm.status,
+        });
+        setSuccessMsg(isEn ? 'Supplier updated successfully.' : 'อัปเดตข้อมูลซัพพลายเออร์เรียบร้อยแล้ว');
+      } else {
+        await api.createSupplier({
+          name: supplierForm.name,
+          abbreviation: supplierForm.abbreviation || undefined,
+          contactName: supplierForm.contactName || undefined,
+          email: supplierForm.email || undefined,
+          phone: supplierForm.phone || undefined,
+          address: supplierForm.address || undefined,
+          taxId: supplierForm.taxId || undefined,
+          paymentTerms: supplierForm.paymentTerms || undefined,
+          notes: supplierForm.notes || undefined,
+          status: 'active',
+        });
+        setSuccessMsg(isEn ? 'Supplier created successfully.' : 'เพิ่มซัพพลายเออร์เรียบร้อยแล้ว');
+      }
+      setShowSupplierForm(false);
+      setEditingSupplierId(null);
+      setSupplierForm(EMPTY_SUPPLIER_FORM);
+      await loadAll();
+      onUpdated?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : isEn ? 'Failed to save supplier' : 'ไม่สามารถบันทึกซัพพลายเออร์ได้');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleSupplierStatus = async (sup: SupplierRecord) => {
+    setError(null);
+    setSuccessMsg(null);
+    setSaving(true);
+    try {
+      const nextStatus: 'active' | 'inactive' = sup.status.toLowerCase() === 'active' ? 'inactive' : 'active';
+      await api.updateSupplier(sup.id, { status: nextStatus });
+      await loadAll();
+      setSuccessMsg(
+        nextStatus === 'active'
+          ? isEn ? `Activated "${sup.name}".` : `เปิดใช้งาน "${sup.name}" แล้ว`
+          : isEn ? `Deactivated "${sup.name}".` : `ปิดใช้งาน "${sup.name}" แล้ว`,
+      );
+      onUpdated?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : isEn ? 'Failed to update status' : 'ไม่สามารถเปลี่ยนสถานะได้');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteSupplier = async (sup: SupplierRecord) => {
+    setError(null);
+    setSuccessMsg(null);
+    setSaving(true);
+    try {
+      await api.deleteSupplier(sup.id);
+      setConfirmDeleteSupplierId(null);
+      await loadAll();
+      setSuccessMsg(isEn ? `Deleted "${sup.name}".` : `ลบซัพพลายเออร์ "${sup.name}" เรียบร้อยแล้ว`);
+      onUpdated?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : isEn ? 'Failed to delete supplier' : 'ไม่สามารถลบซัพพลายเออร์ได้');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const tabs: Array<{ id: MasterTab; label: string; count: number; icon: React.ReactNode }> = [
     { id: 'brands', label: isEn ? 'Brands' : 'ยี่ห้อ / แบรนด์', count: brands.length, icon: <Tag className="w-3.5 h-3.5" /> },
     { id: 'categories', label: isEn ? 'Categories' : 'หมวดหมู่สินค้า', count: categories.length, icon: <Layers className="w-3.5 h-3.5" /> },
     { id: 'units', label: isEn ? 'Units' : 'หน่วยนับ', count: units.length, icon: <Ruler className="w-3.5 h-3.5" /> },
+    ...(canReadSuppliers
+      ? [{ id: 'suppliers' as MasterTab, label: isEn ? 'Suppliers' : 'ซัพพลายเออร์', count: suppliers.length, icon: <Truck className="w-3.5 h-3.5" /> }]
+      : []),
   ];
 
   const activeRows =
@@ -227,7 +436,11 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-2xl overflow-hidden flex flex-col max-h-[88vh] animate-scale-up">
+      <div
+        className={`bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full overflow-hidden flex flex-col max-h-[90vh] animate-scale-up transition-all ${
+          activeTab === 'suppliers' ? 'max-w-3xl' : 'max-w-2xl'
+        }`}
+      >
         <div className="h-0.5 w-full bg-sky-600 shrink-0" />
 
         {/* Header */}
@@ -242,8 +455,8 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 {isEn
-                  ? 'Add or edit Brands, Categories, and Units directly on the central database'
-                  : 'เพิ่มและแก้ไข ยี่ห้อ/แบรนด์ หมวดหมู่สินค้า และหน่วยนับ บนระบบกลางโดยตรง'}
+                  ? 'Manage Brands, Categories, Units, and Suppliers on the central database'
+                  : 'เพิ่มและแก้ไข ยี่ห้อ/แบรนด์ หมวดหมู่ หน่วยนับ และซัพพลายเออร์ บนระบบกลางโดยตรง'}
               </p>
             </div>
           </div>
@@ -258,7 +471,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="px-6 pt-3 bg-slate-50/70 border-b border-slate-200/80 flex items-center gap-2 shrink-0">
+        <div className="px-6 pt-3 bg-slate-50/70 border-b border-slate-200/80 flex flex-wrap items-center gap-2 shrink-0">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -297,184 +510,645 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
             </div>
           )}
 
-          {/* Create Form */}
-          <form
-            onSubmit={handleCreate}
-            className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2.5"
-          >
-            <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <Plus className="w-3.5 h-3.5 text-sky-600" />
-              <span>
-                {activeTab === 'brands'
-                  ? isEn ? 'Add New Brand' : 'เพิ่มแบรนด์ใหม่'
-                  : activeTab === 'categories'
-                  ? isEn ? 'Add New Category' : 'เพิ่มหมวดหมู่ใหม่'
-                  : isEn ? 'Add New Unit' : 'เพิ่มหน่วยนับใหม่'}
-              </span>
-            </div>
-            <div className={`grid grid-cols-1 gap-2 ${activeTab === 'categories' ? 'sm:grid-cols-12' : 'sm:grid-cols-10'}`}>
-              <input
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                disabled={saving}
-                placeholder={
-                  activeTab === 'brands'
-                    ? isEn ? 'Brand Name (e.g. Marco)' : 'ชื่อแบรนด์ (เช่น Marco)'
-                    : activeTab === 'categories'
-                    ? isEn ? 'Category Name' : 'ชื่อหมวดหมู่'
-                    : isEn ? 'Unit Name (e.g. Piece)' : 'ชื่อหน่วยนับ (เช่น ชิ้น)'
-                }
-                className={`${activeTab === 'categories' ? 'sm:col-span-5' : 'sm:col-span-5'} h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500`}
-              />
-              <input
-                type="text"
-                required={activeTab !== 'units'}
-                value={newAbbr}
-                onChange={(e) => setNewAbbr(e.target.value)}
-                disabled={saving}
-                placeholder={
-                  activeTab === 'brands'
-                    ? isEn ? 'Abbr * (e.g. MRC)' : 'ตัวย่อ * (เช่น MRC)'
-                    : activeTab === 'categories'
-                    ? isEn ? 'Abbr * (e.g. CLN)' : 'ตัวย่อ * (เช่น CLN)'
-                    : isEn ? 'Abbr (e.g. PCS)' : 'ตัวย่อ (เช่น PCS)'
-                }
-                className={`${activeTab === 'categories' ? 'sm:col-span-3' : 'sm:col-span-3'} h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500`}
-              />
-              {activeTab === 'categories' && (
-                <input
-                  type="text"
-                  required
-                  value={newCode}
-                  onChange={(e) => setNewCode(e.target.value)}
-                  disabled={saving}
-                  placeholder={isEn ? 'Code * (e.g. 09)' : 'รหัส * (เช่น 09)'}
-                  className="sm:col-span-2 h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                />
-              )}
-              <button
-                type="submit"
-                disabled={saving}
-                className="sm:col-span-2 h-9 px-3 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
-              >
-                {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                <span>{isEn ? 'Add' : 'เพิ่ม'}</span>
-              </button>
-            </div>
-          </form>
-
-          {/* Existing Items List */}
-          <div className="border border-slate-200/80 rounded-xl overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-semibold">
-                <tr>
-                  <th className="px-4 py-2.5">{isEn ? 'Name' : 'ชื่อรายการ'}</th>
-                  <th className="px-3 py-2.5 w-28">{isEn ? 'Abbr.' : 'ตัวย่อ'}</th>
-                  {activeTab === 'categories' && (
-                    <th className="px-3 py-2.5 w-24">{isEn ? 'Code' : 'รหัส'}</th>
+          {activeTab === 'suppliers' ? (
+            <div className="space-y-4">
+              {/* Suppliers Toolbar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={supplierSearch}
+                    onChange={(e) => setSupplierSearch(e.target.value)}
+                    placeholder={
+                      isEn
+                        ? 'Search supplier name, contact, email, phone...'
+                        : 'ค้นหาชื่อซัพพลายเออร์, ผู้ติดต่อ, อีเมล, เบอร์โทร...'
+                    }
+                    className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="bg-slate-100 p-0.5 rounded-lg inline-flex items-center text-[11px]">
+                    {(['active', 'inactive', 'all'] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setSupplierStatusFilter(st)}
+                        className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                          supplierStatusFilter === st
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {st === 'active'
+                          ? isEn ? 'Active' : 'เปิดใช้งาน'
+                          : st === 'inactive'
+                            ? isEn ? 'Inactive' : 'ปิดใช้งาน'
+                            : isEn ? 'All' : 'ทั้งหมด'}
+                      </button>
+                    ))}
+                  </div>
+                  {canCreateSupplier && !showSupplierForm && (
+                    <button
+                      type="button"
+                      onClick={openAddSupplier}
+                      className="h-9 px-3 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isEn ? 'Add Supplier' : 'เพิ่มซัพพลายเออร์'}</span>
+                    </button>
                   )}
-                  <th className="px-3 py-2.5 text-right w-24">{isEn ? 'Edit' : 'แก้ไข'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading && activeRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={activeTab === 'categories' ? 4 : 3} className="px-4 py-8 text-center text-slate-400">
-                      <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
-                      {isEn ? 'Loading...' : 'กำลังโหลด...'}
-                    </td>
-                  </tr>
-                ) : activeRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={activeTab === 'categories' ? 4 : 3} className="px-4 py-8 text-center text-slate-400">
-                      {isEn ? 'No records found' : 'ยังไม่มีข้อมูล'}
-                    </td>
-                  </tr>
-                ) : (
-                  activeRows.map((row) => {
-                    const isEditing = editingId === row.id;
+                </div>
+              </div>
+
+              {/* Add / Edit Supplier Form */}
+              {showSupplierForm && (
+                <form
+                  onSubmit={handleSaveSupplier}
+                  className="p-4 bg-slate-50/90 border border-sky-200/80 rounded-xl space-y-3 animate-fadeIn"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      {editingSupplierId ? (
+                        <Pencil className="w-3.5 h-3.5 text-sky-600" />
+                      ) : (
+                        <Plus className="w-3.5 h-3.5 text-sky-600" />
+                      )}
+                      <span>
+                        {editingSupplierId
+                          ? isEn ? 'Edit Supplier' : 'แก้ไขข้อมูลซัพพลายเออร์'
+                          : isEn ? 'Add New Supplier' : 'เพิ่มซัพพลายเออร์ใหม่'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSupplierForm(false);
+                        setEditingSupplierId(null);
+                      }}
+                      className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Supplier Name' : 'ชื่อซัพพลายเออร์'} <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={supplierForm.name}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })}
+                        disabled={saving}
+                        placeholder={isEn ? 'e.g. Marine Parts Co., Ltd.' : 'เช่น บจก. มารีน ซัพพลาย'}
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Abbreviation' : 'ชื่อย่อ (Abbr)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={supplierForm.abbreviation}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, abbreviation: e.target.value })}
+                        disabled={saving}
+                        placeholder={isEn ? 'e.g. MP' : 'เช่น MS'}
+                        className="w-full h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Contact Person' : 'ชื่อผู้ติดต่อ'}
+                      </label>
+                      <input
+                        type="text"
+                        value={supplierForm.contactName}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, contactName: e.target.value })}
+                        disabled={saving}
+                        placeholder={isEn ? 'Contact name' : 'เช่น คุณสมชาย'}
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Email' : 'อีเมล'}
+                      </label>
+                      <input
+                        type="email"
+                        value={supplierForm.email}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, email: e.target.value })}
+                        disabled={saving}
+                        placeholder="sales@supplier.com"
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Phone' : 'เบอร์โทรศัพท์'}
+                      </label>
+                      <input
+                        type="text"
+                        value={supplierForm.phone}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })}
+                        disabled={saving}
+                        placeholder="02-xxx-xxxx / 08x-xxx-xxxx"
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี'}
+                      </label>
+                      <input
+                        type="text"
+                        value={supplierForm.taxId}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, taxId: e.target.value })}
+                        disabled={saving}
+                        placeholder="01055xxxxxxxx"
+                        className="w-full h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Payment Terms' : 'เงื่อนไขชำระเงิน'}
+                      </label>
+                      <input
+                        type="text"
+                        value={supplierForm.paymentTerms}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, paymentTerms: e.target.value })}
+                        disabled={saving}
+                        placeholder={isEn ? 'e.g. Credit 30 Days' : 'เช่น เครดิต 30 วัน / เงินสด'}
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    {editingSupplierId && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          {isEn ? 'Status' : 'สถานะ'}
+                        </label>
+                        <select
+                          value={supplierForm.status}
+                          onChange={(e) =>
+                            setSupplierForm({ ...supplierForm, status: e.target.value as 'active' | 'inactive' })
+                          }
+                          disabled={saving}
+                          className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        >
+                          <option value="active">{isEn ? 'Active' : 'เปิดใช้งาน'}</option>
+                          <option value="inactive">{isEn ? 'Inactive' : 'ปิดใช้งาน'}</option>
+                        </select>
+                      </div>
+                    )}
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Address' : 'ที่อยู่'}
+                      </label>
+                      <input
+                        type="text"
+                        value={supplierForm.address}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })}
+                        disabled={saving}
+                        placeholder={isEn ? 'Full address...' : 'ระบุที่อยู่บริษัท / ร้านค้า...'}
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        {isEn ? 'Notes' : 'หมายเหตุ'}
+                      </label>
+                      <input
+                        type="text"
+                        value={supplierForm.notes}
+                        onChange={(e) => setSupplierForm({ ...supplierForm, notes: e.target.value })}
+                        disabled={saving}
+                        placeholder={isEn ? 'Additional notes...' : 'หมายเหตุเพิ่มเติม (เช่น ข้อมูลโอนเงินชั่วคราว)...'}
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 p-2.5 bg-sky-50/70 border border-sky-200/60 rounded-lg text-[11px] text-sky-800">
+                    <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-sky-600" />
+                    <span>
+                      {isEn
+                        ? 'Bank account, Company link, and Brand mapping fields will be enabled here as soon as the backend migration is deployed.'
+                        : 'ช่องข้อมูลบัญชีธนาคาร, สังกัดบริษัท และแบรนด์ที่ดูแล จะเปิดให้เลือกผูกเพิ่มทันทีเมื่อฝั่ง Backend อัปเดตฐานข้อมูลเรียบร้อย'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSupplierForm(false);
+                        setEditingSupplierId(null);
+                      }}
+                      disabled={saving}
+                      className="px-3.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer"
+                    >
+                      {isEn ? 'Cancel' : 'ยกเลิก'}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-4 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                      <span>
+                        {editingSupplierId
+                          ? isEn ? 'Save Changes' : 'บันทึกการแก้ไข'
+                          : isEn ? 'Create Supplier' : 'บันทึกซัพพลายเออร์'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Suppliers List */}
+              {loading && suppliers.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400 border border-slate-200/80 rounded-xl">
+                  <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
+                  {isEn ? 'Loading suppliers...' : 'กำลังโหลดข้อมูลซัพพลายเออร์...'}
+                </div>
+              ) : filteredSuppliers.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400 border border-slate-200/80 rounded-xl">
+                  {isEn ? 'No suppliers found' : 'ไม่พบข้อมูลซัพพลายเออร์'}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredSuppliers.map((sup) => {
+                    const isActive = sup.status.toLowerCase() === 'active';
+                    const confirmingDelete = confirmDeleteSupplierId === sup.id;
                     return (
-                      <tr key={row.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-2.5 font-medium text-slate-800">
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              value={editName}
-                              onChange={(e) => setEditName(e.target.value)}
-                              className="w-full h-8 px-2 text-xs bg-white border border-sky-400 rounded-md focus:outline-none"
-                            />
-                          ) : (
-                            row.name
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-slate-600">
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              value={editAbbr}
-                              onChange={(e) => setEditAbbr(e.target.value)}
-                              className="w-full h-8 px-2 text-xs font-mono bg-white border border-sky-400 rounded-md focus:outline-none"
-                            />
-                          ) : (
-                            row.abbreviation || '-'
-                          )}
-                        </td>
-                        {activeTab === 'categories' && (
-                          <td className="px-3 py-2.5 font-mono text-slate-600">
-                            {isEditing ? (
-                              <input
-                                type="text"
-                                value={editCode}
-                                onChange={(e) => setEditCode(e.target.value)}
-                                className="w-full h-8 px-2 text-xs font-mono bg-white border border-sky-400 rounded-md focus:outline-none"
-                              />
-                            ) : (
-                              row.code || '-'
-                            )}
-                          </td>
-                        )}
-                        <td className="px-3 py-2.5 text-right">
-                          {isEditing ? (
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={handleSaveEdit}
-                                disabled={saving}
-                                className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"
-                                title={isEn ? 'Save' : 'บันทึก'}
+                      <div
+                        key={sup.id}
+                        className={`p-3.5 rounded-xl border transition-all ${
+                          isActive
+                            ? 'bg-white border-slate-200/90 hover:border-slate-300'
+                            : 'bg-slate-50/70 border-slate-200/70 opacity-80'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1.5 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-slate-900">{sup.name}</span>
+                              {sup.abbreviation && (
+                                <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-slate-100 text-slate-600 rounded border border-slate-200/80">
+                                  {sup.abbreviation}
+                                </span>
+                              )}
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                  isActive
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-slate-100 text-slate-500 border-slate-200'
+                                }`}
                               >
-                                <Check className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                                disabled={saving}
-                                className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer"
-                                title={isEn ? 'Cancel' : 'ยกเลิก'}
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
+                                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                                {isActive ? (isEn ? 'Active' : 'เปิดใช้งาน') : (isEn ? 'Inactive' : 'ปิดใช้งาน')}
+                              </span>
                             </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => startEdit(row)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer"
-                              title={isEn ? 'Edit' : 'แก้ไข'}
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                              {sup.contactName && (
+                                <span className="inline-flex items-center gap-1">
+                                  <User className="w-3.5 h-3.5 text-slate-400" />
+                                  {sup.contactName}
+                                </span>
+                              )}
+                              {sup.phone && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Phone className="w-3.5 h-3.5 text-slate-400" />
+                                  {sup.phone}
+                                </span>
+                              )}
+                              {sup.email && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Mail className="w-3.5 h-3.5 text-slate-400" />
+                                  {sup.email}
+                                </span>
+                              )}
+                              {sup.companyName && (
+                                <span className="inline-flex items-center gap-1 text-sky-700 font-medium">
+                                  <Building2 className="w-3.5 h-3.5 text-sky-500" />
+                                  {sup.companyCode ? `${sup.companyCode} - ` : ''}{sup.companyName}
+                                </span>
+                              )}
+                            </div>
+
+                            {(sup.address || sup.taxId || sup.paymentTerms) && (
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                                {sup.address && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                                    {sup.address}
+                                  </span>
+                                )}
+                                {sup.taxId && (
+                                  <span className="font-mono">
+                                    {isEn ? 'Tax ID:' : 'เลขผู้เสียภาษี:'} {sup.taxId}
+                                  </span>
+                                )}
+                                {sup.paymentTerms && (
+                                  <span>
+                                    {isEn ? 'Terms:' : 'เงื่อนไข:'} {sup.paymentTerms}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {(sup.bankName || sup.bankAccountNumber) && (
+                              <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg">
+                                <Landmark className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span>
+                                  {[sup.bankName, sup.bankAccountName, sup.bankAccountNumber].filter(Boolean).join(' • ')}
+                                </span>
+                              </div>
+                            )}
+
+                            {sup.brands && sup.brands.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                {sup.brands.map((b) => (
+                                  <span
+                                    key={b.id}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70"
+                                  >
+                                    <Tag className="w-2.5 h-2.5" />
+                                    {b.name}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {sup.notes && (
+                              <p className="text-[11px] text-slate-500 italic">{sup.notes}</p>
+                            )}
+                          </div>
+
+                          {/* Row Actions */}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {confirmingDelete ? (
+                              <div className="inline-flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1">
+                                <span className="text-[11px] font-semibold text-rose-700">
+                                  {isEn ? 'Delete?' : 'ยืนยันลบ?'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSupplier(sup)}
+                                  disabled={saving}
+                                  className="px-2 py-0.5 text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded cursor-pointer"
+                                >
+                                  {isEn ? 'Yes' : 'ลบ'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteSupplierId(null)}
+                                  disabled={saving}
+                                  className="px-1.5 py-0.5 text-[11px] text-slate-600 hover:text-slate-900 cursor-pointer"
+                                >
+                                  {isEn ? 'No' : 'ไม่'}
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                {canUpdateSupplier && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditSupplier(sup)}
+                                      disabled={saving}
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer"
+                                      title={isEn ? 'Edit' : 'แก้ไข'}
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleSupplierStatus(sup)}
+                                      disabled={saving}
+                                      className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                        isActive
+                                          ? 'text-slate-400 hover:text-amber-700 hover:bg-amber-50'
+                                          : 'text-emerald-600 hover:bg-emerald-50'
+                                      }`}
+                                      title={
+                                        isActive
+                                          ? isEn ? 'Deactivate' : 'ปิดใช้งาน'
+                                          : isEn ? 'Activate' : 'เปิดใช้งาน'
+                                      }
+                                    >
+                                      <Power className="w-3.5 h-3.5" />
+                                    </button>
+                                  </>
+                                )}
+                                {canDeleteSupplier && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteSupplierId(sup.id)}
+                                    disabled={saving}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title={isEn ? 'Delete' : 'ลบ'}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Create Form (Brands / Categories / Units) */}
+              <form
+                onSubmit={handleCreate}
+                className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2.5"
+              >
+                <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Plus className="w-3.5 h-3.5 text-sky-600" />
+                  <span>
+                    {activeTab === 'brands'
+                      ? isEn ? 'Add New Brand' : 'เพิ่มแบรนด์ใหม่'
+                      : activeTab === 'categories'
+                      ? isEn ? 'Add New Category' : 'เพิ่มหมวดหมู่ใหม่'
+                      : isEn ? 'Add New Unit' : 'เพิ่มหน่วยนับใหม่'}
+                  </span>
+                </div>
+                <div className={`grid grid-cols-1 gap-2 ${activeTab === 'categories' ? 'sm:grid-cols-12' : 'sm:grid-cols-10'}`}>
+                  <input
+                    type="text"
+                    required
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    disabled={saving}
+                    placeholder={
+                      activeTab === 'brands'
+                        ? isEn ? 'Brand Name (e.g. Marco)' : 'ชื่อแบรนด์ (เช่น Marco)'
+                        : activeTab === 'categories'
+                        ? isEn ? 'Category Name' : 'ชื่อหมวดหมู่'
+                        : isEn ? 'Unit Name (e.g. Piece)' : 'ชื่อหน่วยนับ (เช่น ชิ้น)'
+                    }
+                    className={`${activeTab === 'categories' ? 'sm:col-span-5' : 'sm:col-span-5'} h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500`}
+                  />
+                  <input
+                    type="text"
+                    required={activeTab !== 'units'}
+                    value={newAbbr}
+                    onChange={(e) => setNewAbbr(e.target.value)}
+                    disabled={saving}
+                    placeholder={
+                      activeTab === 'brands'
+                        ? isEn ? 'Abbr * (e.g. MRC)' : 'ตัวย่อ * (เช่น MRC)'
+                        : activeTab === 'categories'
+                        ? isEn ? 'Abbr * (e.g. CLN)' : 'ตัวย่อ * (เช่น CLN)'
+                        : isEn ? 'Abbr (e.g. PCS)' : 'ตัวย่อ (เช่น PCS)'
+                    }
+                    className={`${activeTab === 'categories' ? 'sm:col-span-3' : 'sm:col-span-3'} h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500`}
+                  />
+                  {activeTab === 'categories' && (
+                    <input
+                      type="text"
+                      required
+                      value={newCode}
+                      onChange={(e) => setNewCode(e.target.value)}
+                      disabled={saving}
+                      placeholder={isEn ? 'Code * (e.g. 09)' : 'รหัส * (เช่น 09)'}
+                      className="sm:col-span-2 h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    />
+                  )}
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="sm:col-span-2 h-9 px-3 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>{isEn ? 'Add' : 'เพิ่ม'}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Existing Items List */}
+              <div className="border border-slate-200/80 rounded-xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-semibold">
+                    <tr>
+                      <th className="px-4 py-2.5">{isEn ? 'Name' : 'ชื่อรายการ'}</th>
+                      <th className="px-3 py-2.5 w-28">{isEn ? 'Abbr.' : 'ตัวย่อ'}</th>
+                      {activeTab === 'categories' && (
+                        <th className="px-3 py-2.5 w-24">{isEn ? 'Code' : 'รหัส'}</th>
+                      )}
+                      <th className="px-3 py-2.5 text-right w-24">{isEn ? 'Edit' : 'แก้ไข'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loading && activeRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={activeTab === 'categories' ? 4 : 3} className="px-4 py-8 text-center text-slate-400">
+                          <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
+                          {isEn ? 'Loading...' : 'กำลังโหลด...'}
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                    ) : activeRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={activeTab === 'categories' ? 4 : 3} className="px-4 py-8 text-center text-slate-400">
+                          {isEn ? 'No records found' : 'ยังไม่มีข้อมูล'}
+                        </td>
+                      </tr>
+                    ) : (
+                      activeRows.map((row) => {
+                        const isEditing = editingId === row.id;
+                        return (
+                          <tr key={row.id} className="hover:bg-slate-50/70">
+                            <td className="px-4 py-2.5 font-medium text-slate-800">
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  value={editName}
+                                  onChange={(e) => setEditName(e.target.value)}
+                                  className="w-full h-8 px-2 text-xs bg-white border border-sky-400 rounded-md focus:outline-none"
+                                />
+                              ) : (
+                                row.name
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-slate-600">
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  value={editAbbr}
+                                  onChange={(e) => setEditAbbr(e.target.value)}
+                                  className="w-full h-8 px-2 text-xs font-mono bg-white border border-sky-400 rounded-md focus:outline-none"
+                                />
+                              ) : (
+                                row.abbreviation || '-'
+                              )}
+                            </td>
+                            {activeTab === 'categories' && (
+                              <td className="px-3 py-2.5 font-mono text-slate-600">
+                                {isEditing ? (
+                                  <input
+                                    type="text"
+                                    value={editCode}
+                                    onChange={(e) => setEditCode(e.target.value)}
+                                    className="w-full h-8 px-2 text-xs font-mono bg-white border border-sky-400 rounded-md focus:outline-none"
+                                  />
+                                ) : (
+                                  row.code || '-'
+                                )}
+                              </td>
+                            )}
+                            <td className="px-3 py-2.5 text-right">
+                              {isEditing ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={handleSaveEdit}
+                                    disabled={saving}
+                                    className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"
+                                    title={isEn ? 'Save' : 'บันทึก'}
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingId(null)}
+                                    disabled={saving}
+                                    className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                                    title={isEn ? 'Cancel' : 'ยกเลิก'}
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(row)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer"
+                                  title={isEn ? 'Edit' : 'แก้ไข'}
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}
