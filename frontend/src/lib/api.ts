@@ -65,6 +65,19 @@ function invalidatePendingRequisitionsCache() {
   pendingRequisitionsCache = null;
 }
 
+/** Format user full name + nickname cleanly without duplicating identical values. */
+function formatUserDisplayName(
+  name?: string | null,
+  nickname?: string | null,
+): string | null {
+  const n = name?.trim() || '';
+  const nick = nickname?.trim() || '';
+  if (n && nick) {
+    return n.toLowerCase() === nick.toLowerCase() ? n : `${n} (${nick})`;
+  }
+  return n || nick || null;
+}
+
 function parseCalendarDate(raw: string): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
   if (m) {
@@ -1215,7 +1228,10 @@ export const api = {
             if (mappedLines.length === 0) continue;
 
             const reqNo = detail.requisitionNo || `REQ-${String(detail.id).slice(0, 8).toUpperCase()}`;
-            const borrower = detail.borrowerName || detail.requestedByName || 'พนักงาน';
+            const borrower =
+              detail.borrowerName ||
+              formatUserDisplayName(detail.requestedByName, detail.requestedByNickname) ||
+              'พนักงาน';
             const expDate: string | null = detail.expectedReturnDate ?? null;
             requisitionExpectedReturnCache.set(String(detail.id), expDate);
             const { isOverdue, daysDiff } = computeReturnDateStatus(expDate);
@@ -1794,7 +1810,10 @@ export const api = {
       reason: res.reason,
       createdBy: res.createdBy ?? null,
       adjustedBy: res.createdByName || 'พนักงาน',
-      approvedBy: res.reviewedByName || res.approvedByName || null,
+      approvedBy:
+        formatUserDisplayName(res.reviewedByName, res.reviewedByNickname) ||
+        res.approvedByName ||
+        null,
       createdAt: res.createdAt,
       lines: (res.lines || []).map((l: any) => {
         const qtyStr = String(l.quantity ?? '0');
@@ -2041,7 +2060,12 @@ export const api = {
       const id = `smart:pending-reqs:${fingerprint}`;
       const preview = pendingReqs
         .slice(0, 3)
-        .map((r: any) => r.requestedByName || `REQ-${String(r.id).slice(0, 6).toUpperCase()}`)
+        .map(
+          (r: any) =>
+            formatUserDisplayName(r.requestedByName, r.requestedByNickname) ||
+            r.borrowerName ||
+            `REQ-${String(r.id).slice(0, 6).toUpperCase()}`,
+        )
         .join(', ');
       const extra = pendingReqs.length > 3
         ? isEn
@@ -2070,7 +2094,12 @@ export const api = {
       const id = `smart:pending-rets:${fingerprint}`;
       const preview = pendingRets
         .slice(0, 3)
-        .map((r: any) => r.returnedByName || `RET-${String(r.id).slice(0, 6).toUpperCase()}`)
+        .map(
+          (r: any) =>
+            formatUserDisplayName(r.returnedByName, r.returnedByNickname) ||
+            r.returnerName ||
+            `RET-${String(r.id).slice(0, 6).toUpperCase()}`,
+        )
         .join(', ');
       const extra = pendingRets.length > 3
         ? isEn
@@ -2626,8 +2655,8 @@ export const api = {
       actorName:
         r.borrowerName ||
         r.returnerName ||
-        r.requestedByName ||
-        r.returnedByName ||
+        formatUserDisplayName(r.requestedByName, r.requestedByNickname) ||
+        formatUserDisplayName(r.returnedByName, r.returnedByNickname) ||
         r.createdByName ||
         r.customerName ||
         '-',
@@ -2645,7 +2674,7 @@ export const api = {
       expiresAt: r.expiresAt ?? null,
       expectedReturnDate: r.expectedReturnDate ?? null,
       actualReturnDate: r.actualReturnDate ?? null,
-      reviewedByName: r.reviewedByName ?? null,
+      reviewedByName: formatUserDisplayName(r.reviewedByName, r.reviewedByNickname),
       reviewedAt: r.reviewedAt ?? null,
       evidenceImagePath: r.evidenceImagePath ?? null,
     }));
@@ -2726,8 +2755,8 @@ export const api = {
       kind,
       docNo: `${prefix}-${String(head.id || id).slice(0, 8).toUpperCase()}`,
       actorName:
-        head.requestedByName ||
-        head.returnedByName ||
+        formatUserDisplayName(head.requestedByName, head.requestedByNickname) ||
+        formatUserDisplayName(head.returnedByName, head.returnedByNickname) ||
         head.createdByName ||
         head.customerName ||
         '-',
@@ -2745,7 +2774,7 @@ export const api = {
       expiresAt: head.expiresAt ?? null,
       expectedReturnDate: head.expectedReturnDate ?? null,
       actualReturnDate: head.actualReturnDate ?? null,
-      reviewedByName: head.reviewedByName ?? null,
+      reviewedByName: formatUserDisplayName(head.reviewedByName, head.reviewedByNickname),
       reviewedAt: head.reviewedAt ?? null,
       evidenceImagePath: head.evidenceImagePath ?? null,
       lines: rawLines.map((l: any) => {
