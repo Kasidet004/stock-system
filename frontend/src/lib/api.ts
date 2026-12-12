@@ -869,7 +869,10 @@ export const api = {
   async createUnit(payload: { name: string; abbreviation: string }): Promise<{ unit: InventoryUnitItem }> {
     const res = await request<any>('/inventory/units', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        name: payload.name.trim(),
+        abbreviation: payload.abbreviation.trim().toUpperCase(),
+      }),
     });
     return {
       unit: {
@@ -2509,7 +2512,7 @@ export const api = {
   ): Promise<InventoryUnitItem> {
     const body: Record<string, string> = {};
     if (payload.name !== undefined) body.name = payload.name.trim();
-    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim();
+    if (payload.abbreviation !== undefined) body.abbreviation = payload.abbreviation.trim().toUpperCase();
     const res = await request<any>(`/inventory/units/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),

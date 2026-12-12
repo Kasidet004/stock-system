@@ -212,11 +212,16 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     setSaving(true);
     try {
       if (activeTab === 'brands') {
-        if (!newAbbr.trim()) {
-          setError(isEn ? 'Abbreviation is required (e.g. MRC).' : 'กรุณาระบุตัวย่อแบรนด์ (เช่น MRC)');
+        const normalizedBrandAbbr = newAbbr.trim().toUpperCase();
+        if (!/^[A-Z]{3}$/.test(normalizedBrandAbbr)) {
+          setError(
+            isEn
+              ? 'Brand abbreviation must be exactly 3 English letters A–Z (e.g. MRC, FCI).'
+              : 'ตัวย่อแบรนด์ต้องเป็นตัวอักษรภาษาอังกฤษ 3 ตัวอักษรเท่านั้น ห้ามมีตัวเลข (เช่น MRC, FCI)',
+          );
           return;
         }
-        await api.createBrand({ name: newName, abbreviation: newAbbr });
+        await api.createBrand({ name: newName, abbreviation: normalizedBrandAbbr });
         setSuccessMsg(isEn ? 'Brand created successfully.' : 'เพิ่มแบรนด์เรียบร้อยแล้ว');
       } else if (activeTab === 'categories') {
         if (!newAbbr.trim() || !newCode.trim()) {
@@ -227,12 +232,16 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
           );
           return;
         }
-        await api.createCategory({ name: newName, abbreviation: newAbbr, code: newCode });
+        await api.createCategory({
+          name: newName,
+          abbreviation: newAbbr.trim().toUpperCase(),
+          code: newCode.trim().toUpperCase(),
+        });
         setSuccessMsg(isEn ? 'Category created successfully.' : 'เพิ่มหมวดหมู่เรียบร้อยแล้ว');
       } else if (activeTab === 'units') {
         await api.createUnit({
           name: newName.trim(),
-          abbreviation: newAbbr.trim() || newName.trim(),
+          abbreviation: (newAbbr.trim() || newName.trim()).toUpperCase(),
         });
         setSuccessMsg(isEn ? 'Unit created successfully.' : 'เพิ่มหน่วยนับเรียบร้อยแล้ว');
       }
@@ -268,20 +277,29 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     setSaving(true);
     try {
       if (activeTab === 'brands') {
+        const normalizedBrandAbbr = editAbbr.trim().toUpperCase();
+        if (!/^[A-Z]{3}$/.test(normalizedBrandAbbr)) {
+          setError(
+            isEn
+              ? 'Brand abbreviation must be exactly 3 English letters A–Z (e.g. MRC, FCI).'
+              : 'ตัวย่อแบรนด์ต้องเป็นตัวอักษรภาษาอังกฤษ 3 ตัวอักษรเท่านั้น ห้ามมีตัวเลข (เช่น MRC, FCI)',
+          );
+          return;
+        }
         await api.updateBrand(editingId, {
           name: editName,
-          abbreviation: editAbbr.trim() || undefined,
+          abbreviation: normalizedBrandAbbr,
         });
       } else if (activeTab === 'categories') {
         await api.updateCategory(editingId, {
           name: editName,
-          abbreviation: editAbbr.trim() || undefined,
-          code: editCode.trim() || undefined,
+          abbreviation: editAbbr.trim().toUpperCase() || undefined,
+          code: editCode.trim().toUpperCase() || undefined,
         });
       } else if (activeTab === 'units') {
         await api.updateUnit(editingId, {
           name: editName,
-          abbreviation: editAbbr.trim() || undefined,
+          abbreviation: editAbbr.trim().toUpperCase() || undefined,
         });
       }
       setEditingId(null);
@@ -615,10 +633,12 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                       <input
                         type="text"
                         value={supplierForm.abbreviation}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, abbreviation: e.target.value })}
+                        onChange={(e) =>
+                          setSupplierForm({ ...supplierForm, abbreviation: e.target.value.toUpperCase() })
+                        }
                         disabled={saving}
                         placeholder={isEn ? 'e.g. MP' : 'เช่น MS'}
-                        className="w-full h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        className="w-full h-9 px-3 text-xs font-mono uppercase bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                       />
                     </div>
                     <div>
@@ -1003,27 +1023,31 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                   <input
                     type="text"
                     required={activeTab !== 'units'}
+                    maxLength={activeTab === 'brands' ? 3 : undefined}
                     value={newAbbr}
-                    onChange={(e) => setNewAbbr(e.target.value)}
+                    onChange={(e) => {
+                      const raw = e.target.value.toUpperCase();
+                      setNewAbbr(activeTab === 'brands' ? raw.replace(/[^A-Z]/g, '').slice(0, 3) : raw);
+                    }}
                     disabled={saving}
                     placeholder={
                       activeTab === 'brands'
-                        ? isEn ? 'Abbr * (e.g. MRC)' : 'ตัวย่อ * (เช่น MRC)'
+                        ? isEn ? 'Abbr * (3 letters, e.g. MRC)' : 'ตัวย่อ * (3 ตัวอักษร A-Z)'
                         : activeTab === 'categories'
                         ? isEn ? 'Abbr * (e.g. CLN)' : 'ตัวย่อ * (เช่น CLN)'
                         : isEn ? 'Abbr (e.g. PCS)' : 'ตัวย่อ (เช่น PCS)'
                     }
-                    className={`${activeTab === 'categories' ? 'sm:col-span-3' : 'sm:col-span-3'} h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500`}
+                    className={`${activeTab === 'categories' ? 'sm:col-span-3' : 'sm:col-span-3'} h-9 px-3 text-xs font-mono uppercase bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500`}
                   />
                   {activeTab === 'categories' && (
                     <input
                       type="text"
                       required
                       value={newCode}
-                      onChange={(e) => setNewCode(e.target.value)}
+                      onChange={(e) => setNewCode(e.target.value.toUpperCase())}
                       disabled={saving}
                       placeholder={isEn ? 'Code * (e.g. 09)' : 'รหัส * (เช่น 09)'}
-                      className="sm:col-span-2 h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      className="sm:col-span-2 h-9 px-3 text-xs font-mono uppercase bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                     />
                   )}
                   <button
@@ -1085,9 +1109,13 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                               {isEditing ? (
                                 <input
                                   type="text"
+                                  maxLength={activeTab === 'brands' ? 3 : undefined}
                                   value={editAbbr}
-                                  onChange={(e) => setEditAbbr(e.target.value)}
-                                  className="w-full h-8 px-2 text-xs font-mono bg-white border border-sky-400 rounded-md focus:outline-none"
+                                  onChange={(e) => {
+                                    const raw = e.target.value.toUpperCase();
+                                    setEditAbbr(activeTab === 'brands' ? raw.replace(/[^A-Z]/g, '').slice(0, 3) : raw);
+                                  }}
+                                  className="w-full h-8 px-2 text-xs font-mono uppercase bg-white border border-sky-400 rounded-md focus:outline-none"
                                 />
                               ) : (
                                 row.abbreviation || '-'
@@ -1099,8 +1127,8 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                                   <input
                                     type="text"
                                     value={editCode}
-                                    onChange={(e) => setEditCode(e.target.value)}
-                                    className="w-full h-8 px-2 text-xs font-mono bg-white border border-sky-400 rounded-md focus:outline-none"
+                                    onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                                    className="w-full h-8 px-2 text-xs font-mono uppercase bg-white border border-sky-400 rounded-md focus:outline-none"
                                   />
                                 ) : (
                                   row.code || '-'
