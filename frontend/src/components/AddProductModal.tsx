@@ -88,7 +88,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         partNo: '',
         itemType: 'part',
         returnPolicy: 'none',
-        companyId: meta?.companies?.find((c) => c.code === 'CM')?.id || meta?.companies?.[0]?.id || '',
+        companyId: meta?.companies?.find((c) => c.code === 'M' || c.code === 'CM')?.id || meta?.companies?.[0]?.id || '',
         categoryId: meta?.categories[0]?.id || '',
         unitId: meta?.units[0]?.id || '',
         brandId: meta?.brands[0]?.id || '',
@@ -104,7 +104,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           setFormData((prev) => ({
             ...prev,
             partName: initialPartName || prev.partName,
-            companyId: prev.companyId || m.companies?.find((c) => c.code === 'CM')?.id || m.companies?.[0]?.id || '',
+            companyId: prev.companyId || m.companies?.find((c) => c.code === 'M' || c.code === 'CM')?.id || m.companies?.[0]?.id || '',
             categoryId: prev.categoryId || m.categories[0]?.id || '',
             unitId: prev.unitId || m.units[0]?.id || '',
             brandId: prev.brandId || m.brands[0]?.id || '',

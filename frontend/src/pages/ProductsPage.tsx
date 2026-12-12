@@ -878,9 +878,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                           <div className="flex items-center gap-1.5">
                             {p.companyCode && (
                               <span
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tracking-wider ${p.companyCode === 'CM'
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tracking-wider ${p.companyCode === 'M' || p.companyCode === 'CM'
                                     ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                    : p.companyCode === 'CA'
+                                    : p.companyCode === 'A' || p.companyCode === 'CA'
                                       ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   }`}

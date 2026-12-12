@@ -68,6 +68,17 @@ function invalidatePendingRequisitionsCache() {
   pendingRequisitionsCache = null;
 }
 
+/** Normalize company code to its single-letter barcode abbreviation (A / M / S). */
+function toCompanyShortCode(code?: string | null, barcodeLetter?: string | null): string {
+  const letter = barcodeLetter?.trim().toUpperCase();
+  if (letter) return letter;
+  const raw = (code || '').trim().toUpperCase();
+  if (raw === 'CA') return 'A';
+  if (raw === 'CM') return 'M';
+  if (raw === 'CS') return 'S';
+  return raw;
+}
+
 /** Format user full name + nickname cleanly without duplicating identical values. */
 function formatUserDisplayName(
   name?: string | null,
@@ -705,7 +716,7 @@ export const api = {
     return {
       companies: companiesList.map((c) => ({
         id: c.id,
-        code: c.code || '',
+        code: toCompanyShortCode(c.code, c.barcodeLetter),
         name: c.name,
       })),
       categories: catsList.map((c) => ({
@@ -2549,7 +2560,7 @@ export const api = {
       bankAccountName: s.bankAccountName ?? null,
       bankAccountNumber: s.bankAccountNumber ?? null,
       companyId: s.companyId ?? null,
-      companyCode: s.companyCode ?? null,
+      companyCode: s.companyCode ? toCompanyShortCode(s.companyCode) : null,
       companyName: s.companyName ?? null,
       brands: Array.isArray(s.brands) ? s.brands : undefined,
       createdAt: s.createdAt ?? null,
@@ -2605,7 +2616,7 @@ export const api = {
       bankAccountName: s.bankAccountName ?? null,
       bankAccountNumber: s.bankAccountNumber ?? null,
       companyId: s.companyId ?? null,
-      companyCode: s.companyCode ?? null,
+      companyCode: s.companyCode ? toCompanyShortCode(s.companyCode) : null,
       companyName: s.companyName ?? null,
       brands: Array.isArray(s.brands) ? s.brands : undefined,
       createdAt: s.createdAt ?? null,
@@ -2651,7 +2662,7 @@ export const api = {
       bankAccountName: s.bankAccountName ?? null,
       bankAccountNumber: s.bankAccountNumber ?? null,
       companyId: s.companyId ?? null,
-      companyCode: s.companyCode ?? null,
+      companyCode: s.companyCode ? toCompanyShortCode(s.companyCode) : null,
       companyName: s.companyName ?? null,
       brands: Array.isArray(s.brands) ? s.brands : undefined,
       createdAt: s.createdAt ?? null,
