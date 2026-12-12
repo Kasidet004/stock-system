@@ -454,7 +454,14 @@ function enrichLedgerEntries(rawLedger: any[], rawItems: any[], rawLots: any[] =
       referenceType: refType,
       referenceId: refId ? String(refId) : null,
       performedBy: d.actor || null,
-      performerName: d.actorName || null,
+      performerName:
+        formatUserDisplayName(d.actorName, d.actorNickname) ||
+        (refType === 'lot'
+          ? formatUserDisplayName(lot?.receiverName, lot?.receiverNickname)
+          : null) ||
+        (d.actor && cachedCurrentUser?.userId === String(d.actor)
+          ? cachedCurrentUser.name || cachedCurrentUser.email
+          : null),
       notes: displayNote,
       createdAt: String(d.createdAt || ''),
     };
@@ -525,6 +532,7 @@ export const api = {
     companyId?: string;
     categoryId?: string;
     brandId?: string;
+    returnPolicy?: string;
     stockStatus?: string;
     status?: 'all' | 'active' | 'inactive';
     limit?: number;
@@ -562,6 +570,9 @@ export const api = {
     }
     if (params?.brandId) {
       rawItems = rawItems.filter((i: any) => i.brandId === params.brandId);
+    }
+    if (params?.returnPolicy && params.returnPolicy !== 'all') {
+      rawItems = rawItems.filter((i: any) => (i.returnPolicy || 'none') === params.returnPolicy);
     }
 
     const mapped: Product[] = rawItems.map((item: any) => {
@@ -1722,6 +1733,7 @@ export const api = {
     companyId?: string;
     categoryId?: string;
     brandId?: string;
+    returnPolicy?: string;
     stockStatus?: string;
     activeStatus?: 'active' | 'inactive' | 'all';
   }): Promise<void> {
@@ -1730,6 +1742,7 @@ export const api = {
       companyId: params?.companyId,
       categoryId: params?.categoryId,
       brandId: params?.brandId,
+      returnPolicy: params?.returnPolicy,
       stockStatus: params?.stockStatus,
       status: params?.activeStatus ?? 'active',
       limit: 5000,

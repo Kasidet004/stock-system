@@ -34,6 +34,7 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  Tag,
 } from 'lucide-react';
 import { IssueStockModal } from '../components/IssueStockModal';
 import { ReceiveStockModal } from '../components/ReceiveStockModal';
@@ -72,7 +73,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const [stockStatus, setStockStatus] = useState<'all' | 'normal' | 'low_stock' | 'out_of_stock'>(initialStockStatus);
   const [activeStatus, setActiveStatus] = useState<'all' | 'active' | 'inactive'>('active');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [selectedBrandId, setSelectedBrandId] = useState<string>('all');
+  const [selectedReturnPolicy, setSelectedReturnPolicy] = useState<string>('all');
   const [companies, setCompanies] = useState<{ id: string; name: string; code: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string; code?: string }[]>([]);
+  const [brands, setBrands] = useState<{ id: string; name: string; abbreviation?: string }[]>([]);
   const [suppliers, setSuppliers] = useState<{ id: string; name: string; contactName?: string | null }[]>([]);
   const [showMasterDataModal, setShowMasterDataModal] = useState(false);
 
@@ -134,6 +140,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     api.getInventoryMeta()
       .then((m) => {
         if (m.companies) setCompanies(m.companies);
+        if (m.categories) setCategories(m.categories);
+        if (m.brands) setBrands(m.brands);
         if (m.suppliers) setSuppliers(m.suppliers);
       })
       .catch((err) => console.error('Failed to load companies for filter', err));
@@ -210,6 +218,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       const data = await api.searchProducts({
         q: query || undefined,
         companyId: companyId !== 'all' ? companyId : undefined,
+        categoryId: selectedCategoryId !== 'all' ? selectedCategoryId : undefined,
+        brandId: selectedBrandId !== 'all' ? selectedBrandId : undefined,
+        returnPolicy: selectedReturnPolicy !== 'all' ? selectedReturnPolicy : undefined,
         stockStatus: status !== 'all' ? status : undefined,
         status: activeFilter,
         limit,
@@ -221,7 +232,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [limit]);
+  }, [limit, selectedCategoryId, selectedBrandId, selectedReturnPolicy]);
 
   useEffect(() => {
     setStockStatus(initialStockStatus);
@@ -250,13 +261,22 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, [loadProducts, searchTerm, page, stockStatus, selectedCompanyId, activeStatus]);
 
   const hasActiveFilters =
-    searchTerm.trim() !== '' || stockStatus !== 'all' || activeStatus !== 'active' || selectedCompanyId !== 'all';
+    searchTerm.trim() !== '' ||
+    stockStatus !== 'all' ||
+    activeStatus !== 'active' ||
+    selectedCompanyId !== 'all' ||
+    selectedCategoryId !== 'all' ||
+    selectedBrandId !== 'all' ||
+    selectedReturnPolicy !== 'all';
 
   const handleResetFilters = () => {
     setSearchTerm('');
     setStockStatus('all');
     setActiveStatus('active');
     setSelectedCompanyId('all');
+    setSelectedCategoryId('all');
+    setSelectedBrandId('all');
+    setSelectedReturnPolicy('all');
     setPage(0);
   };
 
@@ -287,6 +307,33 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         ],
       },
       {
+        id: 'returnPolicy',
+        label: isEn ? 'Return Policy' : 'นโยบายการคืน',
+        icon: <RotateCcw size={14} />,
+        options: [
+          {
+            value: 'none',
+            label: isEn ? 'Consumable' : 'ของสิ้นเปลือง',
+            icon: <span className="w-2 h-2 rounded-full bg-emerald-500" />,
+          },
+          {
+            value: 'full',
+            label: isEn ? 'Full Return' : 'คืนเต็มจำนวน',
+            icon: <span className="w-2 h-2 rounded-full bg-sky-500" />,
+          },
+          {
+            value: 'partial',
+            label: isEn ? 'Partial Return' : 'คืนบางส่วน',
+            icon: <span className="w-2 h-2 rounded-full bg-amber-500" />,
+          },
+          {
+            value: 'container_only',
+            label: isEn ? 'Container Only' : 'คืนเฉพาะภาชนะ',
+            icon: <span className="w-2 h-2 rounded-full bg-violet-500" />,
+          },
+        ],
+      },
+      {
         id: 'activeStatus',
         label: isEn ? 'Item Status' : 'สถานะสินค้า',
         icon: <CheckCircle2 size={14} />,
@@ -309,6 +356,28 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         ],
       },
     ];
+    if (categories.length > 0) {
+      fields.push({
+        id: 'category',
+        label: isEn ? 'Category' : 'หมวดหมู่สินค้า',
+        icon: <Package size={14} />,
+        options: categories.map((cat) => ({
+          value: cat.id,
+          label: cat.name,
+        })),
+      });
+    }
+    if (brands.length > 0) {
+      fields.push({
+        id: 'brand',
+        label: isEn ? 'Brand' : 'ยี่ห้อ / แบรนด์',
+        icon: <Tag size={14} />,
+        options: brands.map((b) => ({
+          value: b.id,
+          label: b.abbreviation ? `${b.name} (${b.abbreviation})` : b.name,
+        })),
+      });
+    }
     if (companies.length > 0) {
       fields.push({
         id: 'company',
@@ -321,7 +390,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       });
     }
     return fields;
-  }, [companies, isEn, t]);
+  }, [companies, categories, brands, isEn, t]);
 
   const activeProductFilters = useMemo<FilterChip[]>(() => {
     const chips: FilterChip[] = [];
@@ -336,6 +405,38 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         label: t.prodFilterStock,
         value: labelMap[stockStatus] ?? stockStatus,
         optionValue: stockStatus,
+      });
+    }
+    if (selectedCategoryId !== 'all') {
+      const cat = categories.find((c) => c.id === selectedCategoryId);
+      chips.push({
+        id: 'category',
+        label: isEn ? 'Category' : 'หมวดหมู่',
+        value: cat ? cat.name : selectedCategoryId,
+        optionValue: selectedCategoryId,
+      });
+    }
+    if (selectedBrandId !== 'all') {
+      const br = brands.find((b) => b.id === selectedBrandId);
+      chips.push({
+        id: 'brand',
+        label: isEn ? 'Brand' : 'แบรนด์',
+        value: br ? br.name : selectedBrandId,
+        optionValue: selectedBrandId,
+      });
+    }
+    if (selectedReturnPolicy !== 'all') {
+      const policyMap: Record<string, string> = {
+        none: isEn ? 'Consumable' : 'ของสิ้นเปลือง',
+        full: isEn ? 'Full Return' : 'คืนเต็มจำนวน',
+        partial: isEn ? 'Partial Return' : 'คืนบางส่วน',
+        container_only: isEn ? 'Container Only' : 'คืนเฉพาะภาชนะ',
+      };
+      chips.push({
+        id: 'returnPolicy',
+        label: isEn ? 'Return Policy' : 'นโยบายการคืน',
+        value: policyMap[selectedReturnPolicy] ?? selectedReturnPolicy,
+        optionValue: selectedReturnPolicy,
       });
     }
     if (activeStatus !== 'active') {
@@ -356,12 +457,30 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       });
     }
     return chips;
-  }, [stockStatus, activeStatus, selectedCompanyId, companies, isEn, t]);
+  }, [
+    stockStatus,
+    activeStatus,
+    selectedCompanyId,
+    selectedCategoryId,
+    selectedBrandId,
+    selectedReturnPolicy,
+    companies,
+    categories,
+    brands,
+    isEn,
+    t,
+  ]);
 
   const handleAddProductFilter = (chip: FilterChip) => {
     const raw = chip.optionValue ?? chip.value ?? '';
     if (chip.id === 'stockStatus') {
       setStockStatus(raw as 'all' | 'normal' | 'low_stock' | 'out_of_stock');
+    } else if (chip.id === 'category') {
+      setSelectedCategoryId(raw);
+    } else if (chip.id === 'brand') {
+      setSelectedBrandId(raw);
+    } else if (chip.id === 'returnPolicy') {
+      setSelectedReturnPolicy(raw);
     } else if (chip.id === 'activeStatus') {
       setActiveStatus(raw as 'active' | 'inactive' | 'all');
     } else if (chip.id === 'company') {
@@ -372,6 +491,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
   const handleRemoveProductFilter = (id: string) => {
     if (id === 'stockStatus') setStockStatus('all');
+    else if (id === 'category') setSelectedCategoryId('all');
+    else if (id === 'brand') setSelectedBrandId('all');
+    else if (id === 'returnPolicy') setSelectedReturnPolicy('all');
     else if (id === 'activeStatus') setActiveStatus('active');
     else if (id === 'company') setSelectedCompanyId('all');
     setPage(0);
@@ -544,6 +666,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         await api.downloadStockExcel({
           q: searchTerm || undefined,
           companyId: selectedCompanyId !== 'all' ? selectedCompanyId : undefined,
+          categoryId: selectedCategoryId !== 'all' ? selectedCategoryId : undefined,
+          brandId: selectedBrandId !== 'all' ? selectedBrandId : undefined,
+          returnPolicy: selectedReturnPolicy !== 'all' ? selectedReturnPolicy : undefined,
           stockStatus: stockStatus !== 'all' ? stockStatus : undefined,
           activeStatus,
         });
@@ -751,6 +876,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 setStockStatus('all');
                 setActiveStatus('active');
                 setSelectedCompanyId('all');
+                setSelectedCategoryId('all');
+                setSelectedBrandId('all');
+                setSelectedReturnPolicy('all');
                 setPage(0);
               }}
               label={isEn ? 'Product filters' : 'ตัวกรองสินค้า'}
