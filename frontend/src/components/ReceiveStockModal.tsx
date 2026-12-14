@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
@@ -17,6 +17,8 @@ import {
   Hash,
   Coins,
   Sparkles,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
 import { AddProductModal } from './AddProductModal';
@@ -52,6 +54,9 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
   const isEn = language === 'en';
   const [poNumber, setPoNumber] = useState<string>('');
   const [supplierName, setSupplierName] = useState<string>('');
+  const [supplierDropdownOpen, setSupplierDropdownOpen] = useState(false);
+  const [supplierIsFiltering, setSupplierIsFiltering] = useState(false);
+  const supplierDropdownRef = useRef<HTMLDivElement>(null);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
   const [sharedNotes, setSharedNotes] = useState<string>('');
 
@@ -86,6 +91,19 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
     }
   }, [isOpen]);
 
+  // Close supplier dropdown on outside click
+  useEffect(() => {
+    if (!supplierDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (supplierDropdownRef.current && !supplierDropdownRef.current.contains(e.target as Node)) {
+        setSupplierDropdownOpen(false);
+        setSupplierIsFiltering(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [supplierDropdownOpen]);
+
   // Reset form when opened
   useEffect(() => {
     if (isOpen) {
@@ -93,6 +111,8 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
       setSuccessMessage(null);
       setPoNumber('');
       setSupplierName('');
+      setSupplierDropdownOpen(false);
+      setSupplierIsFiltering(false);
       setSharedNotes('');
 
       const activeProducts = products.filter((p) => p.isActive !== false);
@@ -452,22 +472,112 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <input
-                      type="text"
-                      list="supplier-options-list"
-                      placeholder={t.receiveSupplierSearchPlaceholder}
-                      value={supplierName}
-                      onChange={(e) => setSupplierName(e.target.value)}
-                      disabled={submitting}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
-                    />
-                    <datalist id="supplier-options-list">
-                      {meta?.suppliers?.map((s) => (
-                        <option key={s.id} value={s.name}>
-                          {s.contactName ? `${s.name} (${t.receiveContactLabel}: ${s.contactName})` : s.name}
-                        </option>
-                      ))}
-                    </datalist>
+                    <div ref={supplierDropdownRef} className="relative">
+                      <input
+                        type="text"
+                        placeholder={t.receiveSupplierSearchPlaceholder}
+                        value={supplierName}
+                        onFocus={() => {
+                          setSupplierDropdownOpen(true);
+                          setSupplierIsFiltering(false);
+                        }}
+                        onClick={() => {
+                          setSupplierDropdownOpen(true);
+                          setSupplierIsFiltering(false);
+                        }}
+                        onChange={(e) => {
+                          setSupplierName(e.target.value);
+                          setSupplierDropdownOpen(true);
+                          setSupplierIsFiltering(true);
+                        }}
+                        disabled={submitting}
+                        className="w-full h-10 pl-3 pr-14 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                      />
+                      <div className="absolute inset-y-0 right-1.5 flex items-center gap-0.5">
+                        {supplierName && !submitting && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSupplierName('');
+                              setSupplierDropdownOpen(true);
+                              setSupplierIsFiltering(false);
+                            }}
+                            title={isEn ? 'Clear supplier' : 'ล้างค่า'}
+                            className="p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => {
+                            setSupplierDropdownOpen((prev) => !prev);
+                            setSupplierIsFiltering(false);
+                          }}
+                          aria-label={isEn ? 'Toggle supplier list' : 'เปิด/ปิดรายชื่อซัพพลายเออร์'}
+                          className="p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 cursor-pointer"
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform ${supplierDropdownOpen ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                      </div>
+
+                      {supplierDropdownOpen && (
+                        <div className="absolute left-0 right-0 mt-1.5 z-40 bg-white border border-slate-200/90 rounded-xl shadow-lg max-h-60 overflow-y-auto py-1 animate-fadeIn">
+                          {(() => {
+                            const allSuppliers = meta?.suppliers ?? [];
+                            const q = supplierIsFiltering ? supplierName.trim().toLowerCase() : '';
+                            const matches = q
+                              ? allSuppliers.filter(
+                                  (s) =>
+                                    s.name.toLowerCase().includes(q) ||
+                                    (s.contactName || '').toLowerCase().includes(q),
+                                )
+                              : allSuppliers;
+                            if (matches.length === 0) {
+                              return (
+                                <div className="px-3 py-2.5 text-xs text-slate-400 text-center">
+                                  {isEn
+                                    ? 'No matching supplier — you can type a custom name'
+                                    : 'ไม่พบรายชื่อที่ตรงกัน (พิมพ์ชื่อซัพพลายเออร์เองได้)'}
+                                </div>
+                              );
+                            }
+                            return matches.map((s) => {
+                              const isSelected = supplierName.trim().toLowerCase() === s.name.toLowerCase();
+                              return (
+                                <button
+                                  key={s.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSupplierName(s.name);
+                                    setSupplierDropdownOpen(false);
+                                    setSupplierIsFiltering(false);
+                                  }}
+                                  className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-teal-50 text-teal-800 font-semibold'
+                                      : 'text-slate-700 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="truncate">{s.name}</div>
+                                    {s.contactName && (
+                                      <div className="text-[10px] text-slate-400 font-mono truncate">
+                                        {s.contactName}
+                                      </div>
+                                    )}
+                                  </div>
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-teal-600 shrink-0" />}
+                                </button>
+                              );
+                            });
+                          })()}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Warehouse */}
