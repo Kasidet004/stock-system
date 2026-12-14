@@ -141,12 +141,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return (
       <div className="flex flex-col h-full bg-gradient-to-b from-[#0B192C] via-[#0D1E36] to-[#081322] text-slate-300 select-none">
         {/* Brand Header */}
-        <div className={`h-14 px-3.5 border-b border-slate-800/80 flex items-center ${isCompact ? 'justify-center' : 'justify-between'} shrink-0`}>
-          {!isCompact && (
+        <div className="h-14 px-3.5 border-b border-slate-800/80 flex items-center justify-between shrink-0 overflow-hidden">
+          <div
+            className={`flex items-center min-w-0 overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCompact ? 'max-w-0 opacity-0 -translate-x-2 pointer-events-none' : 'max-w-[190px] opacity-100 translate-x-0'
+            }`}
+          >
             <button
               type="button"
               onClick={() => onSelectTab('dashboard')}
-              className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer focus:outline-none"
+              tabIndex={isCompact ? -1 : 0}
+              className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer focus:outline-none whitespace-nowrap"
             >
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-md shadow-sky-500/20 ring-1 ring-white/15 shrink-0">
                 <Anchor className="w-4 h-4 text-white" />
@@ -160,13 +165,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
               </div>
             </button>
-          )}
+          </div>
 
           {isMobile ? (
             <button
               type="button"
               onClick={onCloseMobile}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
@@ -176,7 +181,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               onClick={onToggleCollapse}
               title={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              className={`p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all duration-200 cursor-pointer shrink-0 ${
+                isCompact ? 'mx-auto' : ''
+              }`}
               aria-label={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {isCompact ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -185,16 +192,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-2.5 py-4 space-y-4 overflow-y-auto">
+        <nav className="flex-1 px-2.5 py-4 space-y-3 overflow-y-auto overflow-x-hidden">
           {navGroups.map((group, groupIdx) => (
             <div key={group.title} className="space-y-1">
-              {!isCompact ? (
-                <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400/70">
+              {/* Fixed-height group header crossfade so icons never jump vertically */}
+              <div className="relative h-5 flex items-center px-3">
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider text-slate-400/70 whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isCompact ? 'opacity-0 -translate-x-2 pointer-events-none' : 'opacity-100 translate-x-0 delay-75'
+                  }`}
+                >
                   {group.title}
-                </div>
-              ) : (
-                groupIdx > 0 && <div className="mx-3 my-2 border-t border-slate-800/80" />
-              )}
+                </span>
+                {groupIdx > 0 && (
+                  <span
+                    className={`absolute left-2 right-2 top-1/2 -translate-y-1/2 border-t border-slate-500/50 transition-opacity duration-200 ${
+                      isCompact ? 'opacity-100 delay-75' : 'opacity-0 pointer-events-none'
+                    }`}
+                  />
+                )}
+              </div>
+
               {group.items.map((item) => {
                 const isActive = activeTab === item.id;
                 const count = item.badgeCount ?? 0;
@@ -210,28 +228,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     onClick={() => onSelectTab(item.id)}
                     title={isCompact ? item.label : undefined}
-                    className={`relative w-full flex items-center ${isCompact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-[13px] transition-all cursor-pointer group ${
+                    className={`relative w-full h-10 flex items-center pl-[17px] pr-3 rounded-lg text-[13px] transition-colors duration-200 cursor-pointer group ${
                       isActive
                         ? 'bg-white/10 text-white font-semibold shadow-sm'
                         : 'text-slate-300/90 hover:text-white hover:bg-white/5 font-medium'
                     }`}
                   >
-                    {isActive && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-sky-400" />
-                    )}
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className={isActive ? 'text-sky-400' : 'text-slate-400 group-hover:text-slate-200 transition-colors'}>
-                        {item.icon}
-                      </span>
-                      {!isCompact && <span className="truncate">{item.label}</span>}
-                    </div>
-                    {!isCompact && count > 0 && (
-                      <span className={`ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold border tabular-nums shrink-0 ${badgeClass}`}>
-                        {count > 99 ? '99+' : count}
-                      </span>
-                    )}
-                    {isCompact && count > 0 && (
-                      <span className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-[#0B192C] ${dotClass}`} />
+                    <span
+                      className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 rounded-r-full bg-sky-400 transition-all duration-200 ${
+                        isActive ? 'h-5 opacity-100' : 'h-0 opacity-0'
+                      }`}
+                    />
+                    <span
+                      className={`shrink-0 transition-colors duration-200 ${
+                        isActive ? 'text-sky-400' : 'text-slate-400 group-hover:text-slate-200'
+                      }`}
+                    >
+                      {item.icon}
+                    </span>
+
+                    <span
+                      className={`ml-3 flex-1 text-left truncate whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        isCompact
+                          ? 'opacity-0 -translate-x-2 max-w-0 ml-0 pointer-events-none'
+                          : 'opacity-100 translate-x-0 max-w-[160px] delay-75'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+
+                    {count > 0 && (
+                      <>
+                        <span
+                          className={`ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold border tabular-nums shrink-0 transition-all duration-200 ${badgeClass} ${
+                            isCompact ? 'opacity-0 scale-75 w-0 px-0 ml-0 overflow-hidden border-0 pointer-events-none' : 'opacity-100 scale-100 delay-75'
+                          }`}
+                        >
+                          {count > 99 ? '99+' : count}
+                        </span>
+                        <span
+                          className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-[#0B192C] transition-all duration-200 ${dotClass} ${
+                            isCompact ? 'opacity-100 scale-100 delay-100' : 'opacity-0 scale-0 pointer-events-none'
+                          }`}
+                        />
+                      </>
                     )}
                   </button>
                 );
@@ -247,7 +287,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop Sticky Sidebar */}
       <aside
-        className={`hidden lg:flex lg:flex-col h-screen sticky top-0 shrink-0 border-r border-slate-800/80 transition-[width] duration-200 z-30 print:hidden ${
+        className={`hidden lg:flex lg:flex-col h-screen sticky top-0 shrink-0 border-r border-slate-800/80 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] z-30 print:hidden ${
           collapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
