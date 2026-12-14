@@ -567,7 +567,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                       </button>
                     ))}
                   </div>
-                  {canCreateSupplier && !showSupplierForm && (
+                  {canCreateSupplier && (
                     <button
                       type="button"
                       onClick={openAddSupplier}
@@ -579,215 +579,6 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                   )}
                 </div>
               </div>
-
-              {/* Add / Edit Supplier Form */}
-              {showSupplierForm && (
-                <form
-                  onSubmit={handleSaveSupplier}
-                  className="p-4 bg-slate-50/90 border border-sky-200/80 rounded-xl space-y-3 animate-fadeIn"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      {editingSupplierId ? (
-                        <Pencil className="w-3.5 h-3.5 text-sky-600" />
-                      ) : (
-                        <Plus className="w-3.5 h-3.5 text-sky-600" />
-                      )}
-                      <span>
-                        {editingSupplierId
-                          ? isEn ? 'Edit Supplier' : 'แก้ไขข้อมูลซัพพลายเออร์'
-                          : isEn ? 'Add New Supplier' : 'เพิ่มซัพพลายเออร์ใหม่'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowSupplierForm(false);
-                        setEditingSupplierId(null);
-                      }}
-                      className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Supplier Name' : 'ชื่อซัพพลายเออร์'} <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={supplierForm.name}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })}
-                        disabled={saving}
-                        placeholder={isEn ? 'e.g. Marine Parts Co., Ltd.' : 'เช่น บจก. มารีน ซัพพลาย'}
-                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Abbreviation' : 'ชื่อย่อ (Abbr)'}
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierForm.abbreviation}
-                        onChange={(e) =>
-                          setSupplierForm({ ...supplierForm, abbreviation: e.target.value.toUpperCase() })
-                        }
-                        disabled={saving}
-                        placeholder={isEn ? 'e.g. MP' : 'เช่น MS'}
-                        className="w-full h-9 px-3 text-xs font-mono uppercase bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Contact Person' : 'ชื่อผู้ติดต่อ'}
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierForm.contactName}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, contactName: e.target.value })}
-                        disabled={saving}
-                        placeholder={isEn ? 'Contact name' : 'เช่น คุณสมชาย'}
-                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Email' : 'อีเมล'}
-                      </label>
-                      <input
-                        type="email"
-                        value={supplierForm.email}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, email: e.target.value })}
-                        disabled={saving}
-                        placeholder="sales@supplier.com"
-                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Phone' : 'เบอร์โทรศัพท์'}
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierForm.phone}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })}
-                        disabled={saving}
-                        placeholder="02-xxx-xxxx / 08x-xxx-xxxx"
-                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี'}
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierForm.taxId}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, taxId: e.target.value })}
-                        disabled={saving}
-                        placeholder="01055xxxxxxxx"
-                        className="w-full h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Payment Terms' : 'เงื่อนไขชำระเงิน'}
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierForm.paymentTerms}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, paymentTerms: e.target.value })}
-                        disabled={saving}
-                        placeholder={isEn ? 'e.g. Credit 30 Days' : 'เช่น เครดิต 30 วัน / เงินสด'}
-                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    {editingSupplierId && (
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          {isEn ? 'Status' : 'สถานะ'}
-                        </label>
-                        <select
-                          value={supplierForm.status}
-                          onChange={(e) =>
-                            setSupplierForm({ ...supplierForm, status: e.target.value as 'active' | 'inactive' })
-                          }
-                          disabled={saving}
-                          className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                        >
-                          <option value="active">{isEn ? 'Active' : 'เปิดใช้งาน'}</option>
-                          <option value="inactive">{isEn ? 'Inactive' : 'ปิดใช้งาน'}</option>
-                        </select>
-                      </div>
-                    )}
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Address' : 'ที่อยู่'}
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierForm.address}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })}
-                        disabled={saving}
-                        placeholder={isEn ? 'Full address...' : 'ระบุที่อยู่บริษัท / ร้านค้า...'}
-                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {isEn ? 'Notes' : 'หมายเหตุ'}
-                      </label>
-                      <input
-                        type="text"
-                        value={supplierForm.notes}
-                        onChange={(e) => setSupplierForm({ ...supplierForm, notes: e.target.value })}
-                        disabled={saving}
-                        placeholder={isEn ? 'Additional notes...' : 'หมายเหตุเพิ่มเติม (เช่น ข้อมูลโอนเงินชั่วคราว)...'}
-                        className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2 p-2.5 bg-sky-50/70 border border-sky-200/60 rounded-lg text-[11px] text-sky-800">
-                    <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-sky-600" />
-                    <span>
-                      {isEn
-                        ? 'Bank account, Company link, and Brand mapping fields will be enabled here as soon as the backend migration is deployed.'
-                        : 'ช่องข้อมูลบัญชีธนาคาร, สังกัดบริษัท และแบรนด์ที่ดูแล จะเปิดให้เลือกผูกเพิ่มทันทีเมื่อฝั่ง Backend อัปเดตฐานข้อมูลเรียบร้อย'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowSupplierForm(false);
-                        setEditingSupplierId(null);
-                      }}
-                      disabled={saving}
-                      className="px-3.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer"
-                    >
-                      {isEn ? 'Cancel' : 'ยกเลิก'}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="px-4 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                      <span>
-                        {editingSupplierId
-                          ? isEn ? 'Save Changes' : 'บันทึกการแก้ไข'
-                          : isEn ? 'Create Supplier' : 'บันทึกซัพพลายเออร์'}
-                      </span>
-                    </button>
-                  </div>
-                </form>
-              )}
 
               {/* Suppliers List */}
               {loading && suppliers.length === 0 ? (
@@ -1191,6 +982,240 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Floating Add / Edit Supplier Sub-Modal (keeps scroll position in long supplier list) */}
+      {showSupplierForm && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) {
+              setShowSupplierForm(false);
+              setEditingSupplierId(null);
+            }
+          }}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px] animate-fadeIn"
+        >
+          <form
+            onSubmit={handleSaveSupplier}
+            className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 overflow-hidden flex flex-col max-h-[88vh] animate-scale-up"
+          >
+            <div className="h-0.5 w-full bg-sky-600 shrink-0" />
+            <div className="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between bg-white shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-sky-50 border border-sky-200/70 text-sky-600 flex items-center justify-center shrink-0">
+                  {editingSupplierId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {editingSupplierId
+                      ? isEn ? 'Edit Supplier' : 'แก้ไขข้อมูลซัพพลายเออร์'
+                      : isEn ? 'Add New Supplier' : 'เพิ่มซัพพลายเออร์ใหม่'}
+                  </h4>
+                  {editingSupplierId && supplierForm.name && (
+                    <p className="text-[11px] text-slate-500 truncate max-w-xs">{supplierForm.name}</p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSupplierForm(false);
+                  setEditingSupplierId(null);
+                }}
+                disabled={saving}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 overflow-y-auto flex-1">
+              {error && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                  <span className="font-medium">{error}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Supplier Name' : 'ชื่อซัพพลายเออร์'} <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={supplierForm.name}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })}
+                    disabled={saving}
+                    placeholder={isEn ? 'e.g. Marine Parts Co., Ltd.' : 'เช่น บจก. มารีน ซัพพลาย'}
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Abbreviation' : 'ชื่อย่อ (Abbr)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierForm.abbreviation}
+                    onChange={(e) =>
+                      setSupplierForm({ ...supplierForm, abbreviation: e.target.value.toUpperCase() })
+                    }
+                    disabled={saving}
+                    placeholder={isEn ? 'e.g. MP' : 'เช่น MS'}
+                    className="w-full h-9 px-3 text-xs font-mono uppercase bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Contact Person' : 'ชื่อผู้ติดต่อ'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierForm.contactName}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, contactName: e.target.value })}
+                    disabled={saving}
+                    placeholder={isEn ? 'Contact name' : 'เช่น คุณสมชาย'}
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Email' : 'อีเมล'}
+                  </label>
+                  <input
+                    type="email"
+                    value={supplierForm.email}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, email: e.target.value })}
+                    disabled={saving}
+                    placeholder="sales@supplier.com"
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Phone' : 'เบอร์โทรศัพท์'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierForm.phone}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })}
+                    disabled={saving}
+                    placeholder="02-xxx-xxxx / 08x-xxx-xxxx"
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Tax ID' : 'เลขประจำตัวผู้เสียภาษี'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierForm.taxId}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, taxId: e.target.value })}
+                    disabled={saving}
+                    placeholder="01055xxxxxxxx"
+                    className="w-full h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Payment Terms' : 'เงื่อนไขชำระเงิน'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierForm.paymentTerms}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, paymentTerms: e.target.value })}
+                    disabled={saving}
+                    placeholder={isEn ? 'e.g. Credit 30 Days' : 'เช่น เครดิต 30 วัน / เงินสด'}
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                {editingSupplierId && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      {isEn ? 'Status' : 'สถานะ'}
+                    </label>
+                    <select
+                      value={supplierForm.status}
+                      onChange={(e) =>
+                        setSupplierForm({ ...supplierForm, status: e.target.value as 'active' | 'inactive' })
+                      }
+                      disabled={saving}
+                      className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    >
+                      <option value="active">{isEn ? 'Active' : 'เปิดใช้งาน'}</option>
+                      <option value="inactive">{isEn ? 'Inactive' : 'ปิดใช้งาน'}</option>
+                    </select>
+                  </div>
+                )}
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Address' : 'ที่อยู่'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierForm.address}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })}
+                    disabled={saving}
+                    placeholder={isEn ? 'Full address...' : 'ระบุที่อยู่บริษัท / ร้านค้า...'}
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {isEn ? 'Notes' : 'หมายเหตุ'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierForm.notes}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, notes: e.target.value })}
+                    disabled={saving}
+                    placeholder={isEn ? 'Additional notes...' : 'หมายเหตุเพิ่มเติม (เช่น ข้อมูลโอนเงินชั่วคราว)...'}
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2 p-2.5 bg-sky-50/70 border border-sky-200/60 rounded-lg text-[11px] text-sky-800">
+                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-sky-600" />
+                <span>
+                  {isEn
+                    ? 'Bank account, Company link, and Brand mapping fields will be enabled here as soon as the backend migration is deployed.'
+                    : 'ช่องข้อมูลบัญชีธนาคาร, สังกัดบริษัท และแบรนด์ที่ดูแล จะเปิดให้เลือกผูกเพิ่มทันทีเมื่อฝั่ง Backend อัปเดตฐานข้อมูลเรียบร้อย'}
+                </span>
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSupplierForm(false);
+                  setEditingSupplierId(null);
+                }}
+                disabled={saving}
+                className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl cursor-pointer"
+              >
+                {isEn ? 'Cancel' : 'ยกเลิก'}
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
+              >
+                {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                <span>
+                  {editingSupplierId
+                    ? isEn ? 'Save Changes' : 'บันทึกการแก้ไข'
+                    : isEn ? 'Create Supplier' : 'บันทึกซัพพลายเออร์'}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>,
     document.body,
   );
