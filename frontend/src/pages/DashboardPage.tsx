@@ -183,9 +183,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn print:px-4 print:py-1 print:space-y-1.5">
+    <div className="space-y-6 print:px-4 print:py-1 print:space-y-1.5">
       {/* Print-Only Executive Report Header */}
-      <div className="hidden print:flex items-center justify-between px-4 py-2 rounded-xl bg-[#0B192C] text-white">
+      <div className="hidden print:flex items-center justify-between px-4 py-2 rounded-xl bg-marine-navy text-white">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0">
             <Anchor className="w-5 h-5" />
@@ -219,7 +219,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-5 print:hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#0B192C] text-sky-400 flex items-center justify-center shrink-0 shadow-sm">
+            <div className="w-11 h-11 rounded-xl bg-marine-navy text-sky-400 flex items-center justify-center shrink-0 shadow-sm">
               <Anchor className="w-5 h-5" />
             </div>
             <div>
@@ -240,15 +240,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
             {hasPermission('inventory.create') && (
               <>
                 <button
+                  type="button"
                   onClick={() => setShowReceiveModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold text-xs sm:text-sm transition-all shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-marine-navy hover:bg-marine-deep text-white font-semibold text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
                 >
                   <PackagePlus className="w-4 h-4 text-teal-400" />
                   <span>{t.prodBtnReceive}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setShowIssueModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-semibold text-xs sm:text-sm transition-all shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-semibold text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
                 >
                   <PackageMinus className="w-4 h-4 text-rose-600" />
                   <span>{t.prodBtnIssue}</span>
@@ -256,9 +258,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </>
             )}
             <button
+              type="button"
               onClick={handleExport}
               disabled={exporting}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
               <span>{exporting ? t.loading : t.prodBtnExport}</span>
@@ -267,18 +270,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               type="button"
               onClick={handleExportPdf}
               disabled={loading || !stats}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
             >
               <FileText className="w-4 h-4 text-rose-600" />
               <span>{t.dashBtnExportPdf}</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 fetchStats();
                 loadUrgentReturns();
               }}
               title={t.refresh}
-              className="p-2 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 shadow-sm transition-colors cursor-pointer"
+              aria-label={t.refresh}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 shadow-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -287,20 +292,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
         {/* Quick Barcode / SKU Search Bar */}
         <form onSubmit={handleBarcodeSubmit} className="max-w-xl">
-          <div className="flex items-center gap-2 bg-slate-50/70 p-1 rounded-xl border border-slate-200/90 focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/15 transition-all">
+          <div className="flex items-center gap-2 bg-slate-50/70 p-1 rounded-xl border border-slate-200/90 focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/15 transition-[color,background-color,border-color,box-shadow]">
             <div className="flex items-center pl-2.5 text-slate-400">
               <Search className="w-4 h-4" />
             </div>
             <input
               type="text"
+              aria-label={t.searchPlaceholder}
               placeholder={t.searchPlaceholder}
               value={barcodeSearch}
               onChange={(e) => setBarcodeSearch(e.target.value)}
-              className="w-full bg-transparent px-1.5 py-1.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
+              className="w-full bg-transparent px-1.5 py-1.5 text-sm text-slate-800 placeholder-slate-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500/40 rounded-md"
             />
             <button
               type="submit"
-              className="px-4 py-1.5 bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shadow-sm cursor-pointer"
+              className="px-4 py-1.5 bg-marine-navy hover:bg-marine-deep text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
             >
               {t.search}
             </button>
@@ -310,7 +316,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
       {/* Overdue / Due-Today Borrowed Returns Alert Banner (Screen Only — Hidden on Print PDF) */}
       {urgentReturns.length > 0 && (() => {
-        const isEn = locale.startsWith('en');
         const overdueCount = urgentReturns.filter((r) => r.isOverdue).length;
         const dueTodayCount = urgentReturns.filter((r) => !r.isOverdue && r.daysDiff === 0).length;
         const hasOverdue = overdueCount > 0;
@@ -336,16 +341,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-sm font-bold">
-                      {isEn ? 'Borrowed Items Return Tracking' : 'แจ้งเตือนติดตามพัสดุยืมคืน'}
+                      {t.dashUrgentReturnTitle}
                     </h2>
                     {overdueCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white tabular-nums">
-                        {isEn ? `Overdue ${overdueCount}` : `เกินกำหนด ${overdueCount} ใบ`}
+                        {t.dashUrgentOverdueBadge.replace('{count}', String(overdueCount))}
                       </span>
                     )}
                     {dueTodayCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white tabular-nums">
-                        {isEn ? `Due Today ${dueTodayCount}` : `ครบกำหนดวันนี้ ${dueTodayCount} ใบ`}
+                        {t.dashUrgentDueTodayBadge.replace('{count}', String(dueTodayCount))}
                       </span>
                     )}
                   </div>
@@ -359,22 +364,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                         >
                           <span className="font-mono font-bold text-slate-900">{r.requisitionNo}</span>
                           <span>• {r.borrowerName}</span>
-                          <span className="text-slate-400">({remainQty} {t.unitPieces})</span>
+                          <span className="text-slate-500">({remainQty} {t.unitPieces})</span>
                           <span className={r.isOverdue ? 'text-rose-600 font-bold' : 'text-amber-600 font-semibold'}>
                             {r.isOverdue
-                              ? isEn
-                                ? `-${r.daysDiff}d`
-                                : `เกิน ${r.daysDiff} วัน`
-                              : isEn
-                                ? 'Today'
-                                : 'วันนี้'}
+                              ? t.dashUrgentOverdueDays.replace('{days}', String(r.daysDiff))
+                              : t.dashUrgentToday}
                           </span>
                         </span>
                       );
                     })}
                     {urgentReturns.length > 3 && (
                       <span className="text-xs font-medium opacity-75">
-                        {isEn ? `+${urgentReturns.length - 3} more` : `และอีก ${urgentReturns.length - 3} ใบ`}
+                        {t.dashUrgentMoreCount.replace('{count}', String(urgentReturns.length - 3))}
                       </span>
                     )}
                   </div>
@@ -386,20 +387,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                   <button
                     type="button"
                     onClick={() => setShowReturnModal(true)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 ${
                       hasOverdue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
                     }`}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Record Return' : 'รับคืนพัสดุทันที'}</span>
+                    <span>{t.dashUrgentRecordReturn}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => onSelectTab('requests')}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
                 >
-                  <span>{isEn ? 'View All' : 'ดูใบเบิกทั้งหมด'}</span>
+                  <span>{t.dashUrgentViewAll}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -409,9 +410,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       })()}
 
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm flex items-center justify-between print:hidden">
+        <div role="alert" className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm flex items-center justify-between gap-3 print:hidden">
           <span>{error}</span>
-          <button onClick={fetchStats} className="text-xs font-semibold underline hover:text-rose-900 cursor-pointer">
+          <button type="button" onClick={fetchStats} className="text-xs font-semibold underline hover:text-rose-900 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded">
             {t.refresh}
           </button>
         </div>
@@ -420,20 +421,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:grid-cols-4 print:gap-2.5">
         {/* Card 1: Total SKUs */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => onSelectTab('products')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onSelectTab('products');
-            }
-          }}
-          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
         >
           <div className="h-1 w-full bg-sky-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -451,7 +445,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                     <span className="text-[28px] leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
                       {stats?.totalItems ?? 0}
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">{t.itemsUnit}</span>
+                    <span className="text-xs text-slate-500 font-medium">{t.itemsUnit}</span>
                   </>
                 )}
               </div>
@@ -462,23 +456,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 2: Low Stock */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => onSelectTab('products', undefined, 'low_stock')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onSelectTab('products', undefined, 'low_stock');
-            }
-          }}
-          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
         >
           <div className="h-1 w-full bg-amber-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -512,23 +499,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 3: Out of Stock */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onSelectTab('products', undefined, 'out_of_stock');
-            }
-          }}
-          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
         >
           <div className="h-1 w-full bg-rose-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -562,23 +542,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 4: Pending Adjustments */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => onSelectTab('adjustments')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onSelectTab('adjustments');
-            }
-          }}
-          className="group bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between overflow-hidden cursor-pointer print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
+          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
         >
           <div className="h-1 w-full bg-indigo-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 flex flex-col justify-between print:p-2.5">
+          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -605,7 +578,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </span>
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Analytics & Charts Section (Real Database Data) */}
@@ -650,7 +623,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                   </div>
                   <div className="flex flex-wrap items-center justify-between xl:justify-end gap-3 print:gap-2">
                     {/* Period Selector Pills */}
-                    <div className="bg-slate-100 p-1 rounded-lg inline-flex items-center gap-0.5 print:hidden">
+                    <div
+                      role="group"
+                      aria-label={t.dashPdfChartPeriod}
+                      className="bg-slate-100 p-1 rounded-lg inline-flex items-center gap-0.5 print:hidden"
+                    >
                       {([
                         { id: 'daily', label: t.dashPeriodDaily },
                         { id: 'monthly6', label: t.dashPeriodMonthly6 },
@@ -659,8 +636,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={chartPeriod === opt.id}
                           onClick={() => setChartPeriod(opt.id)}
-                          className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-[color,background-color,box-shadow] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 ${
                             chartPeriod === opt.id
                               ? 'bg-white text-slate-900 shadow-sm'
                               : 'text-slate-500 hover:text-slate-800'
@@ -704,9 +682,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                     const yTicks = [maxVal, step * 3, step * 2, step, 0];
 
                     return (
+                      // 21st-review-disable-next-line responsive-min-width -- Intentional horizontal scroll inside overflow-x-auto for 12-month chart legibility
                       <div className={`flex items-stretch gap-1 ${isDense ? 'min-w-[560px] print:min-w-0' : 'w-full'}`}>
                         {/* Y-Axis Scale Labels */}
-                        <div className="w-8 sm:w-10 pr-1.5 flex flex-col justify-between items-end pb-8 text-[10px] font-mono text-slate-400 tabular-nums select-none shrink-0 print:w-7 print:pb-5 print:text-[8px]">
+                        <div className="w-8 sm:w-10 pr-1.5 flex flex-col justify-between items-end pb-8 text-[10px] font-mono text-slate-500 tabular-nums select-none shrink-0 print:w-7 print:pb-5 print:text-[8px]">
                           {yTicks.map((tick, i) => (
                             <span key={i} className="leading-none">
                               {tick.toLocaleString(locale, { maximumFractionDigits: 0 })}
@@ -734,10 +713,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                                 return (
                                   <div
                                     key={d.key}
-                                    className="flex-1 flex flex-col items-center gap-2 print:gap-1 group min-w-0 relative rounded-lg hover:bg-slate-50/90 transition-colors print:hover:bg-transparent"
+                                    tabIndex={0}
+                                    role="group"
+                                    aria-label={`${d.label}: ${t.dashReceipts} ${d.receipts.toLocaleString(locale, { maximumFractionDigits: 1 })}, ${t.dashIssues} ${d.issues.toLocaleString(locale, { maximumFractionDigits: 1 })}`}
+                                    className="flex-1 flex flex-col items-center gap-2 print:gap-1 group min-w-0 relative rounded-lg hover:bg-slate-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition-colors print:hover:bg-transparent"
                                   >
-                                    {/* Unified Hover Tooltip */}
-                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white text-[10px] px-2.5 py-1.5 rounded-lg shadow-lg whitespace-nowrap z-30 tabular-nums print:hidden">
+                                    {/* Unified Hover / Focus Tooltip */}
+                                    <div
+                                      className={`opacity-0 group-hover:opacity-100 group-focus:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none absolute -top-11 ${
+                                        idx === 0
+                                          ? 'left-0'
+                                          : idx === activeChartData.length - 1
+                                          ? 'right-0'
+                                          : 'left-1/2 -translate-x-1/2'
+                                      } bg-slate-900/95 text-white text-[10px] px-2.5 py-1.5 rounded-lg shadow-lg whitespace-nowrap z-30 tabular-nums print:hidden`}
+                                    >
                                       <div className="font-semibold text-sky-300 mb-0.5">{d.label}</div>
                                       <div className="flex items-center gap-2">
                                         <span className="text-emerald-300">+{d.receipts.toLocaleString(locale, { maximumFractionDigits: 1 })}</span>
@@ -752,7 +742,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                                     <div className={`w-full flex items-end justify-center ${isDense ? 'gap-1 print:gap-0.5' : 'gap-1.5 print:gap-1'} h-44 print:h-24 relative`}>
                                       {/* Receipt Bar */}
                                       <div
-                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-teal-500 group-hover:bg-teal-400 rounded-t-md transition-all duration-500 ease-out animate-bar-rise relative`}
+                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-teal-500 group-hover:bg-teal-400 rounded-t-md transition-[height,background-color] duration-500 ease-out animate-bar-rise relative`}
                                         style={{ height: `${receiptH}%`, animationDelay: `${Math.min(idx * 30, 240)}ms` }}
                                       >
                                         {d.receipts > 0 && (
@@ -763,7 +753,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                                       </div>
                                       {/* Issue Bar */}
                                       <div
-                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-rose-500 group-hover:bg-rose-400 rounded-t-md transition-all duration-500 ease-out animate-bar-rise relative`}
+                                        className={`${isDense ? 'w-3 sm:w-4 print:w-2' : 'w-4 sm:w-6 print:w-3.5'} bg-rose-500 group-hover:bg-rose-400 rounded-t-md transition-[height,background-color] duration-500 ease-out animate-bar-rise relative`}
                                         style={{ height: `${issueH}%`, animationDelay: `${Math.min(idx * 30 + 40, 280)}ms` }}
                                       >
                                         {d.issues > 0 && (
@@ -780,7 +770,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                                 );
                               })
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
+                              <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">
                                 {t.dashNoMovement}
                               </div>
                             )}
@@ -792,7 +782,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 print:mt-2 print:pt-1.5 print:text-[9px]">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 print:mt-2 print:pt-1.5 print:text-[9px]">
                 <span>{t.dashRealtimeNote}</span>
                 <span className="font-semibold text-sky-600">{isMonthly ? t.dashMonthlyAnalysis : t.dashDailyAnalysis}</span>
               </div>
@@ -831,7 +821,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               return (
                 <div>
                   <div className="py-5 flex flex-col items-center justify-center relative print:py-1">
-                    <svg className="w-40 h-40 transform -rotate-90 print:w-24 print:h-24" viewBox="0 0 100 100">
+                    <svg aria-hidden="true" className="w-40 h-40 transform -rotate-90 print:w-24 print:h-24" viewBox="0 0 100 100">
                       <circle cx="50" cy="50" r="40" fill="transparent" stroke="#F1F5F9" strokeWidth="11" />
                       {normal > 0 && (
                         <circle
@@ -875,7 +865,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
                       <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums print:text-base leading-none">{total}</span>
-                      <span className="text-[11px] font-medium text-slate-400 mt-1 max-w-[92px] leading-tight print:text-[7.5px] print:max-w-[58px] print:mt-0.5">{t.dashTotalProducts}</span>
+                      <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[92px] leading-tight print:text-[7.5px] print:max-w-[58px] print:mt-0.5">{t.dashTotalProducts}</span>
                     </div>
                   </div>
 
@@ -883,7 +873,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                     <button
                       type="button"
                       onClick={() => onSelectTab('products', undefined, 'normal')}
-                      className="w-full flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer print:py-1 print:px-0 print:mx-0"
+                      className="w-full flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:py-1 print:px-0"
                     >
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
@@ -894,7 +884,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                     <button
                       type="button"
                       onClick={() => onSelectTab('products', undefined, 'low_stock')}
-                      className="w-full flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg hover:bg-amber-50/50 transition-colors cursor-pointer print:py-1 print:px-0 print:mx-0"
+                      className="w-full flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-amber-50/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:py-1 print:px-0"
                     >
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
@@ -905,7 +895,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                     <button
                       type="button"
                       onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
-                      className="w-full flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg hover:bg-rose-50/50 transition-colors cursor-pointer print:py-1 print:px-0 print:mx-0"
+                      className="w-full flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-rose-50/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:py-1 print:px-0"
                     >
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
@@ -938,45 +928,65 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
             <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg print:text-[10px] print:px-2 print:py-0.5">{t.dashAllHistory}</span>
           </div>
 
-          <div className="mt-5 space-y-4 print:mt-2 print:space-y-1.5">
+          <div className="mt-4 space-y-1.5 print:mt-2 print:space-y-1.5">
             {stats?.topFastMovingItems && stats.topFastMovingItems.length > 0 ? (
               (() => {
                 const maxMovement = Math.max(...stats.topFastMovingItems.map((i) => i.totalQuantity), 1);
                 return stats.topFastMovingItems.map((item, idx) => {
                   const pct = Math.max(8, (item.totalQuantity / maxMovement) * 100);
                   const isOut = item.remainingStock <= 0;
+                  const unit = item.unitAbbreviation || t.itemsUnit;
+                  const showPartNo = Boolean(
+                    item.partNo && !item.partName.toLowerCase().includes(item.partNo.toLowerCase()),
+                  );
 
                   return (
-                    <div key={item.id} className="space-y-1.5 print:space-y-1">
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectTab('products', item.partNo || item.partName)}
+                      className="group w-full text-left block rounded-lg px-2.5 py-2 hover:bg-slate-50/90 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 space-y-1.5 print:px-0 print:py-0 print:rounded-none print:hover:bg-transparent print:space-y-1"
+                    >
                       <div className="flex items-center justify-between gap-2 text-xs print:text-[10px]">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-5 h-5 rounded-md bg-slate-100 text-slate-700 font-mono font-bold text-[11px] flex items-center justify-center shrink-0 tabular-nums print:w-4 print:h-4 print:text-[9px]">
+                          <span
+                            className={`w-5 h-5 rounded-md font-mono font-bold text-[11px] flex items-center justify-center shrink-0 tabular-nums print:w-4 print:h-4 print:text-[9px] ${
+                              idx === 0 ? 'bg-marine-navy text-white' : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
                             {idx + 1}
                           </span>
-                          <span className="font-semibold text-slate-800 truncate">
-                            {item.partName} {item.partNo ? `(${item.partNo})` : ''}
+                          <span className="font-semibold text-slate-800 group-hover:text-sky-700 transition-colors truncate">
+                            {item.partName}
                           </span>
+                          {showPartNo && (
+                            <span className="text-[10px] font-mono font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0 print:bg-transparent print:p-0 print:text-[9px]">
+                              {item.partNo}
+                            </span>
+                          )}
                         </div>
-                        <div className="text-right whitespace-nowrap font-mono text-[11px] tabular-nums shrink-0 print:text-[10px]">
-                          <span className="font-bold text-sky-700">{item.totalQuantity} {item.unitAbbreviation || t.itemsUnit}</span>
-                          <span className="text-slate-300 mx-1.5">|</span>
-                          <span className={isOut ? 'text-rose-600 font-bold' : 'text-slate-500'}>
-                            {t.dashRemaining} {item.remainingStock}
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap font-mono text-[11px] tabular-nums shrink-0 print:text-[10px] print:gap-1.5">
+                          <span className="font-bold text-sky-700 min-w-[4.5rem] print:min-w-[3.5rem] text-right">
+                            {item.totalQuantity.toLocaleString(locale)} {unit}
+                          </span>
+                          <span className="text-slate-300 select-none">|</span>
+                          <span className={`min-w-[6.75rem] print:min-w-[5rem] text-right ${isOut ? 'text-rose-600 font-bold' : 'text-slate-500'}`}>
+                            {t.dashRemaining} {item.remainingStock.toLocaleString(locale)} {unit}
                           </span>
                         </div>
                       </div>
                       <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden print:h-1.5">
                         <div
-                          className="bg-gradient-to-r from-[#0B192C] to-sky-500 h-full rounded-full transition-all"
+                          className="bg-sky-600 h-full rounded-full transition-[width]"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                    </div>
+                    </button>
                   );
                 });
               })()
             ) : (
-              <div className="py-8 text-center text-slate-400 text-xs">
+              <div className="py-8 text-center text-slate-500 text-xs">
                 {t.dashNoMovementSystem}
               </div>
             )}
@@ -1013,7 +1023,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                       </div>
                       <div className="text-right tabular-nums">
                         <div className="text-sm font-bold font-mono text-slate-900 print:text-xs">{w.totalQuantity.toLocaleString()} {t.itemsUnit}</div>
-                        <div className="text-[10px] text-slate-400 print:text-[9px]">{t.dashTotalOnHand}</div>
+                        <div className="text-[10px] text-slate-500 print:text-[9px]">{t.dashTotalOnHand}</div>
                       </div>
                     </div>
                   ))}
@@ -1050,11 +1060,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
       {/* Quick Access Shortcuts */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
         <button
+          type="button"
           onClick={() => onSelectTab('products')}
-          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-between gap-4 cursor-pointer"
+          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-[#0B192C] group-hover:text-white group-hover:border-[#0B192C] transition-colors flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
               <Boxes className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -1066,15 +1077,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </p>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
         </button>
 
         <button
+          type="button"
           onClick={() => onSelectTab('adjustments')}
-          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-between gap-4 cursor-pointer"
+          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-[#0B192C] group-hover:text-white group-hover:border-[#0B192C] transition-colors flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
               <ClipboardList className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -1086,16 +1098,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </p>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
         </button>
 
         <button
+          type="button"
           onClick={handleExport}
           disabled={exporting}
-          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-between gap-4 cursor-pointer disabled:opacity-50"
+          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-[#0B192C] group-hover:text-white group-hover:border-[#0B192C] transition-colors flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
               <Download className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -1107,13 +1120,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               </p>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
         </button>
       </div>
 
       {/* Recent Movements Section (Stock Card Feed) */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden print:hidden">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <History className="w-4 h-4 text-sky-600" />
@@ -1124,8 +1137,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
             </p>
           </div>
           <button
+            type="button"
             onClick={() => onSelectTab('movements')}
-            className="text-xs font-semibold text-sky-600 hover:text-sky-700 flex items-center gap-1 cursor-pointer print:hidden"
+            className="text-xs font-semibold text-sky-600 hover:text-sky-700 flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-md px-1.5 py-1 print:hidden"
           >
             <span>{t.dashViewAllMovements}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -1135,17 +1149,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
         {loading ? (
           <div className="p-5 space-y-3">
             {[0, 1, 2, 3, 4].map((row) => (
-              <div key={row} className="grid grid-cols-6 gap-4 items-center py-2">
+              <div key={row} className="grid grid-cols-7 gap-4 items-center py-2">
                 <div className="h-4 skeleton col-span-1" />
                 <div className="h-5 w-20 rounded-full skeleton col-span-1" />
-                <div className="h-4 skeleton col-span-2" />
+                <div className="h-4 skeleton col-span-1" />
+                <div className="h-4 skeleton col-span-1" />
+                <div className="h-4 skeleton col-span-1" />
                 <div className="h-4 skeleton col-span-1" />
                 <div className="h-4 skeleton col-span-1" />
               </div>
             ))}
           </div>
         ) : !stats?.recentMovements || stats.recentMovements.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-sm">
+          <div className="p-8 text-center text-slate-500 text-sm">
             {t.dashNoMovementsTable}
           </div>
         ) : (
@@ -1181,7 +1197,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                       </td>
                       <td className="py-3 px-4 print:py-2 print:px-2">
                         <div className="font-semibold text-slate-800 leading-snug">{m.partName}</div>
-                        {m.partNo && <div className="text-[11px] text-slate-400 mt-0.5 font-mono print:text-[9px]">P/N: {m.partNo}</div>}
+                        {m.partNo && <div className="text-[11px] text-slate-500 mt-0.5 font-mono print:text-[9px]">P/N: {m.partNo}</div>}
                       </td>
                       <td className="py-3 px-4 text-slate-600 whitespace-nowrap print:whitespace-normal print:py-2 print:px-2">{m.warehouseName}</td>
                       <td className="py-3 px-4 text-right whitespace-nowrap font-mono font-semibold tabular-nums print:py-2 print:px-2">
@@ -1209,11 +1225,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
         <div className="flex items-end gap-8 text-center text-slate-600">
           <div>
             <div className="w-36 h-5 border-b border-slate-300 mb-1" />
-            <span>{locale.startsWith('en') ? 'Prepared By' : 'ผู้จัดทำรายงาน'}</span>
+            <span>{t.dashPdfPreparedBy}</span>
           </div>
           <div>
             <div className="w-36 h-5 border-b border-slate-300 mb-1" />
-            <span>{locale.startsWith('en') ? 'Reviewed / Approved By' : 'ผู้ตรวจสอบ / ผู้อนุมัติ'}</span>
+            <span>{t.dashPdfReviewedBy}</span>
           </div>
         </div>
       </div>
