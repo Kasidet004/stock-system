@@ -215,24 +215,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
         </div>
       </div>
 
-      {/* Light Enterprise Command Header */}
-      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-5 print:hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-marine-navy text-sky-400 flex items-center justify-center shrink-0 shadow-sm">
+      {/* Minimal Top Command Strip */}
+      <div className="bg-white rounded-xl px-5 py-4 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3 print:hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-marine-navy text-sky-400 flex items-center justify-center shrink-0 shadow-sm">
               <Anchor className="w-5 h-5" />
             </div>
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span>{t.dashFleetBanner}</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 font-display">
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 font-display">
                 {t.dashTitle}
               </h1>
-              <p className="text-slate-500 text-xs sm:text-sm mt-0.5 max-w-xl">
-                {t.dashSubtitle}
-              </p>
             </div>
           </div>
 
@@ -242,7 +239,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 <button
                   type="button"
                   onClick={() => setShowReceiveModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-marine-navy hover:bg-marine-deep text-white font-semibold text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-marine-navy hover:bg-marine-deep text-white font-semibold text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
                 >
                   <PackagePlus className="w-4 h-4 text-teal-400" />
                   <span>{t.prodBtnReceive}</span>
@@ -250,7 +247,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 <button
                   type="button"
                   onClick={() => setShowIssueModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-semibold text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-semibold text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
                 >
                   <PackageMinus className="w-4 h-4 text-rose-600" />
                   <span>{t.prodBtnIssue}</span>
@@ -261,7 +258,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               type="button"
               onClick={handleExport}
               disabled={exporting}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
               <span>{exporting ? t.loading : t.prodBtnExport}</span>
@@ -270,7 +267,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               type="button"
               onClick={handleExportPdf}
               disabled={loading || !stats}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-medium text-xs sm:text-sm transition-[color,background-color,border-color,box-shadow,transform] shadow-sm disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
             >
               <FileText className="w-4 h-4 text-rose-600" />
               <span>{t.dashBtnExportPdf}</span>
@@ -290,11 +287,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
           </div>
         </div>
 
-        {/* Quick Barcode / SKU Search Bar */}
-        <form onSubmit={handleBarcodeSubmit} className="max-w-xl">
-          <div className="flex items-center gap-2 bg-slate-50/70 p-1 rounded-xl border border-slate-200/90 focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/15 transition-[color,background-color,border-color,box-shadow]">
-            <div className="flex items-center pl-2.5 text-slate-400">
-              <Search className="w-4 h-4" />
+        {/* Quick Barcode / SKU Search */}
+        <form onSubmit={handleBarcodeSubmit} className="max-w-md pt-3 border-t border-slate-100">
+          <div className="flex items-center gap-1.5 bg-slate-50/80 p-1 rounded-lg border border-slate-200/90 focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/15 transition-[color,background-color,border-color,box-shadow]">
+            <div className="flex items-center pl-2 text-slate-400">
+              <Search className="w-3.5 h-3.5" />
             </div>
             <input
               type="text"
@@ -302,112 +299,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
               placeholder={t.searchPlaceholder}
               value={barcodeSearch}
               onChange={(e) => setBarcodeSearch(e.target.value)}
-              className="w-full bg-transparent px-1.5 py-1.5 text-sm text-slate-800 placeholder-slate-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500/40 rounded-md"
+              className="w-full bg-transparent px-1 py-1 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500/40 rounded"
             />
             <button
               type="submit"
-              className="px-4 py-1.5 bg-marine-navy hover:bg-marine-deep text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
+              className="px-3 py-1 bg-marine-navy hover:bg-marine-deep text-white text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
             >
               {t.search}
             </button>
           </div>
         </form>
       </div>
-
-      {/* Overdue / Due-Today Borrowed Returns Alert Banner (Screen Only — Hidden on Print PDF) */}
-      {urgentReturns.length > 0 && (() => {
-        const overdueCount = urgentReturns.filter((r) => r.isOverdue).length;
-        const dueTodayCount = urgentReturns.filter((r) => !r.isOverdue && r.daysDiff === 0).length;
-        const hasOverdue = overdueCount > 0;
-        return (
-          <div
-            className={`rounded-xl p-4 border shadow-sm print:hidden ${
-              hasOverdue
-                ? 'bg-rose-50/90 border-rose-200/90 text-rose-950'
-                : 'bg-amber-50/90 border-amber-200/90 text-amber-950'
-            }`}
-          >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                    hasOverdue
-                      ? 'bg-rose-100 text-rose-600 border border-rose-200/80'
-                      : 'bg-amber-100 text-amber-600 border border-amber-200/80'
-                  }`}
-                >
-                  <Clock className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-bold">
-                      {t.dashUrgentReturnTitle}
-                    </h2>
-                    {overdueCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white tabular-nums">
-                        {t.dashUrgentOverdueBadge.replace('{count}', String(overdueCount))}
-                      </span>
-                    )}
-                    {dueTodayCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white tabular-nums">
-                        {t.dashUrgentDueTodayBadge.replace('{count}', String(dueTodayCount))}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    {urgentReturns.slice(0, 3).map((r) => {
-                      const remainQty = r.items.reduce((sum, it) => sum + Number(it.remainingQuantity || 0), 0);
-                      return (
-                        <span
-                          key={r.id}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/90 border border-slate-200/80 text-[11px] text-slate-700 font-medium shadow-2xs"
-                        >
-                          <span className="font-mono font-bold text-slate-900">{r.requisitionNo}</span>
-                          <span>• {r.borrowerName}</span>
-                          <span className="text-slate-500">({remainQty} {t.unitPieces})</span>
-                          <span className={r.isOverdue ? 'text-rose-600 font-bold' : 'text-amber-600 font-semibold'}>
-                            {r.isOverdue
-                              ? t.dashUrgentOverdueDays.replace('{days}', String(r.daysDiff))
-                              : t.dashUrgentToday}
-                          </span>
-                        </span>
-                      );
-                    })}
-                    {urgentReturns.length > 3 && (
-                      <span className="text-xs font-medium opacity-75">
-                        {t.dashUrgentMoreCount.replace('{count}', String(urgentReturns.length - 3))}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {hasPermission('inventory.create') && (
-                  <button
-                    type="button"
-                    onClick={() => setShowReturnModal(true)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 ${
-                      hasOverdue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
-                    }`}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{t.dashUrgentRecordReturn}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('requests')}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
-                >
-                  <span>{t.dashUrgentViewAll}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
 
       {error && (
         <div role="alert" className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm flex items-center justify-between gap-3 print:hidden">
@@ -418,173 +320,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:grid-cols-4 print:gap-2.5">
-        {/* Card 1: Total SKUs */}
-        <button
-          type="button"
-          onClick={() => onSelectTab('products')}
-          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
-        >
-          <div className="h-1 w-full bg-sky-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  {t.dashTotalProducts}
-                </span>
-                <div className="w-9 h-9 rounded-lg bg-slate-50 text-sky-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                  <Boxes className="w-4 h-4 print:w-3.5 print:h-3.5" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-baseline gap-2 print:mt-1.5">
-                {loading ? (
-                  <div className="h-8 w-20 skeleton" />
-                ) : (
-                  <>
-                    <span className="text-[28px] leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
-                      {stats?.totalItems ?? 0}
-                    </span>
-                    <span className="text-xs text-slate-500 font-medium">{t.itemsUnit}</span>
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-              <span className="text-xs font-semibold text-slate-600 group-hover:text-sky-600 inline-flex items-center gap-1 transition-colors">
-                {t.details} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-          </div>
-        </button>
+      {/* Asymmetric Hero Bento Row: Stock Movements (2/3) + Navy Stock Health & Right Rail Action (1/3) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 print:grid-cols-3 print:gap-2.5">
 
-        {/* Card 2: Low Stock */}
-        <button
-          type="button"
-          onClick={() => onSelectTab('products', undefined, 'low_stock')}
-          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
-        >
-          <div className="h-1 w-full bg-amber-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  {t.dashLowStockCard}
-                </span>
-                <div className="w-9 h-9 rounded-lg bg-slate-50 text-amber-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                  <AlertTriangle className="w-4 h-4 print:w-3.5 print:h-3.5" />
-                </div>
-              </div>
-              <div className="mt-3 print:mt-1.5">
-                {loading ? (
-                  <div className="h-8 w-16 skeleton" />
-                ) : (
-                  <div className="flex items-baseline gap-2 flex-wrap">
-                    <div className={`text-[28px] leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.lowStockItems ?? 0) > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
-                      {stats?.lowStockItems ?? 0}
-                    </div>
-                    {stats && stats.totalItems > 0 && (
-                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70 tabular-nums print:text-[9px]">
-                        {Math.round(((stats.lowStockItems ?? 0) / stats.totalItems) * 100)}% {t.dashOfTotalSku}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashLowStockDesc}</p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-              <span className="text-xs font-semibold text-slate-600 group-hover:text-amber-700 inline-flex items-center gap-1 transition-colors">
-                {t.dashCheckStock} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-          </div>
-        </button>
-
-        {/* Card 3: Out of Stock */}
-        <button
-          type="button"
-          onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
-          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
-        >
-          <div className="h-1 w-full bg-rose-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  {t.dashOutOfStockCard}
-                </span>
-                <div className="w-9 h-9 rounded-lg bg-slate-50 text-rose-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                  <XCircle className="w-4 h-4 print:w-3.5 print:h-3.5" />
-                </div>
-              </div>
-              <div className="mt-3 print:mt-1.5">
-                {loading ? (
-                  <div className="h-8 w-16 skeleton" />
-                ) : (
-                  <div className="flex items-baseline gap-2 flex-wrap">
-                    <div className={`text-[28px] leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.outOfStockItems ?? 0) > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
-                      {stats?.outOfStockItems ?? 0}
-                    </div>
-                    {stats && stats.totalItems > 0 && (
-                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/70 tabular-nums print:text-[9px]">
-                        {Math.round(((stats.outOfStockItems ?? 0) / stats.totalItems) * 100)}% {t.dashOfTotalSku}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashOutOfStockDesc}</p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-              <span className="text-xs font-semibold text-slate-600 group-hover:text-rose-700 inline-flex items-center gap-1 transition-colors">
-                {t.dashViewOutOfStock} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-          </div>
-        </button>
-
-        {/* Card 4: Pending Adjustments */}
-        <button
-          type="button"
-          onClick={() => onSelectTab('adjustments')}
-          className="group w-full text-left bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:hover:translate-y-0 print:hover:shadow-none"
-        >
-          <div className="h-1 w-full bg-indigo-500 print:h-0.5" />
-          <div className="p-5 pt-4 flex-1 w-full flex flex-col justify-between print:p-2.5">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  {t.dashPendingAdjustments}
-                </span>
-                <div className="w-9 h-9 rounded-lg bg-slate-50 text-indigo-600 border border-slate-200/70 flex items-center justify-center print:w-6 print:h-6">
-                  <ClipboardList className="w-4 h-4 print:w-3.5 print:h-3.5" />
-                </div>
-              </div>
-              <div className="mt-3 print:mt-1.5">
-                {loading ? (
-                  <div className="h-8 w-16 skeleton" />
-                ) : (
-                  <div className="text-[28px] leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
-                    {stats?.pendingAdjustments ?? 0}
-                  </div>
-                )}
-                <p className="text-xs text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">{t.dashPendingAdjustmentsDesc}</p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 print:hidden">
-              <span className="text-xs font-semibold text-slate-600 group-hover:text-indigo-700 inline-flex items-center gap-1 transition-colors">
-                {t.dashGoToAdjustments} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Analytics & Charts Section (Real Database Data) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 print:grid-cols-3 print:gap-2.5">
-
-        {/* Chart 1: Inflow vs Outflow (Daily / Monthly Bar Chart) */}
+        {/* Left 2/3: Inflow vs Outflow Hero Bar Chart */}
         {(() => {
           const isMonthly = chartPeriod !== 'daily';
           const activeChartData = isMonthly
@@ -790,126 +529,414 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
           );
         })()}
 
-        {/* Chart 2: Stock Health (Donut Chart) */}
-        <div className="bg-white rounded-xl p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between print-avoid-break print:p-3">
-          <div>
-            <div className="pb-3 border-b border-slate-100 print:pb-1.5">
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 print:text-sm">
-                <PieChart className="w-4 h-4 text-emerald-600" />
-                <span>{t.dashStockHealthTitle}</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5 print:text-[10px]">{t.dashStockHealthDesc}</p>
-            </div>
+        {/* Right 1/3: Navy Stock Health Hero Card + Right Rail Action / Urgent Returns */}
+        <div className="flex flex-col gap-4 print:gap-2">
+          {/* Card A: Navy Stock Health Hero */}
+          {(() => {
+            const total = stats?.totalItems || 0;
+            const low = stats?.lowStockItems || 0;
+            const out = stats?.outOfStockItems || 0;
+            const normal = stats?.normalStockItems ?? Math.max(0, total - low - out);
+            const safeTotal = total > 0 ? total : 1;
 
-            {/* Donut SVG */}
-            {(() => {
-              const total = stats?.totalItems || 0;
-              const low = stats?.lowStockItems || 0;
-              const out = stats?.outOfStockItems || 0;
-              const normal = stats?.normalStockItems ?? Math.max(0, total - low - out);
-              const circumference = 251.327; // 2 * pi * 40
+            const normalPct = total > 0 ? Math.round((normal / total) * 100) : 0;
+            const lowPct = total > 0 ? Math.round((low / total) * 100) : 0;
+            const outPct = total > 0 ? Math.round((out / total) * 100) : 0;
 
-              const safeTotal = total > 0 ? total : 1;
-              const normalLen = (normal / safeTotal) * circumference;
-              const lowLen = (low / safeTotal) * circumference;
-              const outLen = (out / safeTotal) * circumference;
-
-              const normalPct = total > 0 ? Math.round((normal / total) * 100) : 0;
-              const lowPct = total > 0 ? Math.round((low / total) * 100) : 0;
-              const outPct = total > 0 ? Math.round((out / total) * 100) : 0;
-
-              return (
+            return (
+              <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-between print-avoid-break print:p-3">
                 <div>
-                  <div className="py-5 flex flex-col items-center justify-center relative print:py-1">
-                    <svg aria-hidden="true" className="w-40 h-40 transform -rotate-90 print:w-24 print:h-24" viewBox="0 0 100 100">
-                      <circle cx="50" cy="50" r="40" fill="transparent" stroke="#F1F5F9" strokeWidth="11" />
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 print:pb-1.5">
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 print:text-xs">
+                      <PieChart className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>{t.dashStockHealthTitle}</span>
+                    </h2>
+                    <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap shrink-0 tabular-nums print:text-[9px]">
+                      {total.toLocaleString(locale)} {t.itemsUnit}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 print:mt-2">
+                    <div className="flex items-baseline gap-2.5">
+                      {loading ? (
+                        <div className="h-9 w-24 skeleton" />
+                      ) : (
+                        <>
+                          <span className="text-3xl sm:text-4xl font-bold font-display tabular-nums text-slate-900 leading-none print:text-xl">
+                            {normalPct}%
+                          </span>
+                          <span className="text-xs text-slate-600 font-medium">{t.dashNormalStock}</span>
+                        </>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1.5 print:text-[9px] print:mt-0.5">
+                      {t.dashStockHealthDesc}
+                    </p>
+
+                    {/* Segmented Horizontal Health Bar */}
+                    <div className="mt-3.5 h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex gap-0.5 print:mt-2 print:h-2">
                       {normal > 0 && (
-                        <circle
-                          cx="50"
-                          cy="50"
-                          r="40"
-                          fill="transparent"
-                          stroke="#10B981"
-                          strokeWidth="11"
-                          strokeDasharray={`${normalLen} ${circumference}`}
-                          strokeDashoffset="0"
-                          strokeLinecap="round"
+                        <div
+                          className="h-full bg-emerald-500 transition-[width]"
+                          style={{ width: `${(normal / safeTotal) * 100}%` }}
                         />
                       )}
                       {low > 0 && (
-                        <circle
-                          cx="50"
-                          cy="50"
-                          r="40"
-                          fill="transparent"
-                          stroke="#F59E0B"
-                          strokeWidth="11"
-                          strokeDasharray={`${lowLen} ${circumference}`}
-                          strokeDashoffset={`${-normalLen}`}
-                          strokeLinecap="round"
+                        <div
+                          className="h-full bg-amber-500 transition-[width]"
+                          style={{ width: `${(low / safeTotal) * 100}%` }}
                         />
                       )}
                       {out > 0 && (
-                        <circle
-                          cx="50"
-                          cy="50"
-                          r="40"
-                          fill="transparent"
-                          stroke="#F43F5E"
-                          strokeWidth="11"
-                          strokeDasharray={`${outLen} ${circumference}`}
-                          strokeDashoffset={`${-(normalLen + lowLen)}`}
-                          strokeLinecap="round"
+                        <div
+                          className="h-full bg-rose-500 transition-[width]"
+                          style={{ width: `${(out / safeTotal) * 100}%` }}
                         />
                       )}
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
-                      <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums print:text-base leading-none">{total}</span>
-                      <span className="text-[11px] font-medium text-slate-500 mt-1 max-w-[92px] leading-tight print:text-[7.5px] print:max-w-[58px] print:mt-0.5">{t.dashTotalProducts}</span>
                     </div>
                   </div>
+                </div>
 
-                  <div className="divide-y divide-slate-100 text-xs print:text-[10px]">
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('products', undefined, 'normal')}
-                      className="w-full flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:py-1 print:px-0"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        <span className="font-medium text-slate-700">{t.dashNormalStock}</span>
-                      </div>
-                      <span className="font-mono font-semibold text-slate-800 tabular-nums">{normal} {t.itemsUnit} ({normalPct}%)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('products', undefined, 'low_stock')}
-                      className="w-full flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-amber-50/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:py-1 print:px-0"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                        <span className="font-medium text-slate-700">{t.dashLowStock}</span>
-                      </div>
-                      <span className="font-mono font-semibold text-amber-700 tabular-nums">{low} {t.itemsUnit} ({lowPct}%)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
-                      className="w-full flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-rose-50/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:py-1 print:px-0"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                        <span className="font-medium text-slate-700">{t.dashOutOfStock}</span>
-                      </div>
-                      <span className="font-mono font-semibold text-rose-700 tabular-nums">{out} {t.itemsUnit} ({outPct}%)</span>
-                    </button>
+                <div className="mt-4 space-y-1.5 text-xs print:mt-2 print:space-y-1 print:text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('products', undefined, 'normal')}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-slate-100/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:bg-transparent print:px-1.5 print:py-0.5"
+                  >
+                    <span className="flex items-center gap-2 text-slate-700 font-medium">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <span>{t.dashNormalStock}</span>
+                    </span>
+                    <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                      {normal} {t.itemsUnit} ({normalPct}%)
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('products', undefined, 'low_stock')}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50/50 hover:bg-amber-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:bg-transparent print:px-1.5 print:py-0.5"
+                  >
+                    <span className="flex items-center gap-2 text-slate-700 font-medium">
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      <span>{t.dashLowStock}</span>
+                    </span>
+                    <span className="font-mono font-semibold text-amber-700 tabular-nums">
+                      {low} {t.itemsUnit} ({lowPct}%)
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-rose-50/50 hover:bg-rose-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 print:bg-transparent print:px-1.5 print:py-0.5"
+                  >
+                    <span className="flex items-center gap-2 text-slate-700 font-medium">
+                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      <span>{t.dashOutOfStock}</span>
+                    </span>
+                    <span className="font-mono font-semibold text-rose-700 tabular-nums">
+                      {out} {t.itemsUnit} ({outPct}%)
+                    </span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Card B: Right Rail Urgent Returns (when active) or Quick Access */}
+          {urgentReturns.length > 0 ? (() => {
+            const overdueCount = urgentReturns.filter((r) => r.isOverdue).length;
+            const dueTodayCount = urgentReturns.filter((r) => !r.isOverdue && r.daysDiff === 0).length;
+            const hasOverdue = overdueCount > 0;
+            return (
+              <div
+                className={`rounded-xl p-4 border shadow-sm print:hidden space-y-3 ${
+                  hasOverdue
+                    ? 'bg-rose-50/90 border-rose-200/90 text-rose-950'
+                    : 'bg-amber-50/90 border-amber-200/90 text-amber-950'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      hasOverdue
+                        ? 'bg-rose-100 text-rose-600 border border-rose-200/80'
+                        : 'bg-amber-100 text-amber-600 border border-amber-200/80'
+                    }`}
+                  >
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-xs font-bold leading-snug">{t.dashUrgentReturnTitle}</h2>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      {overdueCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white tabular-nums">
+                          {t.dashUrgentOverdueBadge.replace('{count}', String(overdueCount))}
+                        </span>
+                      )}
+                      {dueTodayCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white tabular-nums">
+                          {t.dashUrgentDueTodayBadge.replace('{count}', String(dueTodayCount))}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              );
-            })()}
-          </div>
-        </div>
 
+                <div className="space-y-1.5">
+                  {urgentReturns.slice(0, 2).map((r) => {
+                    const remainQty = r.items.reduce((sum, it) => sum + Number(it.remainingQuantity || 0), 0);
+                    return (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/90 border border-slate-200/80 text-[11px] text-slate-700"
+                      >
+                        <div className="truncate">
+                          <span className="font-mono font-bold text-slate-900">{r.requisitionNo}</span>
+                          <span className="mx-1">•</span>
+                          <span>{r.borrowerName}</span>
+                          <span className="text-slate-500 ml-1">({remainQty} {t.unitPieces})</span>
+                        </div>
+                        <span className={`shrink-0 ${r.isOverdue ? 'text-rose-600 font-bold' : 'text-amber-600 font-semibold'}`}>
+                          {r.isOverdue
+                            ? t.dashUrgentOverdueDays.replace('{days}', String(r.daysDiff))
+                            : t.dashUrgentToday}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {urgentReturns.length > 2 && (
+                    <div className="text-[11px] font-medium opacity-80 px-1">
+                      {t.dashUrgentMoreCount.replace('{count}', String(urgentReturns.length - 2))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {hasPermission('inventory.create') && (
+                    <button
+                      type="button"
+                      onClick={() => setShowReturnModal(true)}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 ${
+                        hasOverdue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{t.dashUrgentRecordReturn}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('requests')}
+                    className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1"
+                  >
+                    <span>{t.dashUrgentViewAll}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })() : (
+            <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2 print:hidden">
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-1">
+                {t.cmdSectionQuickActions}
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectTab('products')}
+                className="group w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                    <Boxes className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-800 truncate">{t.dashSparesCard}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{t.dashSparesCardDesc}</div>
+                  </div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectTab('adjustments')}
+                className="group w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                    <ClipboardList className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-800 truncate">{t.dashAdjustmentCard}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{t.dashAdjustmentCardDesc}</div>
+                  </div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={exporting}
+                className="group w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                    <Download className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-800 truncate">{t.dashDownloadExcelCard}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{t.dashDownloadExcelCardDesc}</div>
+                  </div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Compact KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:grid-cols-4 print:gap-2.5">
+        {/* Card 1: Total SKUs */}
+        <button
+          type="button"
+          onClick={() => onSelectTab('products')}
+          className="group w-full text-left bg-white rounded-xl p-4 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:p-2.5 print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              {t.dashTotalProducts}
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 border border-sky-200/70 flex items-center justify-center shrink-0 print:w-6 print:h-6">
+              <Boxes className="w-4 h-4 print:w-3.5 print:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-2 print:mt-1.5">
+            {loading ? (
+              <div className="h-7 w-20 skeleton" />
+            ) : (
+              <>
+                <span className="text-2xl leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
+                  {stats?.totalItems ?? 0}
+                </span>
+                <span className="text-xs text-slate-500 font-medium">{t.itemsUnit}</span>
+              </>
+            )}
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 print:hidden">
+            <span className="text-xs font-semibold text-slate-600 group-hover:text-sky-600 inline-flex items-center gap-1 transition-colors">
+              {t.details} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </button>
+
+        {/* Card 2: Low Stock */}
+        <button
+          type="button"
+          onClick={() => onSelectTab('products', undefined, 'low_stock')}
+          className="group w-full text-left bg-white rounded-xl p-4 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:p-2.5 print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              {t.dashLowStockCard}
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shrink-0 print:w-6 print:h-6">
+              <AlertTriangle className="w-4 h-4 print:w-3.5 print:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2.5 print:mt-1.5">
+            {loading ? (
+              <div className="h-7 w-16 skeleton" />
+            ) : (
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className={`text-2xl leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.lowStockItems ?? 0) > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
+                  {stats?.lowStockItems ?? 0}
+                </span>
+                {stats && stats.totalItems > 0 && (
+                  <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70 tabular-nums print:text-[9px]">
+                    {Math.round(((stats.lowStockItems ?? 0) / stats.totalItems) * 100)}% {t.dashOfTotalSku}
+                  </span>
+                )}
+              </div>
+            )}
+            <p className="text-xs text-slate-500 mt-1 print:text-[9px] print:mt-0.5">{t.dashLowStockDesc}</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 print:hidden">
+            <span className="text-xs font-semibold text-slate-600 group-hover:text-amber-700 inline-flex items-center gap-1 transition-colors">
+              {t.dashCheckStock} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </button>
+
+        {/* Card 3: Out of Stock */}
+        <button
+          type="button"
+          onClick={() => onSelectTab('products', undefined, 'out_of_stock')}
+          className="group w-full text-left bg-white rounded-xl p-4 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:p-2.5 print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              {t.dashOutOfStockCard}
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0 print:w-6 print:h-6">
+              <XCircle className="w-4 h-4 print:w-3.5 print:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2.5 print:mt-1.5">
+            {loading ? (
+              <div className="h-7 w-16 skeleton" />
+            ) : (
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className={`text-2xl leading-none font-bold tabular-nums font-display print:text-xl ${(stats?.outOfStockItems ?? 0) > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+                  {stats?.outOfStockItems ?? 0}
+                </span>
+                {stats && stats.totalItems > 0 && (
+                  <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/70 tabular-nums print:text-[9px]">
+                    {Math.round(((stats.outOfStockItems ?? 0) / stats.totalItems) * 100)}% {t.dashOfTotalSku}
+                  </span>
+                )}
+              </div>
+            )}
+            <p className="text-xs text-slate-500 mt-1 print:text-[9px] print:mt-0.5">{t.dashOutOfStockDesc}</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 print:hidden">
+            <span className="text-xs font-semibold text-slate-600 group-hover:text-rose-700 inline-flex items-center gap-1 transition-colors">
+              {t.dashViewOutOfStock} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </button>
+
+        {/* Card 4: Pending Adjustments */}
+        <button
+          type="button"
+          onClick={() => onSelectTab('adjustments')}
+          className="group w-full text-left bg-white rounded-xl p-4 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 print-avoid-break print:p-2.5 print:hover:translate-y-0 print:hover:shadow-none"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              {t.dashPendingAdjustments}
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200/70 flex items-center justify-center shrink-0 print:w-6 print:h-6">
+              <ClipboardList className="w-4 h-4 print:w-3.5 print:h-3.5" />
+            </div>
+          </div>
+          <div className="mt-2.5 print:mt-1.5">
+            {loading ? (
+              <div className="h-7 w-16 skeleton" />
+            ) : (
+              <div className="text-2xl leading-none font-bold text-slate-900 tabular-nums font-display print:text-xl">
+                {stats?.pendingAdjustments ?? 0}
+              </div>
+            )}
+            <p className="text-xs text-slate-500 mt-1 print:text-[9px] print:mt-0.5">{t.dashPendingAdjustmentsDesc}</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 print:hidden">
+            <span className="text-xs font-semibold text-slate-600 group-hover:text-indigo-700 inline-flex items-center gap-1 transition-colors">
+              {t.dashGoToAdjustments} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </div>
+        </button>
       </div>
 
       {/* Analytics Section 2: Fast-Moving Items & Stock Distribution */}
@@ -1057,72 +1084,74 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
 
       </div>
 
-      {/* Quick Access Shortcuts */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
-        <button
-          type="button"
-          onClick={() => onSelectTab('products')}
-          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
-              <Boxes className="w-5 h-5" />
+      {/* Quick Access Shortcuts (shown here when Right Rail is showing Urgent Returns) */}
+      {urgentReturns.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
+          <button
+            type="button"
+            onClick={() => onSelectTab('products')}
+            className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                <Boxes className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-800 group-hover:text-slate-900 transition-colors truncate">
+                  {t.dashSparesCard}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  {t.dashSparesCardDesc}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-800 group-hover:text-slate-900 transition-colors truncate">
-                {t.dashSparesCard}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {t.dashSparesCardDesc}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
-        </button>
+            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onSelectTab('adjustments')}
-          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
-              <ClipboardList className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={() => onSelectTab('adjustments')}
+            className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                <ClipboardList className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-800 group-hover:text-slate-900 transition-colors truncate">
+                  {t.dashAdjustmentCard}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  {t.dashAdjustmentCardDesc}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-800 group-hover:text-slate-900 transition-colors truncate">
-                {t.dashAdjustmentCard}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {t.dashAdjustmentCardDesc}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
-        </button>
+            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
+          </button>
 
-        <button
-          type="button"
-          onClick={handleExport}
-          disabled={exporting}
-          className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
-              <Download className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                <Download className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-800 group-hover:text-slate-900 transition-colors truncate">
+                  {t.dashDownloadExcelCard}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  {t.dashDownloadExcelCardDesc}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-800 group-hover:text-slate-900 transition-colors truncate">
-                {t.dashDownloadExcelCard}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {t.dashDownloadExcelCardDesc}
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
-        </button>
-      </div>
+            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-[color,transform] shrink-0" />
+          </button>
+        </div>
+      )}
 
       {/* Recent Movements Section (Stock Card Feed) */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden print:hidden">
