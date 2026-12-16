@@ -2770,7 +2770,12 @@ export const api = {
     if (!storageKey) return '';
     // Allowlist only trusted EMS origin for absolute URLs; block arbitrary external URLs
     if (/^https?:\/\//i.test(storageKey)) {
-      if (storageKey.startsWith('https://api.cirrusmarine.site/')) return storageKey;
+      if (
+        storageKey.startsWith('https://api.cirrusgroupworkspace.com/') ||
+        storageKey.startsWith('https://api.cirrusmarine.site/')
+      ) {
+        return storageKey;
+      }
       throw new Error('Untrusted image URL origin');
     }
 

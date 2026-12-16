@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://api.cirrusmarine.site/api/:path*"
+      "destination": "https://api.cirrusgroupworkspace.com/api/:path*"
     },
     {
       "source": "/(.*)",

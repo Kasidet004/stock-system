@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
-  const proxyTarget = env.VITE_API_PROXY_TARGET || 'https://api.cirrusmarine.site';
+  const proxyTarget = env.VITE_API_PROXY_TARGET || 'https://api.cirrusgroupworkspace.com';
   console.log(`[vite] /api proxy target -> ${proxyTarget}`);
 
   return {
