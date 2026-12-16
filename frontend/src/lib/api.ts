@@ -990,9 +990,8 @@ export const api = {
       throw new Error('ไม่สามารถอ่านรหัสใบเบิกจากเซิร์ฟเวอร์ได้');
     }
 
-    await request<any>(`/inventory/requisitions/${reqId}/approve`, {
-      method: 'POST',
-    });
+    // All requisitions remain pending until approved by Stock/Store staff in the Approval Center
+    invalidatePendingRequisitionsCache();
 
     const bal = await request<any>(`/inventory/stock-balances/${payload.itemId}`).catch(() => null);
 
@@ -1024,9 +1023,8 @@ export const api = {
       throw new Error('ไม่สามารถอ่านรหัสใบเบิกจากเซิร์ฟเวอร์ได้');
     }
 
-    await request<any>(`/inventory/requisitions/${reqId}/approve`, {
-      method: 'POST',
-    });
+    // All requisitions remain pending until approved by Stock/Store staff in the Approval Center
+    invalidatePendingRequisitionsCache();
 
     const balancesRes = await request<any>('/inventory/stock-balances').catch(() => []);
     const balancesList: any[] = Array.isArray(balancesRes) ? balancesRes : (balancesRes?.value || []);
@@ -1182,11 +1180,7 @@ export const api = {
       throw new Error('ไม่สามารถอ่านรหัสใบเบิกจากเซิร์ฟเวอร์ได้');
     }
 
-    // Approve immediately so stock is deducted into stock_ledger and available for return
-    await request<any>(`/inventory/requisitions/${reqId}/approve`, {
-      method: 'POST',
-    });
-
+    // Always leave requisition in 'pending' status — requires Stock/Store staff approval in Approval Center
     const resolvedExpectedReturnDate = reqObj?.expectedReturnDate ?? payload.expectedReturnDate ?? null;
     requisitionExpectedReturnCache.set(reqId, resolvedExpectedReturnDate);
     invalidatePendingRequisitionsCache();

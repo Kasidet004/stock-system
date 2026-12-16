@@ -46,7 +46,8 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   preselectedProduct,
   products = [],
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === 'en';
   const [recipientName, setRecipientName] = useState<string>('');
   const [reason, setReason] = useState<string>('');
   const [expectedReturnDate, setExpectedReturnDate] = useState<string>('');
@@ -377,7 +378,9 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
       const res = await api.createRequisition(payload);
 
       setSuccessMessage(
-        `${t.issueSuccessPrefix} ${res.result.requisitionNo} (${res.result.itemsCount} ${t.itemsUnit} | ${t.issueSuccessTotalDeducted}: ${totalPieces} ${summaryUnitLabel})`,
+        isEn
+          ? `Requisition ${res.result.requisitionNo} submitted to Approval Center (${res.result.itemsCount} ${t.itemsUnit} | Total ${totalPieces} ${summaryUnitLabel}) — pending Stock/Store staff approval.`
+          : `ส่งคำขอเบิกพัสดุเลขที่ ${res.result.requisitionNo} เข้าศูนย์อนุมัติเรียบร้อยแล้ว (${res.result.itemsCount} ${t.itemsUnit} | รวม ${totalPieces} ${summaryUnitLabel}) — รอเจ้าหน้าที่คลังตรวจสอบและอนุมัติก่อนตัดสต็อกจริง`,
       );
       onSuccess();
     } catch (err: unknown) {
@@ -767,23 +770,30 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               )}
 
               {/* Summary Bar */}
-              <div className="p-3.5 bg-rose-50/60 border border-rose-200/70 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-4 text-rose-900 tabular-nums">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <Hash className="w-3.5 h-3.5 text-rose-600" />
-                    {t.summaryItemCount}: <b>{items.length} {t.itemsUnit}</b>
-                  </span>
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
-                    {t.issueTotalDeductUnits}: <b>{totalPieces} {summaryUnitLabel}</b>
-                  </span>
+              <div className="p-3.5 bg-rose-50/60 border border-rose-200/70 rounded-xl space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-4 text-rose-900 tabular-nums">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <Hash className="w-3.5 h-3.5 text-rose-600" />
+                      {t.summaryItemCount}: <b>{items.length} {t.itemsUnit}</b>
+                    </span>
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
+                      {t.issueTotalDeductUnits}: <b>{totalPieces} {summaryUnitLabel}</b>
+                    </span>
+                  </div>
+                  {hasInvalidStock && (
+                    <span className="text-rose-600 font-semibold text-[11px] flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.issueSomeOverStock}</span>
+                    </span>
+                  )}
                 </div>
-                {hasInvalidStock && (
-                  <span className="text-rose-600 font-semibold text-[11px] flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t.issueSomeOverStock}</span>
-                  </span>
-                )}
+                <p className="text-[11px] text-amber-800 bg-amber-50/90 border border-amber-200/80 rounded-lg px-2.5 py-1.5 font-medium">
+                  {isEn
+                    ? 'Every requisition will be sent to the Approval Center and must be approved by Stock/Store staff before stock is deducted.'
+                    : 'คำขอเบิกทุกใบจะถูกส่งเข้าศูนย์อนุมัติ และต้องรอเจ้าหน้าที่คลังตรวจสอบอนุมัติก่อนจึงจะตัดสต็อกจริง'}
+                </p>
               </div>
             </div>
 
@@ -815,7 +825,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                 ) : (
                   <>
                     <PackageMinus className="w-4 h-4" />
-                    <span>{t.issueConfirmBatch} ({items.length} {t.itemsUnit})</span>
+                    <span>
+                      {isEn
+                        ? `Submit for Approval (${items.length} ${t.itemsUnit})`
+                        : `ส่งคำขอเบิก (รออนุมัติ) (${items.length} ${t.itemsUnit})`}
+                    </span>
                   </>
                 )}
               </button>
