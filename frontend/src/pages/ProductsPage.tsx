@@ -1659,12 +1659,17 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
           document.body,
         )}
 
-        {/* Master Data Modal (Brands, Categories, Units) */}
+        {/* Master Data Modal (Brands, Categories, Units, Suppliers) */}
         <MasterDataModal
           isOpen={showMasterDataModal}
           onClose={() => setShowMasterDataModal(false)}
           onUpdated={() => {
             loadProducts(searchTerm, page, stockStatus, selectedCompanyId, activeStatus);
+          }}
+          onFilterByBrand={(brandId) => {
+            setSelectedBrandId(brandId);
+            setPage(0);
+            setShowMasterDataModal(false);
           }}
         />
 

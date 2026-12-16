@@ -42,6 +42,7 @@ import type {
   LowStockAlertSettings,
   LowStockAlertRecipient,
   LowStockAlertItem,
+  SupplierBankAccount,
   SupplierRecord,
   CreateSupplierPayload,
   UpdateSupplierPayload,
@@ -66,6 +67,72 @@ let pendingRequisitionsInFlight: Promise<PendingRequisitionSummary[]> | null = n
 
 function invalidatePendingRequisitionsCache() {
   pendingRequisitionsCache = null;
+}
+
+/** Serialize supplier bank accounts cleanly for NestJS DTO (forbidNonWhitelisted). */
+function serializeSupplierBankAccounts(
+  accounts: SupplierBankAccount[],
+): Array<{ bankName?: string; bankAccountName: string; bankAccountNumber: string }> {
+  return accounts
+    .map((acc) => {
+      const bankName = acc.bankName?.trim() || '';
+      const bankAccountName = acc.bankAccountName.trim();
+      const bankAccountNumber = acc.bankAccountNumber.trim();
+      if (!bankAccountName && !bankAccountNumber) return null;
+      return {
+        ...(bankName ? { bankName } : {}),
+        bankAccountName,
+        bankAccountNumber,
+      };
+    })
+    .filter((item): item is { bankName?: string; bankAccountName: string; bankAccountNumber: string } => item !== null);
+}
+
+/** Map raw API supplier response to SupplierRecord including bankAccounts and brandIds. */
+function mapSupplierRecord(
+  s: any,
+  fallbackName = '',
+  fallbackId = '',
+  fallbackStatus = 'active',
+): SupplierRecord {
+  const bankAccounts: SupplierBankAccount[] = Array.isArray(s?.bankAccounts)
+    ? s.bankAccounts.map((b: any) => ({
+        id: b.id ? String(b.id) : undefined,
+        bankName: b.bankName ?? null,
+        bankAccountName: String(b.bankAccountName || ''),
+        bankAccountNumber: String(b.bankAccountNumber || ''),
+      }))
+    : [];
+
+  const brandIds: string[] = Array.isArray(s?.brandIds)
+    ? s.brandIds.map((id: unknown) => String(id))
+    : Array.isArray(s?.brands)
+    ? s.brands.map((b: any) => String(b.id))
+    : [];
+
+  return {
+    id: String(s?.id || fallbackId),
+    name: String(s?.name || fallbackName),
+    abbreviation: s?.abbreviation ?? null,
+    contactName: s?.contactName ?? null,
+    email: s?.email ?? null,
+    phone: s?.phone ?? null,
+    website: s?.website ?? null,
+    address: s?.address ?? null,
+    city: s?.city ?? null,
+    country: s?.country ?? null,
+    category: s?.category ?? null,
+    status: String(s?.status || fallbackStatus || 'active').toLowerCase(),
+    taxId: s?.taxId ?? null,
+    paymentTerms: s?.paymentTerms ?? null,
+    rating: s?.rating !== undefined && s?.rating !== null ? Number(s.rating) : null,
+    notes: s?.notes ?? null,
+    bankAccounts,
+    brandIds,
+    brands: Array.isArray(s?.brands) ? s.brands : undefined,
+    createdAt: s?.createdAt ?? null,
+    updatedAt: s?.updatedAt ?? null,
+  };
 }
 
 /** Normalize company code to its single-letter barcode abbreviation (A / M / S). */
@@ -2552,33 +2619,7 @@ export const api = {
   async getSuppliers(): Promise<SupplierRecord[]> {
     const res = await request<any>('/procurement/suppliers');
     const list: any[] = Array.isArray(res) ? res : (res?.data || res?.value || []);
-    return list.map((s: any) => ({
-      id: String(s.id),
-      name: String(s.name || ''),
-      abbreviation: s.abbreviation ?? null,
-      contactName: s.contactName ?? null,
-      email: s.email ?? null,
-      phone: s.phone ?? null,
-      website: s.website ?? null,
-      address: s.address ?? null,
-      city: s.city ?? null,
-      country: s.country ?? null,
-      category: s.category ?? null,
-      status: String(s.status || 'active').toLowerCase(),
-      taxId: s.taxId ?? null,
-      paymentTerms: s.paymentTerms ?? null,
-      rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
-      notes: s.notes ?? null,
-      bankName: s.bankName ?? null,
-      bankAccountName: s.bankAccountName ?? null,
-      bankAccountNumber: s.bankAccountNumber ?? null,
-      companyId: s.companyId ?? null,
-      companyCode: s.companyCode ? toCompanyShortCode(s.companyCode) : null,
-      companyName: s.companyName ?? null,
-      brands: Array.isArray(s.brands) ? s.brands : undefined,
-      createdAt: s.createdAt ?? null,
-      updatedAt: s.updatedAt ?? null,
-    }));
+    return list.map((s: any) => mapSupplierRecord(s));
   },
 
   async createSupplier(payload: CreateSupplierPayload): Promise<SupplierRecord> {
@@ -2603,38 +2644,18 @@ export const api = {
     if (payload.paymentTerms?.trim()) body.paymentTerms = payload.paymentTerms.trim();
     if (payload.notes?.trim()) body.notes = payload.notes.trim();
     if (payload.status) body.status = payload.status;
+    if (payload.bankAccounts !== undefined) {
+      body.bankAccounts = serializeSupplierBankAccounts(payload.bankAccounts);
+    }
+    if (payload.brandIds !== undefined) {
+      body.brandIds = payload.brandIds;
+    }
 
     const s = await request<any>('/procurement/suppliers', {
       method: 'POST',
       body: JSON.stringify(body),
     });
-    return {
-      id: String(s.id),
-      name: String(s.name || payload.name.trim()),
-      abbreviation: s.abbreviation ?? null,
-      contactName: s.contactName ?? null,
-      email: s.email ?? null,
-      phone: s.phone ?? null,
-      website: s.website ?? null,
-      address: s.address ?? null,
-      city: s.city ?? null,
-      country: s.country ?? null,
-      category: s.category ?? null,
-      status: String(s.status || 'active').toLowerCase(),
-      taxId: s.taxId ?? null,
-      paymentTerms: s.paymentTerms ?? null,
-      rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
-      notes: s.notes ?? null,
-      bankName: s.bankName ?? null,
-      bankAccountName: s.bankAccountName ?? null,
-      bankAccountNumber: s.bankAccountNumber ?? null,
-      companyId: s.companyId ?? null,
-      companyCode: s.companyCode ? toCompanyShortCode(s.companyCode) : null,
-      companyName: s.companyName ?? null,
-      brands: Array.isArray(s.brands) ? s.brands : undefined,
-      createdAt: s.createdAt ?? null,
-      updatedAt: s.updatedAt ?? null,
-    };
+    return mapSupplierRecord(s, payload.name.trim());
   },
 
   async updateSupplier(id: string, payload: UpdateSupplierPayload): Promise<SupplierRecord> {
@@ -2649,38 +2670,18 @@ export const api = {
     if (payload.paymentTerms !== undefined) body.paymentTerms = payload.paymentTerms.trim() || null;
     if (payload.notes !== undefined) body.notes = payload.notes.trim() || null;
     if (payload.status !== undefined) body.status = payload.status;
+    if (payload.bankAccounts !== undefined) {
+      body.bankAccounts = serializeSupplierBankAccounts(payload.bankAccounts);
+    }
+    if (payload.brandIds !== undefined) {
+      body.brandIds = payload.brandIds;
+    }
 
     const s = await request<any>(`/procurement/suppliers/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
-    return {
-      id: String(s.id || id),
-      name: String(s.name || payload.name || ''),
-      abbreviation: s.abbreviation ?? null,
-      contactName: s.contactName ?? null,
-      email: s.email ?? null,
-      phone: s.phone ?? null,
-      website: s.website ?? null,
-      address: s.address ?? null,
-      city: s.city ?? null,
-      country: s.country ?? null,
-      category: s.category ?? null,
-      status: String(s.status || payload.status || 'active').toLowerCase(),
-      taxId: s.taxId ?? null,
-      paymentTerms: s.paymentTerms ?? null,
-      rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
-      notes: s.notes ?? null,
-      bankName: s.bankName ?? null,
-      bankAccountName: s.bankAccountName ?? null,
-      bankAccountNumber: s.bankAccountNumber ?? null,
-      companyId: s.companyId ?? null,
-      companyCode: s.companyCode ? toCompanyShortCode(s.companyCode) : null,
-      companyName: s.companyName ?? null,
-      brands: Array.isArray(s.brands) ? s.brands : undefined,
-      createdAt: s.createdAt ?? null,
-      updatedAt: s.updatedAt ?? null,
-    };
+    return mapSupplierRecord(s, payload.name || '', id, payload.status);
   },
 
   async deleteSupplier(id: string): Promise<void> {

@@ -27,20 +27,26 @@ import {
   Phone,
   MapPin,
   User,
-  Building2,
   Landmark,
   Trash2,
   Power,
-  Info,
+  ArrowUpRight,
 } from 'lucide-react';
 
 interface MasterDataModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdated?: () => void;
+  onFilterByBrand?: (brandId: string) => void;
 }
 
 type MasterTab = 'brands' | 'categories' | 'units' | 'suppliers';
+
+interface SupplierBankAccountDraft {
+  bankName: string;
+  bankAccountName: string;
+  bankAccountNumber: string;
+}
 
 interface SupplierFormState {
   name: string;
@@ -53,6 +59,8 @@ interface SupplierFormState {
   paymentTerms: string;
   notes: string;
   status: 'active' | 'inactive';
+  bankAccounts: SupplierBankAccountDraft[];
+  brandIds: string[];
 }
 
 const EMPTY_SUPPLIER_FORM: SupplierFormState = {
@@ -66,12 +74,15 @@ const EMPTY_SUPPLIER_FORM: SupplierFormState = {
   paymentTerms: '',
   notes: '',
   status: 'active',
+  bankAccounts: [],
+  brandIds: [],
 };
 
 export const MasterDataModal: React.FC<MasterDataModalProps> = ({
   isOpen,
   onClose,
   onUpdated,
+  onFilterByBrand,
 }) => {
   const { hasPermission, isAdmin } = useAuth();
   const { language } = useLanguage();
@@ -109,6 +120,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
   const [showSupplierForm, setShowSupplierForm] = useState(false);
   const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
   const [supplierForm, setSupplierForm] = useState<SupplierFormState>(EMPTY_SUPPLIER_FORM);
+  const [brandPickerSearch, setBrandPickerSearch] = useState('');
   const [confirmDeleteSupplierId, setConfirmDeleteSupplierId] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -178,6 +190,22 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, saving, editingId, showSupplierForm, confirmDeleteSupplierId, onClose]);
 
+  const brandById = useMemo(() => {
+    const map = new Map<string, InventoryBrandItem>();
+    for (const b of brands) map.set(b.id, b);
+    return map;
+  }, [brands]);
+
+  const filteredPickerBrands = useMemo(() => {
+    const q = brandPickerSearch.trim().toLowerCase();
+    if (!q) return brands;
+    return brands.filter(
+      (b) =>
+        b.name.toLowerCase().includes(q) ||
+        (b.abbreviation || '').toLowerCase().includes(q),
+    );
+  }, [brands, brandPickerSearch]);
+
   const filteredSuppliers = useMemo(() => {
     const q = supplierSearch.trim().toLowerCase();
     return suppliers.filter((s) => {
@@ -185,6 +213,20 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
       if (supplierStatusFilter === 'active' && st !== 'active') return false;
       if (supplierStatusFilter === 'inactive' && st === 'active') return false;
       if (!q) return true;
+      const matchesBrand = s.brandIds.some((bid) => {
+        const b = brandById.get(bid);
+        return (
+          b &&
+          (b.name.toLowerCase().includes(q) ||
+            (b.abbreviation || '').toLowerCase().includes(q))
+        );
+      });
+      const matchesBank = s.bankAccounts.some(
+        (acc) =>
+          (acc.bankName || '').toLowerCase().includes(q) ||
+          acc.bankAccountName.toLowerCase().includes(q) ||
+          acc.bankAccountNumber.toLowerCase().includes(q),
+      );
       return (
         s.name.toLowerCase().includes(q) ||
         (s.abbreviation || '').toLowerCase().includes(q) ||
@@ -192,10 +234,11 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
         (s.email || '').toLowerCase().includes(q) ||
         (s.phone || '').toLowerCase().includes(q) ||
         (s.taxId || '').toLowerCase().includes(q) ||
-        (s.companyName || '').toLowerCase().includes(q)
+        matchesBrand ||
+        matchesBank
       );
     });
-  }, [suppliers, supplierSearch, supplierStatusFilter]);
+  }, [suppliers, supplierSearch, supplierStatusFilter, brandById]);
 
   if (!isOpen) return null;
 
@@ -317,6 +360,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     setError(null);
     setSuccessMsg(null);
     setEditingSupplierId(null);
+    setBrandPickerSearch('');
     setSupplierForm(EMPTY_SUPPLIER_FORM);
     setShowSupplierForm(true);
   };
@@ -325,6 +369,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     setError(null);
     setSuccessMsg(null);
     setEditingSupplierId(sup.id);
+    setBrandPickerSearch('');
     setSupplierForm({
       name: sup.name || '',
       abbreviation: sup.abbreviation || '',
@@ -336,8 +381,53 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
       paymentTerms: sup.paymentTerms || '',
       notes: sup.notes || '',
       status: sup.status.toLowerCase() === 'active' ? 'active' : 'inactive',
+      bankAccounts: (sup.bankAccounts || []).map((b) => ({
+        bankName: b.bankName || '',
+        bankAccountName: b.bankAccountName || '',
+        bankAccountNumber: b.bankAccountNumber || '',
+      })),
+      brandIds: [...(sup.brandIds || [])],
     });
     setShowSupplierForm(true);
+  };
+
+  const addBankAccountRow = () => {
+    setSupplierForm((prev) => ({
+      ...prev,
+      bankAccounts: [
+        ...prev.bankAccounts,
+        { bankName: '', bankAccountName: '', bankAccountNumber: '' },
+      ],
+    }));
+  };
+
+  const updateBankAccountRow = (
+    index: number,
+    field: keyof SupplierBankAccountDraft,
+    value: string,
+  ) => {
+    setSupplierForm((prev) => ({
+      ...prev,
+      bankAccounts: prev.bankAccounts.map((row, idx) =>
+        idx === index ? { ...row, [field]: value } : row,
+      ),
+    }));
+  };
+
+  const removeBankAccountRow = (index: number) => {
+    setSupplierForm((prev) => ({
+      ...prev,
+      bankAccounts: prev.bankAccounts.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const toggleSupplierBrand = (brandId: string) => {
+    setSupplierForm((prev) => ({
+      ...prev,
+      brandIds: prev.brandIds.includes(brandId)
+        ? prev.brandIds.filter((id) => id !== brandId)
+        : [...prev.brandIds, brandId],
+    }));
   };
 
   const handleSaveSupplier = async (e: React.FormEvent) => {
@@ -348,6 +438,27 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
     if (!supplierForm.name.trim()) {
       setError(isEn ? 'Supplier name is required.' : 'กรุณาระบุชื่อซัพพลายเออร์');
       return;
+    }
+
+    // Validate bank account rows: ignore fully blank rows, require account name & number for filled rows
+    const validBankAccounts: SupplierBankAccountDraft[] = [];
+    for (let i = 0; i < supplierForm.bankAccounts.length; i++) {
+      const row = supplierForm.bankAccounts[i];
+      const hasAny = row.bankName.trim() || row.bankAccountName.trim() || row.bankAccountNumber.trim();
+      if (!hasAny) continue;
+      if (!row.bankAccountName.trim() || !row.bankAccountNumber.trim()) {
+        setError(
+          isEn
+            ? `Bank account #${i + 1}: Account name and account number are required.`
+            : `บัญชีธนาคารรายการที่ ${i + 1}: กรุณาระบุชื่อบัญชีและเลขที่บัญชีให้ครบถ้วน`,
+        );
+        return;
+      }
+      validBankAccounts.push({
+        bankName: row.bankName.trim(),
+        bankAccountName: row.bankAccountName.trim(),
+        bankAccountNumber: row.bankAccountNumber.trim(),
+      });
     }
 
     setSaving(true);
@@ -364,6 +475,8 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
           paymentTerms: supplierForm.paymentTerms,
           notes: supplierForm.notes,
           status: supplierForm.status,
+          bankAccounts: validBankAccounts,
+          brandIds: supplierForm.brandIds,
         });
         setSuccessMsg(isEn ? 'Supplier updated successfully.' : 'อัปเดตข้อมูลซัพพลายเออร์เรียบร้อยแล้ว');
       } else {
@@ -378,6 +491,8 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
           paymentTerms: supplierForm.paymentTerms || undefined,
           notes: supplierForm.notes || undefined,
           status: 'active',
+          bankAccounts: validBankAccounts,
+          brandIds: supplierForm.brandIds,
         });
         setSuccessMsg(isEn ? 'Supplier created successfully.' : 'เพิ่มซัพพลายเออร์เรียบร้อยแล้ว');
       }
@@ -644,12 +759,6 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                                   {sup.email}
                                 </span>
                               )}
-                              {sup.companyName && (
-                                <span className="inline-flex items-center gap-1 text-sky-700 font-medium">
-                                  <Building2 className="w-3.5 h-3.5 text-sky-500" />
-                                  {sup.companyCode ? `${sup.companyCode} - ` : ''}{sup.companyName}
-                                </span>
-                              )}
                             </div>
 
                             {(sup.address || sup.taxId || sup.paymentTerms) && (
@@ -673,26 +782,65 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                               </div>
                             )}
 
-                            {(sup.bankName || sup.bankAccountNumber) && (
-                              <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg">
-                                <Landmark className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <span>
-                                  {[sup.bankName, sup.bankAccountName, sup.bankAccountNumber].filter(Boolean).join(' • ')}
-                                </span>
+                            {sup.bankAccounts.length > 0 && (
+                              <div className="space-y-1 pt-0.5">
+                                {sup.bankAccounts.map((acc, idx) => (
+                                  <div
+                                    key={acc.id || `${sup.id}-bank-${idx}`}
+                                    className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-lg"
+                                  >
+                                    <Landmark className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    {acc.bankName && (
+                                      <span className="font-semibold text-slate-800">{acc.bankName}</span>
+                                    )}
+                                    {acc.bankName && <span className="text-slate-300">•</span>}
+                                    <span className="break-words">{acc.bankAccountName}</span>
+                                    <span className="text-slate-300">•</span>
+                                    <span className="font-mono font-semibold text-slate-700 whitespace-nowrap">
+                                      {acc.bankAccountNumber}
+                                    </span>
+                                  </div>
+                                ))}
                               </div>
                             )}
 
-                            {sup.brands && sup.brands.length > 0 && (
+                            {sup.brandIds.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                {sup.brands.map((b) => (
-                                  <span
-                                    key={b.id}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70"
-                                  >
-                                    <Tag className="w-2.5 h-2.5" />
-                                    {b.name}
-                                  </span>
-                                ))}
+                                {sup.brandIds.map((bid) => {
+                                  const brand = brandById.get(bid);
+                                  const label = brand?.name || bid.slice(0, 8);
+                                  const abbr = brand?.abbreviation;
+                                  if (onFilterByBrand && brand) {
+                                    return (
+                                      <button
+                                        key={bid}
+                                        type="button"
+                                        onClick={() => onFilterByBrand(brand.id)}
+                                        title={
+                                          isEn
+                                            ? `View products of brand "${label}" in stock`
+                                            : `คลิกเพื่อดูสินค้าของแบรนด์ "${label}" ในคลัง`
+                                        }
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 hover:border-sky-300 transition-colors cursor-pointer"
+                                      >
+                                        <Tag className="w-2.5 h-2.5" />
+                                        <span>{label}</span>
+                                        {abbr && <span className="font-mono opacity-75">({abbr})</span>}
+                                        <ArrowUpRight className="w-2.5 h-2.5 opacity-70" />
+                                      </button>
+                                    );
+                                  }
+                                  return (
+                                    <span
+                                      key={bid}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70"
+                                    >
+                                      <Tag className="w-2.5 h-2.5" />
+                                      <span>{label}</span>
+                                      {abbr && <span className="font-mono opacity-75">({abbr})</span>}
+                                    </span>
+                                  );
+                                })}
                               </div>
                             )}
 
@@ -996,7 +1144,7 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
         >
           <form
             onSubmit={handleSaveSupplier}
-            className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 overflow-hidden flex flex-col max-h-[88vh] animate-scale-up"
+            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 overflow-hidden flex flex-col max-h-[88vh] animate-scale-up"
           >
             <div className="h-0.5 w-full bg-sky-600 shrink-0" />
             <div className="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between bg-white shrink-0">
@@ -1178,13 +1326,206 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 p-2.5 bg-sky-50/70 border border-sky-200/60 rounded-lg text-[11px] text-sky-800">
-                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-sky-600" />
-                <span>
-                  {isEn
-                    ? 'Bank account, Company link, and Brand mapping fields will be enabled here as soon as the backend migration is deployed.'
-                    : 'ช่องข้อมูลบัญชีธนาคาร, สังกัดบริษัท และแบรนด์ที่ดูแล จะเปิดให้เลือกผูกเพิ่มทันทีเมื่อฝั่ง Backend อัปเดตฐานข้อมูลเรียบร้อย'}
-                </span>
+              {/* Bank Accounts Section (1 : N) */}
+              <div className="pt-2 border-t border-slate-200/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <Landmark className="w-3.5 h-3.5 text-sky-600" />
+                    <span>{isEn ? 'Bank Accounts' : 'บัญชีธนาคาร'}</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-100 text-slate-600">
+                      {supplierForm.bankAccounts.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addBankAccountRow}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200/80 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{isEn ? 'Add Bank Account' : 'เพิ่มบัญชีธนาคาร'}</span>
+                  </button>
+                </div>
+
+                {supplierForm.bankAccounts.length === 0 ? (
+                  <p className="text-[11px] text-slate-400 bg-slate-50/70 border border-dashed border-slate-200 rounded-xl px-3 py-2.5 text-center">
+                    {isEn
+                      ? 'No bank accounts added yet. Click "Add Bank Account" to add one or more.'
+                      : 'ยังไม่ได้เพิ่มบัญชีธนาคาร กด "+ เพิ่มบัญชีธนาคาร" เพื่อเพิ่มได้หลายบัญชี'}
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {supplierForm.bankAccounts.map((acc, idx) => (
+                      <div
+                        key={`bank-draft-${idx}`}
+                        className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-700">
+                            {isEn ? `Account #${idx + 1}` : `บัญชีที่ ${idx + 1}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeBankAccountRow(idx)}
+                            disabled={saving}
+                            className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title={isEn ? 'Remove account' : 'ลบบัญชีนี้'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="space-y-2.5">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              {isEn ? 'Account Name' : 'ชื่อบัญชี'} <span className="text-rose-500">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={acc.bankAccountName}
+                              onChange={(e) => updateBankAccountRow(idx, 'bankAccountName', e.target.value)}
+                              disabled={saving}
+                              placeholder={
+                                isEn
+                                  ? 'e.g. Marine Supply & Engineering Co., Ltd.'
+                                  : 'เช่น บริษัท มารีน ซัพพลาย แอนด์ เอ็นจิเนียริ่ง จำกัด'
+                              }
+                              className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                            />
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                {isEn ? 'Bank Name' : 'ชื่อธนาคาร'}
+                              </label>
+                              <input
+                                type="text"
+                                value={acc.bankName}
+                                onChange={(e) => updateBankAccountRow(idx, 'bankName', e.target.value)}
+                                disabled={saving}
+                                placeholder={
+                                  isEn ? 'e.g. Kasikornbank (KBANK)' : 'เช่น ธนาคารกสิกรไทย (KBANK)'
+                                }
+                                className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                {isEn ? 'Account Number' : 'เลขที่บัญชี'} <span className="text-rose-500">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={acc.bankAccountNumber}
+                                onChange={(e) => updateBankAccountRow(idx, 'bankAccountNumber', e.target.value)}
+                                disabled={saving}
+                                placeholder="xxx-x-xxxxx-x"
+                                className="w-full h-9 px-3 text-xs font-mono bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Linked Brands Section (M : N) */}
+              <div className="pt-2 border-t border-slate-200/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <Tag className="w-3.5 h-3.5 text-sky-600" />
+                    <span>{isEn ? 'Brands Supplied' : 'แบรนด์ที่ซัพพลายเออร์ดูแล'}</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-sky-50 text-sky-700 border border-sky-200/70">
+                      {supplierForm.brandIds.length}
+                    </span>
+                  </div>
+                  {supplierForm.brandIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSupplierForm((prev) => ({ ...prev, brandIds: [] }))}
+                      disabled={saving}
+                      className="text-[11px] font-medium text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      {isEn ? 'Clear all' : 'ล้างทั้งหมด'}
+                    </button>
+                  )}
+                </div>
+
+                {supplierForm.brandIds.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {supplierForm.brandIds.map((bid) => {
+                      const b = brandById.get(bid);
+                      return (
+                        <span
+                          key={bid}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/80"
+                        >
+                          <span>{b?.name || bid.slice(0, 8)}</span>
+                          {b?.abbreviation && <span className="font-mono opacity-70">({b.abbreviation})</span>}
+                          <button
+                            type="button"
+                            onClick={() => toggleSupplierBrand(bid)}
+                            disabled={saving}
+                            className="ml-0.5 text-sky-500 hover:text-rose-600 cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white">
+                  <div className="relative border-b border-slate-100">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={brandPickerSearch}
+                      onChange={(e) => setBrandPickerSearch(e.target.value)}
+                      disabled={saving}
+                      placeholder={isEn ? 'Search brands to link...' : 'ค้นหาชื่อแบรนด์หรือตัวย่อเพื่อเลือกผูก...'}
+                      className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50/60 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div className="max-h-36 overflow-y-auto divide-y divide-slate-100">
+                    {filteredPickerBrands.length === 0 ? (
+                      <div className="px-3 py-4 text-center text-[11px] text-slate-400">
+                        {isEn ? 'No matching brands' : 'ไม่พบแบรนด์ที่ค้นหา'}
+                      </div>
+                    ) : (
+                      filteredPickerBrands.map((b) => {
+                        const checked = supplierForm.brandIds.includes(b.id);
+                        return (
+                          <label
+                            key={b.id}
+                            className={`flex items-center justify-between gap-2 px-3 py-1.5 text-xs cursor-pointer transition-colors ${
+                              checked ? 'bg-sky-50/70 text-sky-900 font-medium' : 'hover:bg-slate-50 text-slate-700'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleSupplierBrand(b.id)}
+                                disabled={saving}
+                                className="rounded border-slate-300 text-sky-600 focus:ring-sky-500/30 cursor-pointer"
+                              />
+                              <span className="truncate">{b.name}</span>
+                            </span>
+                            {b.abbreviation && (
+                              <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                                {b.abbreviation}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 

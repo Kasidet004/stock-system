@@ -676,6 +676,13 @@ export interface LowStockAlertItem {
   reorderPoint: string;
 }
 
+export interface SupplierBankAccount {
+  id?: string;
+  bankName?: string | null;
+  bankAccountName: string;
+  bankAccountNumber: string;
+}
+
 export interface SupplierBrandRef {
   id: string;
   name: string;
@@ -699,13 +706,8 @@ export interface SupplierRecord {
   paymentTerms: string | null;
   rating: number | null;
   notes: string | null;
-  // Forward-compatible fields (populated automatically once Backend migration ships)
-  bankName?: string | null;
-  bankAccountName?: string | null;
-  bankAccountNumber?: string | null;
-  companyId?: string | null;
-  companyCode?: string | null;
-  companyName?: string | null;
+  bankAccounts: SupplierBankAccount[];
+  brandIds: string[];
   brands?: SupplierBrandRef[];
   createdAt: string | null;
   updatedAt: string | null;
@@ -722,6 +724,8 @@ export interface CreateSupplierPayload {
   paymentTerms?: string;
   notes?: string;
   status?: 'active' | 'inactive';
+  bankAccounts?: SupplierBankAccount[];
+  brandIds?: string[];
 }
 
 export interface UpdateSupplierPayload {
@@ -735,6 +739,8 @@ export interface UpdateSupplierPayload {
   paymentTerms?: string;
   notes?: string;
   status?: 'active' | 'inactive';
+  bankAccounts?: SupplierBankAccount[];
+  brandIds?: string[];
 }
 
 
