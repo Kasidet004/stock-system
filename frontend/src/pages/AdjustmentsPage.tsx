@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
 import type {
+  StockAdjustmentDirection,
   StockAdjustmentDetail,
   StockAdjustmentListItem,
   AdjustmentLotOption,
@@ -83,6 +84,7 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
 
   // Create modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [direction, setDirection] = useState<StockAdjustmentDirection>('decrease');
   const [reason, setReason] = useState('');
   const [draftLines, setDraftLines] = useState<DraftLineItem[]>([]);
   const [creating, setCreating] = useState(false);
@@ -232,16 +234,22 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
     loadAdjustmentsList();
   }, [loadAdjustmentsList]);
 
+  const visibleLotOptions =
+    direction === 'decrease'
+      ? lotOptions.filter((o) => Number(o.remainingQuantity) > 0)
+      : lotOptions;
+
   const handleOpenCreateModal = async () => {
     setShowCreateModal(true);
+    setDirection('decrease');
     setCreateError(null);
     setLoadingDropdowns(true);
 
     try {
-      const lots = await api.searchAdjustmentLots();
+      const lots = await api.searchAdjustmentLots(undefined, { includeEmpty: true });
       setLotOptions(lots);
 
-      const first = lots[0];
+      const first = lots.find((o) => Number(o.remainingQuantity) > 0) || lots[0];
       setDraftLines([
         {
           tempId: generateTempId(),
@@ -259,9 +267,35 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
     }
   };
 
+  const handleDirectionChange = (nextDir: StockAdjustmentDirection) => {
+    if (nextDir === direction) return;
+    setDirection(nextDir);
+    setCreateError(null);
+    closeLotDropdown();
+    if (nextDir === 'decrease') {
+      // Clear any line whose selected lot has 0 remaining stock when switching to decrease
+      const stocked = lotOptions.filter((o) => Number(o.remainingQuantity) > 0);
+      setDraftLines((prev) =>
+        prev.map((l) => {
+          const opt = lotOptions.find((o) => `${o.lotId}:${o.partId}` === l.lotLineKey);
+          if (opt && Number(opt.remainingQuantity) <= 0) {
+            const fallback = stocked[0];
+            return {
+              ...l,
+              lotLineKey: fallback ? `${fallback.lotId}:${fallback.partId}` : '',
+              itemId: fallback?.partId ?? '',
+              lotId: fallback?.lotId ?? '',
+            };
+          }
+          return l;
+        }),
+      );
+    }
+  };
+
   const handleAddLine = () => {
     const usedKeys = new Set(draftLines.map((d) => d.lotLineKey).filter(Boolean));
-    const nextOption = lotOptions.find((o) => !usedKeys.has(`${o.lotId}:${o.partId}`));
+    const nextOption = visibleLotOptions.find((o) => !usedKeys.has(`${o.lotId}:${o.partId}`));
     if (!nextOption) return;
 
     setDraftLines((prev) => [
@@ -369,14 +403,14 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
       if (!qtyTrimmed || !decimalRegex.test(qtyTrimmed) || qtyNum <= 0) {
         setCreateError(
           isEn
-            ? `Line ${i + 1}: Quantity to deduct must be greater than 0.`
-            : `${t.issueItemNo} ${i + 1}: กรุณาระบุจำนวนที่ต้องการตัดออกมากกว่า 0`,
+            ? `Line ${i + 1}: Adjustment quantity must be greater than 0.`
+            : `${t.issueItemNo} ${i + 1}: กรุณาระบุจำนวนที่ต้องการปรับยอดมากกว่า 0`,
         );
         return;
       }
 
       const opt = lotOptions.find((o) => o.lotId === line.lotId && o.partId === line.itemId);
-      if (opt && qtyNum > Number(opt.remainingQuantity)) {
+      if (direction === 'decrease' && opt && qtyNum > Number(opt.remainingQuantity)) {
         setCreateError(
           isEn
             ? `Line ${i + 1}: Exceeds available lot quantity (${qtyNum} > ${opt.remainingQuantity}).`
@@ -404,6 +438,7 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
           lotId: l.lotId,
           quantityToRemove: l.quantityToRemove.trim(),
         })),
+        direction,
       );
 
       setCreateSuccess(`${t.adjCreateSuccessPrefix}: ${result.adjustmentNo} (${draftLines.length} ${t.itemsUnit})`);
@@ -495,7 +530,7 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
   );
 
   const usedLotKeys = new Set(draftLines.map((d) => d.lotLineKey).filter(Boolean));
-  const hasUnusedLotOption = lotOptions.some(
+  const hasUnusedLotOption = visibleLotOptions.some(
     (o) => !usedLotKeys.has(`${o.lotId}:${o.partId}`),
   );
   const requestedByLotKey = draftLines.reduce<Record<string, number>>((acc, d) => {
@@ -518,8 +553,11 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
     const avail = opt ? Number(opt.remainingQuantity) : 0;
     const qty = Number(d.quantityToRemove);
     if (isNaN(qty) || qty <= 0) return true;
-    const totalReq = requestedByLotKey[d.lotLineKey] ?? qty;
-    return avail <= 0 || qty > avail || totalReq > avail;
+    if (direction === 'decrease') {
+      const totalReq = requestedByLotKey[d.lotLineKey] ?? qty;
+      return avail <= 0 || qty > avail || totalReq > avail;
+    }
+    return false;
   });
 
   return (
@@ -672,7 +710,20 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                       }`}
                     >
                       <td className="px-5 py-3.5 font-mono font-bold text-slate-800 whitespace-nowrap tabular-nums">
-                        {item.adjustmentNo}
+                        <div className="flex items-center gap-2">
+                          <span>{item.adjustmentNo}</span>
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-bold border ${
+                              item.direction === 'increase'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                            }`}
+                          >
+                            {item.direction === 'increase'
+                              ? isEn ? '+ Inc' : '+ เพิ่ม'
+                              : isEn ? '− Dec' : '− ลด'}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 text-slate-700">
                         {item.reason}
@@ -745,6 +796,17 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="text-lg sm:text-xl font-bold font-mono text-slate-900 tabular-nums">
                     {adjustment.adjustmentNo}
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                      adjustment.direction === 'increase'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                    }`}
+                  >
+                    {adjustment.direction === 'increase'
+                      ? isEn ? '+ Stock Increase' : '+ ปรับเพิ่มสต็อก'
+                      : isEn ? '− Stock Decrease' : '− ปรับลดสต็อก'}
                   </span>
                   {renderStatusBadge(adjustment.status, 'md')}
                   {adjustment.status !== 'expired' && isSelectedExpired && (
@@ -855,13 +917,18 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                   <tr>
                     <th className="px-6 py-3.5">{t.adjTablePartHeader}</th>
                     <th className="px-6 py-3.5">{isEn ? 'Lot / Warehouse' : 'ล็อตสินค้า / คลัง'}</th>
-                    <th className="px-6 py-3.5 text-right">{isEn ? 'Deducted Qty' : 'จำนวนที่ปรับลด'}</th>
+                    <th className="px-6 py-3.5 text-right">
+                      {adjustment.direction === 'increase'
+                        ? isEn ? 'Increased Qty' : 'จำนวนที่ปรับเพิ่ม'
+                        : isEn ? 'Deducted Qty' : 'จำนวนที่ปรับลด'}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {adjustment.lines.map((line) => {
                     const parsedRemoved = parseFloat(line.quantityRemoved || line.quantityAfter || '0');
                     const removedNum = Number.isFinite(parsedRemoved) ? Math.abs(parsedRemoved) : 0;
+                    const isIncrease = adjustment.direction === 'increase';
                     return (
                       <tr key={line.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-6 py-4">
@@ -873,8 +940,14 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                           <div className="text-xs text-slate-400 mt-0.5">{line.warehouseName}</div>
                         </td>
                         <td className="px-6 py-4 text-right font-mono font-bold tabular-nums">
-                          <span className="text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200/70">
-                            -{removedNum.toFixed(3)}
+                          <span
+                            className={`px-2.5 py-1 rounded-lg border ${
+                              isIncrease
+                                ? 'text-emerald-700 bg-emerald-50 border-emerald-200/70'
+                                : 'text-rose-600 bg-rose-50 border-rose-200/70'
+                            }`}
+                          >
+                            {isIncrease ? '+' : '-'}{removedNum.toFixed(3)}
                           </span>
                         </td>
                       </tr>
@@ -906,8 +979,8 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                   <h3 className="text-base sm:text-lg font-bold text-slate-900">{t.adjModalTitle}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {isEn
-                      ? 'Select a stocked Lot and specify the quantity to deduct (e.g. damaged, expired, or lost items).'
-                      : 'เลือกสินค้าจาก Lot ที่มีสต็อกคงเหลือ และระบุจำนวนที่ต้องการตัดออก (เช่น ชำรุด เสื่อมสภาพ หรือสูญหาย)'}
+                      ? 'Choose Stock Increase (+) or Decrease (−), select a Lot, and enter the adjustment quantity.'
+                      : 'เลือกประเภทการปรับยอด (ปรับเพิ่มหรือปรับลด), เลือกสินค้า/Lot และระบุจำนวนที่ต้องการปรับปรุง'}
                   </p>
                 </div>
               </div>
@@ -935,17 +1008,54 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                     </div>
                   )}
 
-                  {lotOptions.length === 0 && (
+                  {/* Direction Selector: Increase (+) vs Decrease (−) */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      {isEn ? 'Adjustment Type *' : 'ประเภทการปรับยอด *'}
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleDirectionChange('decrease')}
+                        className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                          direction === 'decrease'
+                            ? 'bg-rose-50 border-rose-400 text-rose-800 ring-2 ring-rose-500/15 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-mono font-bold text-xs">
+                          −
+                        </span>
+                        <span>{isEn ? 'Decrease Stock (−)' : 'ปรับลดสต็อก (−)'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDirectionChange('increase')}
+                        className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                          direction === 'increase'
+                            ? 'bg-emerald-50 border-emerald-400 text-emerald-800 ring-2 ring-emerald-500/15 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-mono font-bold text-xs">
+                          +
+                        </span>
+                        <span>{isEn ? 'Increase Stock (+)' : 'ปรับเพิ่มสต็อก (+)'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {visibleLotOptions.length === 0 && (
                     <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-xl flex items-start gap-2.5">
                       <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       <div>
                         <div className="font-bold">
-                          {isEn ? 'No stocked lots available' : 'ยังไม่มี Lot สินค้าที่มียอดคงเหลือพร้อมตัด'}
+                          {isEn ? 'No lots available' : 'ยังไม่มี Lot สินค้าที่พร้อมใช้งาน'}
                         </div>
                         <div className="text-amber-800 mt-0.5">
                           {isEn
-                            ? 'Please receive stock into a Lot first (Receive Stock) before creating a stock deduction adjustment.'
-                            : 'กรุณารับสินค้าเข้าคลัง (Receive Stock) เพื่อให้มี Lot คงเหลือก่อนสร้างใบปรับลดสต็อก (หากต้องการเพิ่มสต็อก ให้ใช้ปุ่มรับสินค้าเข้าคลังแทน)'}
+                            ? 'Please receive stock into a Lot first (Receive Stock) before creating a stock adjustment.'
+                            : 'กรุณารับสินค้าเข้าคลัง (Receive Stock) เพื่อให้มี Lot ในระบบก่อนสร้างใบปรับยอดสต็อก'}
                         </div>
                       </div>
                     </div>
@@ -1025,10 +1135,18 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                           ? (requestedByLotKey[line.lotLineKey] ?? (removeQty ?? 0))
                           : (removeQty ?? 0);
                         const isDuplicateLot = Boolean(line.lotLineKey) && (lotKeyCounts[line.lotLineKey] || 0) > 1;
-                        const isOverLot = removeQty !== null && (removeQty > availQty || totalReqForLot > availQty);
+                        const isOverLot =
+                          direction === 'decrease' &&
+                          removeQty !== null &&
+                          (removeQty > availQty || totalReqForLot > availQty);
                         const isInvalidQty = removeQty === null || removeQty <= 0;
                         const hasLineErr = isDuplicateLot || isOverLot || isInvalidQty;
-                        const afterQty = removeQty !== null ? availQty - removeQty : null;
+                        const afterQty =
+                          removeQty !== null
+                            ? direction === 'increase'
+                              ? availQty + removeQty
+                              : availQty - removeQty
+                            : null;
                         const usedByOtherRows = new Set(
                           draftLines
                             .filter((d) => d.tempId !== line.tempId && d.lotLineKey)
@@ -1068,19 +1186,24 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                               <div className="md:col-span-8" data-adj-lot-combobox>
                                 <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center gap-1">
                                   <Package className="w-3 h-3 text-sky-600" />
-                                  <span>{isEn ? 'Item & Lot to Deduct' : 'เลือกสินค้าและ Lot ที่ต้องการปรับลด'} *</span>
+                                  <span>
+                                    {direction === 'increase'
+                                      ? isEn ? 'Item & Lot to Increase' : 'เลือกสินค้าและ Lot ที่ต้องการปรับเพิ่ม'
+                                      : isEn ? 'Item & Lot to Deduct' : 'เลือกสินค้าและ Lot ที่ต้องการปรับลด'}{' '}
+                                    *
+                                  </span>
                                 </label>
                                 {(() => {
                                   const isDropdownOpen = openLotDropdownId === line.tempId;
                                   const q = isDropdownOpen ? lotSearchQuery.trim().toLowerCase() : '';
                                   const filteredLotOptions = q
-                                    ? lotOptions.filter(
+                                    ? visibleLotOptions.filter(
                                         (o) =>
                                           o.description.toLowerCase().includes(q) ||
                                           o.stockCode.toLowerCase().includes(q) ||
                                           o.lotNo.toLowerCase().includes(q),
                                       )
-                                    : lotOptions;
+                                    : visibleLotOptions;
 
                                   return (
                                     <div className="relative">
@@ -1281,17 +1404,20 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                                 )}
                               </div>
 
-                              {/* Quantity to Remove */}
+                              {/* Quantity to Adjust */}
                               <div className="md:col-span-4">
                                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                                  {isEn ? 'Qty to Deduct' : 'จำนวนที่ต้องการตัดออก'} *
+                                  {direction === 'increase'
+                                    ? isEn ? 'Qty to Increase' : 'จำนวนที่ต้องการปรับเพิ่ม'
+                                    : isEn ? 'Qty to Deduct' : 'จำนวนที่ต้องการตัดออก'}{' '}
+                                  *
                                 </label>
                                 <input
                                   type="text"
                                   inputMode="decimal"
                                   autoComplete="off"
                                   required
-                                  disabled={lotOptions.length === 0}
+                                  disabled={visibleLotOptions.length === 0}
                                   value={line.quantityToRemove}
                                   onChange={(e) =>
                                     handleQuantityChange(line.tempId, sanitizeDecimalInput(e.target.value))
@@ -1309,14 +1435,18 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                                       className={`font-mono font-bold px-1.5 py-0.5 rounded ${
                                         afterQty < 0 || isOverLot
                                           ? 'bg-rose-100 text-rose-700'
-                                          : 'bg-slate-100 text-slate-700'
+                                          : direction === 'increase'
+                                            ? 'bg-emerald-50 text-emerald-700'
+                                            : 'bg-slate-100 text-slate-700'
                                       }`}
                                     >
                                       {isOverLot
                                         ? (isEn
                                             ? `Exceeds lot stock (${totalReqForLot} / ${availQty})`
                                             : `เกินยอดพร้อมตัด (${totalReqForLot} / ${availQty})`)
-                                        : `${isEn ? 'Remaining after:' : 'คงเหลือหลังตัด:'} ${afterQty.toFixed(3)}`}
+                                        : direction === 'increase'
+                                          ? `${isEn ? 'After increase:' : 'คงเหลือหลังเพิ่ม:'} ${afterQty.toFixed(3)}`
+                                          : `${isEn ? 'Remaining after:' : 'คงเหลือหลังตัด:'} ${afterQty.toFixed(3)}`}
                                     </span>
                                   </div>
                                 )}

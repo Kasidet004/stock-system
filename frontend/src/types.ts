@@ -119,9 +119,12 @@ export interface StockAdjustmentLine {
   quantityAfter: string;
 }
 
+export type StockAdjustmentDirection = 'increase' | 'decrease';
+
 export interface StockAdjustmentDetail {
   id: string;
   adjustmentNo: string;
+  direction?: StockAdjustmentDirection;
   status: 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled' | string;
   reason: string;
   createdBy?: string | null;
@@ -134,6 +137,7 @@ export interface StockAdjustmentDetail {
 export interface StockAdjustmentListItem {
   id: string;
   adjustmentNo: string;
+  direction?: StockAdjustmentDirection;
   status: 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled' | string;
   reason: string;
   createdAt: string;

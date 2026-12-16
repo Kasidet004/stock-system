@@ -3,6 +3,7 @@ import type {
   Product,
   ProductStockDetail,
   AdjustmentLotOption,
+  StockAdjustmentDirection,
   StockAdjustmentDetail,
   StockAdjustmentListItem,
   AlertHistoryItem,
@@ -1818,7 +1819,10 @@ export const api = {
   },
 
   // Stock Adjustments
-  async searchAdjustmentLots(search?: string): Promise<AdjustmentLotOption[]> {
+  async searchAdjustmentLots(
+    search?: string,
+    options?: { includeEmpty?: boolean },
+  ): Promise<AdjustmentLotOption[]> {
     const q = new URLSearchParams();
     q.set('page', '1');
     q.set('limit', '100');
@@ -1828,7 +1832,7 @@ export const api = {
     const res = await request<any>(`/inventory/stock-adjustments/lot-lines-search?${q.toString()}`);
     const list: any[] = Array.isArray(res) ? res : (res?.data || res?.value || []);
     return list
-      .filter((r: any) => Number(r.remainingQuantity || 0) > 0)
+      .filter((r: any) => options?.includeEmpty || Number(r.remainingQuantity || 0) > 0)
       .map((r: any) => ({
         lotLineId: String(r.lotLineId || `${r.lotId}:${r.partId}`),
         lotId: String(r.lotId),
@@ -1847,6 +1851,10 @@ export const api = {
       return list.map((a: any) => ({
         id: a.id,
         adjustmentNo: a.adjustmentNo || `ADJ-${String(a.id).slice(0, 8).toUpperCase()}`,
+        direction:
+          String(a.direction || 'decrease').toLowerCase() === 'increase'
+            ? 'increase'
+            : 'decrease',
         status: a.status || 'pending',
         reason: a.reason,
         createdAt: a.createdAt,
@@ -1867,11 +1875,13 @@ export const api = {
       quantityToRemove?: string;
       quantityAfter?: string;
     }>,
+    direction: StockAdjustmentDirection = 'decrease',
   ): Promise<{ id: string; adjustmentNo: string }> {
     const res = await request<any>('/inventory/stock-adjustments', {
       method: 'POST',
       body: JSON.stringify({
         reason,
+        direction,
         lines: lines.map((l) => ({
           partId: l.itemId,
           lotId: l.lotId || l.locationId || '',
@@ -1894,9 +1904,14 @@ export const api = {
 
   async getAdjustmentDetail(adjustmentId: string): Promise<StockAdjustmentDetail> {
     const res = await request<any>(`/inventory/stock-adjustments/${adjustmentId}`);
+    const direction: StockAdjustmentDirection =
+      String(res.direction || 'decrease').toLowerCase() === 'increase'
+        ? 'increase'
+        : 'decrease';
     return {
       id: res.id,
       adjustmentNo: res.adjustmentNo || `ADJ-${String(res.id).slice(0, 8).toUpperCase()}`,
+      direction,
       status: res.status || 'pending',
       reason: res.reason,
       createdBy: res.createdBy ?? null,
@@ -1918,7 +1933,7 @@ export const api = {
           lotNo: l.lotNo || null,
           quantityRemoved: qtyStr,
           quantityBefore: '0',
-          quantityAfter: `-${qtyStr}`,
+          quantityAfter: direction === 'increase' ? `+${qtyStr}` : `-${qtyStr}`,
         };
       }),
     };
