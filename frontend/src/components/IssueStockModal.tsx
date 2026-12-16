@@ -265,13 +265,21 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   const resolveWarehouseId = (it: IssueItemRow): string =>
     it.warehouseId || it.productDetail?.warehouses[0]?.warehouseId || defaultWarehouseId || '';
 
+  // Allow clean decimal input up to 3 decimal places (matching PostgreSQL numeric(12,3))
+  const sanitizeDecimalInput = (raw: string): string => {
+    const cleaned = raw.replace(/[^0-9.]/g, '');
+    const parts = cleaned.split('.');
+    if (parts.length <= 1) return parts[0];
+    return `${parts[0]}.${parts.slice(1).join('').slice(0, 3)}`;
+  };
+
   const roundQty = (n: number) => Math.round(n * 1000) / 1000;
 
   // Sum requested quantities per (productId, warehouseId) to prevent duplicate rows from exceeding stock
   const requestedByKey = items.reduce<Record<string, number>>((acc, it) => {
     if (!it.productId) return acc;
     const whId = resolveWarehouseId(it);
-    const qty = Number(it.quantity);
+    const qty = roundQty(Number(it.quantity));
     if (!isNaN(qty) && qty > 0) {
       const key = `${it.productId}::${whId}`;
       acc[key] = roundQty((acc[key] || 0) + qty);
@@ -282,12 +290,12 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
   // Check if any item has quantity > available stock (including cumulative duplicate rows)
   const hasInvalidStock = items.some((it) => {
     if (it.loadingStock) return false;
-    const qty = Number(it.quantity);
+    const qty = roundQty(Number(it.quantity));
     if (isNaN(qty) || qty <= 0) return true;
     if (!it.productId) return false;
     const whId = resolveWarehouseId(it);
     const whStock = it.productDetail?.warehouses.find((w) => w.warehouseId === whId);
-    const available = whStock ? Number(whStock.quantityAvailable) : 0;
+    const available = whStock ? roundQty(Number(whStock.quantityAvailable)) : 0;
     const key = `${it.productId}::${whId}`;
     const totalRequested = requestedByKey[key] ?? qty;
     return available <= 0 || qty > available || totalRequested > available;
@@ -325,13 +333,13 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         setError(`${t.issueItemNo} ${i + 1}: ${t.issueErrSelectWarehouse}`);
         return;
       }
-      const qtyNum = Number(it.quantity);
+      const qtyNum = roundQty(Number(it.quantity));
       if (isNaN(qtyNum) || qtyNum <= 0) {
         setError(`${t.issueItemNo} ${i + 1}: ${t.issueErrInvalidQty}`);
         return;
       }
       const whStock = it.productDetail?.warehouses.find((w) => w.warehouseId === it.warehouseId);
-      const available = whStock ? Number(whStock.quantityAvailable) : 0;
+      const available = whStock ? roundQty(Number(whStock.quantityAvailable)) : 0;
       const key = `${it.productId}::${it.warehouseId}`;
       const totalRequested = requestedByKey[key] ?? qtyNum;
       if (qtyNum > available) {
@@ -362,7 +370,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         evidencePhotoUrl: evidencePhotoUrl.trim() || undefined,
         items: items.map((it) => ({
           itemId: it.productId,
-          quantity: Number(it.quantity),
+          quantity: roundQty(Number(it.quantity)),
         })),
       };
 
@@ -706,16 +714,15 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                             </label>
                             <div className="relative">
                               <input
-                                type="number"
-                                step="any"
-                                min="0.001"
-                                placeholder="1"
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                placeholder="1 / 0.5"
                                 value={item.quantity}
-                                onKeyDown={(e) => {
-                                  if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-                                }}
                                 onChange={(e) =>
-                                  handleUpdateItem(idx, { quantity: e.target.value.replace(/-/g, '') })
+                                  handleUpdateItem(idx, {
+                                    quantity: sanitizeDecimalInput(e.target.value),
+                                  })
                                 }
                                 disabled={submitting}
                                 className={`w-full px-2.5 py-2 pr-12 text-xs rounded-xl border focus:outline-none focus:ring-2 font-mono tabular-nums transition-all ${

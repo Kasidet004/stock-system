@@ -25,6 +25,8 @@ import {
   Trash2,
   Layers,
   XCircle,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 
 interface DraftLineItem {
@@ -90,6 +92,49 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
   // Available stocked lot lines from GET /inventory/stock-adjustments/lot-lines-search
   const [lotOptions, setLotOptions] = useState<AdjustmentLotOption[]>([]);
   const [loadingDropdowns, setLoadingDropdowns] = useState(false);
+  const [openLotDropdownId, setOpenLotDropdownId] = useState<string | null>(null);
+  const [lotDropdownRect, setLotDropdownRect] = useState<{
+    top: number;
+    bottom: number;
+    left: number;
+    width: number;
+  } | null>(null);
+  const [lotSearchQuery, setLotSearchQuery] = useState('');
+
+  const closeLotDropdown = useCallback(() => {
+    setOpenLotDropdownId(null);
+    setLotDropdownRect(null);
+    setLotSearchQuery('');
+  }, []);
+
+  // Close searchable lot dropdown when clicking outside or resizing window
+  useEffect(() => {
+    if (!openLotDropdownId) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && !target.closest('[data-adj-lot-combobox]')) {
+        closeLotDropdown();
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeLotDropdown();
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', closeLotDropdown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', closeLotDropdown);
+    };
+  }, [openLotDropdownId, closeLotDropdown]);
+
+  const sanitizeDecimalInput = (raw: string): string => {
+    const cleaned = raw.replace(/[^0-9.]/g, '');
+    const parts = cleaned.split('.');
+    if (parts.length <= 1) return parts[0];
+    return `${parts[0]}.${parts.slice(1).join('').slice(0, 3)}`;
+  };
 
   // Approval / Rejection state
   const [approving, setApproving] = useState(false);
@@ -1019,42 +1064,205 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                              {/* Stocked Lot + Item Select */}
-                              <div className="md:col-span-8">
+                              {/* Searchable Stocked Lot + Item Combobox */}
+                              <div className="md:col-span-8" data-adj-lot-combobox>
                                 <label className="block text-[11px] font-semibold text-slate-600 mb-1 flex items-center gap-1">
                                   <Package className="w-3 h-3 text-sky-600" />
                                   <span>{isEn ? 'Item & Lot to Deduct' : 'เลือกสินค้าและ Lot ที่ต้องการปรับลด'} *</span>
                                 </label>
-                                <select
-                                  required
-                                  value={line.lotLineKey}
-                                  disabled={lotOptions.length === 0}
-                                  onChange={(e) => handleSelectLotOption(line.tempId, e.target.value)}
-                                  className={`w-full px-2.5 py-2 bg-white border rounded-xl focus:ring-2 outline-none text-xs text-slate-800 transition-all ${
-                                    isDuplicateLot
-                                      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
-                                      : 'border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500'
-                                  }`}
-                                >
-                                  {lotOptions.length === 0 ? (
-                                    <option value="">{isEn ? 'No stocked lots' : 'ไม่มี Lot คงเหลือ'}</option>
-                                  ) : (
-                                    lotOptions.map((o) => {
-                                      const compositeKey = `${o.lotId}:${o.partId}`;
-                                      const isUsedElsewhere = usedByOtherRows.has(compositeKey);
-                                      return (
-                                        <option
-                                          key={o.lotLineId || compositeKey}
-                                          value={compositeKey}
-                                          disabled={isUsedElsewhere}
-                                        >
-                                          [{o.stockCode}] {o.description} — Lot: {o.lotNo} ({isEn ? 'Available' : 'พร้อมตัด'}: {o.remainingQuantity})
-                                          {isUsedElsewhere ? (isEn ? ' (Selected)' : ' (เลือกแล้ว)') : ''}
-                                        </option>
-                                      );
-                                    })
-                                  )}
-                                </select>
+                                {(() => {
+                                  const isDropdownOpen = openLotDropdownId === line.tempId;
+                                  const q = isDropdownOpen ? lotSearchQuery.trim().toLowerCase() : '';
+                                  const filteredLotOptions = q
+                                    ? lotOptions.filter(
+                                        (o) =>
+                                          o.description.toLowerCase().includes(q) ||
+                                          o.stockCode.toLowerCase().includes(q) ||
+                                          o.lotNo.toLowerCase().includes(q),
+                                      )
+                                    : lotOptions;
+
+                                  return (
+                                    <div className="relative">
+                                      <button
+                                        type="button"
+                                        disabled={lotOptions.length === 0}
+                                        onClick={(e) => {
+                                          if (isDropdownOpen) {
+                                            closeLotDropdown();
+                                          } else {
+                                            const rect = e.currentTarget.getBoundingClientRect();
+                                            setLotDropdownRect({
+                                              top: rect.top,
+                                              bottom: rect.bottom,
+                                              left: rect.left,
+                                              width: rect.width,
+                                            });
+                                            setOpenLotDropdownId(line.tempId);
+                                            setLotSearchQuery('');
+                                          }
+                                        }}
+                                        className={`w-full px-3 py-2 bg-white border rounded-xl text-left text-xs transition-all flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                          isDuplicateLot
+                                            ? 'border-rose-400 ring-2 ring-rose-500/15'
+                                            : isDropdownOpen
+                                              ? 'border-sky-500 ring-2 ring-sky-500/20'
+                                              : 'border-slate-200/90 hover:border-slate-300'
+                                        }`}
+                                      >
+                                        <span className="truncate text-slate-800">
+                                          {selectedOpt ? (
+                                            <>
+                                              <span className="font-mono font-semibold text-sky-700 mr-1.5">
+                                                [{selectedOpt.stockCode}]
+                                              </span>
+                                              <span className="font-medium">{selectedOpt.description}</span>
+                                              <span className="text-slate-400 mx-1.5">—</span>
+                                              <span className="font-mono text-slate-600">{selectedOpt.lotNo}</span>
+                                            </>
+                                          ) : (
+                                            <span className="text-slate-400">
+                                              {lotOptions.length === 0
+                                                ? isEn
+                                                  ? 'No stocked lots'
+                                                  : 'ไม่มี Lot คงเหลือ'
+                                                : isEn
+                                                  ? 'Search & select item / lot...'
+                                                  : 'ค้นหาและเลือกสินค้า / Lot...'}
+                                            </span>
+                                          )}
+                                        </span>
+                                        <ChevronDown
+                                          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                                            isDropdownOpen ? 'rotate-180 text-sky-600' : ''
+                                          }`}
+                                        />
+                                      </button>
+
+                                      {isDropdownOpen &&
+                                        lotDropdownRect &&
+                                        createPortal(
+                                          (() => {
+                                            const spaceBelow = window.innerHeight - lotDropdownRect.bottom;
+                                            const openUpward = spaceBelow < 280 && lotDropdownRect.top > 280;
+                                            const panelStyle: React.CSSProperties = openUpward
+                                              ? {
+                                                  position: 'fixed',
+                                                  left: lotDropdownRect.left,
+                                                  width: lotDropdownRect.width,
+                                                  bottom: window.innerHeight - lotDropdownRect.top + 6,
+                                                }
+                                              : {
+                                                  position: 'fixed',
+                                                  left: lotDropdownRect.left,
+                                                  width: lotDropdownRect.width,
+                                                  top: lotDropdownRect.bottom + 6,
+                                                };
+                                            const listMaxH = Math.max(
+                                              140,
+                                              Math.min(
+                                                240,
+                                                (openUpward ? lotDropdownRect.top : spaceBelow) - 70,
+                                              ),
+                                            );
+                                            return (
+                                              <div
+                                                data-adj-lot-combobox
+                                                style={panelStyle}
+                                                className="z-[80] bg-white border border-slate-200 rounded-xl shadow-2xl ring-1 ring-slate-900/5 overflow-hidden"
+                                              >
+                                                <div className="p-2 border-b border-slate-100 bg-slate-50/80">
+                                                  <div className="relative">
+                                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                    <input
+                                                      type="text"
+                                                      autoFocus
+                                                      value={lotSearchQuery}
+                                                      onChange={(e) => setLotSearchQuery(e.target.value)}
+                                                      placeholder={
+                                                        isEn
+                                                          ? 'Search by product name, stock code, or lot no...'
+                                                          : 'พิมพ์ค้นหาชื่อสินค้า, รหัสสต็อก หรือเลข Lot...'
+                                                      }
+                                                      className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                                                    />
+                                                    {lotSearchQuery && (
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => setLotSearchQuery('')}
+                                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                                      >
+                                                        <X className="w-3.5 h-3.5" />
+                                                      </button>
+                                                    )}
+                                                  </div>
+                                                </div>
+
+                                                <div
+                                                  style={{ maxHeight: listMaxH }}
+                                                  className="overflow-y-auto divide-y divide-slate-100"
+                                                >
+                                                  {filteredLotOptions.length === 0 ? (
+                                                    <div className="px-3 py-5 text-center text-xs text-slate-400">
+                                                      {isEn ? 'No matching items or lots' : 'ไม่พบสินค้าหรือ Lot ที่ค้นหา'}
+                                                    </div>
+                                                  ) : (
+                                                    filteredLotOptions.map((o) => {
+                                                      const compositeKey = `${o.lotId}:${o.partId}`;
+                                                      const isUsedElsewhere = usedByOtherRows.has(compositeKey);
+                                                      const isCurrent = compositeKey === line.lotLineKey;
+                                                      return (
+                                                        <button
+                                                          key={o.lotLineId || compositeKey}
+                                                          type="button"
+                                                          disabled={isUsedElsewhere}
+                                                          onClick={() => {
+                                                            handleSelectLotOption(line.tempId, compositeKey);
+                                                            closeLotDropdown();
+                                                          }}
+                                                          className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                                                            isCurrent
+                                                              ? 'bg-sky-50 text-sky-900'
+                                                              : isUsedElsewhere
+                                                                ? 'bg-slate-50 text-slate-400 cursor-not-allowed'
+                                                                : 'hover:bg-slate-50 text-slate-700 cursor-pointer'
+                                                          }`}
+                                                        >
+                                                          <div className="min-w-0 flex-1">
+                                                            <div className="flex items-center gap-1.5">
+                                                              <span className="font-mono text-[11px] font-semibold text-sky-700 shrink-0">
+                                                                {o.stockCode}
+                                                              </span>
+                                                              <span className="font-medium truncate">{o.description}</span>
+                                                            </div>
+                                                            <div className="text-[11px] text-slate-500 font-mono mt-0.5 flex items-center gap-2">
+                                                              <span>Lot: {o.lotNo}</span>
+                                                              <span className="text-emerald-700 font-semibold">
+                                                                {isEn ? 'Avail:' : 'พร้อมตัด:'} {o.remainingQuantity}
+                                                              </span>
+                                                              {isUsedElsewhere && (
+                                                                <span className="text-amber-600 font-sans">
+                                                                  ({isEn ? 'Selected' : 'เลือกแล้ว'})
+                                                                </span>
+                                                              )}
+                                                            </div>
+                                                          </div>
+                                                          {isCurrent && (
+                                                            <Check className="w-4 h-4 text-sky-600 shrink-0" />
+                                                          )}
+                                                        </button>
+                                                      );
+                                                    })
+                                                  )}
+                                                </div>
+                                              </div>
+                                            );
+                                          })(),
+                                          document.body,
+                                        )}
+                                    </div>
+                                  );
+                                })()}
                                 {selectedOpt && (
                                   <div className="mt-1.5 text-[11px] text-slate-500 tabular-nums flex items-center gap-3 flex-wrap">
                                     <span>
@@ -1079,15 +1287,16 @@ export const AdjustmentsPage: React.FC<AdjustmentsPageProps> = ({
                                   {isEn ? 'Qty to Deduct' : 'จำนวนที่ต้องการตัดออก'} *
                                 </label>
                                 <input
-                                  type="number"
-                                  step="any"
-                                  min="0.001"
-                                  max={availQty > 0 ? availQty : undefined}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
                                   required
                                   disabled={lotOptions.length === 0}
                                   value={line.quantityToRemove}
-                                  onChange={(e) => handleQuantityChange(line.tempId, e.target.value)}
-                                  placeholder="1"
+                                  onChange={(e) =>
+                                    handleQuantityChange(line.tempId, sanitizeDecimalInput(e.target.value))
+                                  }
+                                  placeholder="1 / 0.5"
                                   className={`w-full px-2.5 py-2 border rounded-xl focus:ring-2 outline-none font-mono text-xs tabular-nums transition-all ${
                                     isOverLot || isInvalidQty
                                       ? 'border-rose-400 bg-rose-50/40 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500'
