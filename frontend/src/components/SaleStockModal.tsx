@@ -357,11 +357,11 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
       <div className="relative w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
-        <div className="h-0.5 w-full bg-blue-600 shrink-0" />
+        <div className="h-0.5 w-full bg-[#0B192C] shrink-0" />
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 bg-white shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-blue-50 border border-blue-200/70 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 bg-sky-50 border border-sky-200/70 text-sky-700 rounded-xl flex items-center justify-center shrink-0">
               <ShoppingBag className="w-5 h-5" />
             </div>
             <div>
@@ -406,7 +406,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                 <div className="mt-3 inline-flex items-center gap-3 px-4 py-2 rounded-xl text-sm font-semibold bg-white shadow-sm border border-emerald-200">
                   <span className="text-slate-700">{t.saleCustomerLabel}: {successResult.customerName}</span>
                   <span className="text-slate-300">|</span>
-                  <span className="text-blue-600 font-mono tabular-nums">
+                  <span className="text-sky-700 font-mono tabular-nums">
                     {t.saleTotalAmount}: ฿{Number(successResult.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
@@ -426,7 +426,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               {/* Customer Information */}
               <div className="p-4 bg-slate-50/70 rounded-xl border border-slate-200/70 space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-200/70 pb-2">
-                  <User className="w-3.5 h-3.5 text-blue-600" />
+                  <User className="w-3.5 h-3.5 text-sky-600" />
                   <span>{t.saleCustomerSection}</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -441,7 +441,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder={t.saleCustomerNamePlaceholder}
-                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 transition-all"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 transition-all"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -454,7 +454,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder={t.saleCustomerPhonePlaceholder}
-                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 transition-all"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 transition-all"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -465,7 +465,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     <select
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value as 'cash' | 'transfer' | 'credit')}
-                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 transition-all"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 transition-all"
                     >
                       <option value="cash">{t.salePaymentCash}</option>
                       <option value="transfer">{t.salePaymentTransfer}</option>
@@ -484,7 +484,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                       value={vesselName}
                       onChange={(e) => setVesselName(e.target.value)}
                       placeholder={isEn ? 'e.g. M/V Cirrus Star' : 'เช่น เรือ M/V Cirrus Star'}
-                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 transition-all"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 transition-all"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -497,7 +497,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                       value={customerAddress}
                       onChange={(e) => setCustomerAddress(e.target.value)}
                       placeholder={t.saleCustomerAddressPlaceholder}
-                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 transition-all"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 transition-all"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -509,7 +509,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                       value={customerTaxId}
                       onChange={(e) => setCustomerTaxId(e.target.value)}
                       placeholder={t.saleCustomerTaxIdPlaceholder}
-                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 font-mono transition-all"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 font-mono transition-all"
                     />
                   </div>
                 </div>
@@ -523,7 +523,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={isEn ? 'Optional remarks, invoice or delivery note...' : 'ระบุหมายเหตุเพิ่มเติม เช่น เลขใบเสร็จ หรือรายละเอียดการส่งมอบ...'}
-                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 placeholder-slate-400 transition-all"
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 transition-all"
                   />
                 </div>
               </div>
@@ -537,7 +537,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                   <button
                     type="button"
                     onClick={handleAddItem}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors border border-blue-200/80 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition-colors border border-sky-200/80 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     {t.saleBtnAddLine}
@@ -563,7 +563,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     >
                       {/* Row Header: Index + Product Selector + Delete */}
                       <div className="flex items-center gap-3">
-                        <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                        <span className="w-6 h-6 rounded-full bg-sky-50 text-sky-700 border border-sky-200/70 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                           {index + 1}
                         </span>
                         <div className="flex-1 min-w-0">
@@ -652,7 +652,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                             className={`w-full h-10 px-2.5 text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 text-center font-mono font-semibold tabular-nums text-slate-800 ${
                               hasRowStockErr
                                 ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
-                                : 'border-slate-200/90 hover:border-slate-300 focus:ring-blue-500/20 focus:border-blue-500'
+                                : 'border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500'
                             }`}
                           />
                         </div>
@@ -671,7 +671,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                               if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
                             }}
                             onChange={(e) => handlePriceChange(index, e.target.value)}
-                            className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-right font-mono font-semibold tabular-nums text-slate-800"
+                            className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-right font-mono font-semibold tabular-nums text-slate-800"
                           />
                         </div>
 
@@ -691,12 +691,12 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                 </div>
 
                 {/* Total Summary */}
-                <div className="p-4 bg-blue-50/60 border border-blue-200/70 rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm text-blue-900 font-semibold">
-                    <Coins className="w-4 h-4 text-blue-600" />
+                <div className="p-4 bg-sky-50/60 border border-sky-200/70 rounded-xl flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm text-slate-800 font-semibold">
+                    <Coins className="w-4 h-4 text-sky-600" />
                     <span>{t.saleGrandTotal}:</span>
                   </div>
-                  <div className="text-xl font-bold font-mono text-blue-700 tabular-nums">
+                  <div className="text-xl font-bold font-mono text-[#0B192C] tabular-nums">
                     ฿{grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </div>
                 </div>
@@ -720,7 +720,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               type="submit"
               form="sale-form"
               disabled={submitting || hasStockIssue}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold text-sm rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
             >
               {submitting ? t.saleSubmitting : t.saleBtnSubmit}
             </button>

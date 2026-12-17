@@ -399,11 +399,11 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
         <div className="bg-white rounded-xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
-          <div className="h-0.5 w-full bg-rose-600 shrink-0" />
+          <div className="h-0.5 w-full bg-[#0B192C] shrink-0" />
           {/* Header */}
           <div className="px-6 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/70 flex items-center justify-center text-rose-600 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200/70 flex items-center justify-center text-sky-700 shrink-0">
                 <PackageMinus className="w-5 h-5" />
               </div>
               <div>
@@ -454,7 +454,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               {/* Document Header Card */}
               <div className="p-4 bg-slate-50/70 border border-slate-200/70 rounded-xl space-y-3.5">
                 <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5 border-b border-slate-200/70 pb-2">
-                  <User className="w-4 h-4 text-rose-600" />
+                  <User className="w-4 h-4 text-sky-600" />
                   <span>{t.issueHeaderInfo}</span>
                 </div>
 
@@ -472,7 +472,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                       disabled={submitting}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                     />
                   </div>
 
@@ -492,7 +492,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                         );
                       }}
                       disabled={submitting}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800"
                     >
                       {meta?.warehouses ? (
                         meta.warehouses.map((w) => (
@@ -519,7 +519,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     disabled={submitting}
-                    className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                    className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                   />
                 </div>
 
@@ -534,7 +534,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       value={expectedReturnDate}
                       onChange={(e) => setExpectedReturnDate(e.target.value)}
                       disabled={submitting}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all bg-white text-slate-800 tabular-nums"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800 tabular-nums"
                     />
                     <p className="text-[11px] text-slate-400 mt-1">{t.returnConsumedHint}</p>
                   </div>
@@ -556,7 +556,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                     <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                       {t.issueItemsCount} ({items.length} {t.itemsUnit})
                     </span>
-                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200/70 text-rose-700 font-semibold tabular-nums">
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200/70 text-sky-700 font-semibold tabular-nums">
                       {t.total} {totalPieces} {t.itemsUnit}
                     </span>
                   </div>
@@ -564,7 +564,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                     type="button"
                     onClick={handleAddItem}
                     disabled={submitting}
-                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                    className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t.issueBtnAddProduct}</span>
@@ -676,7 +676,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                               value={item.warehouseId}
                               onChange={(e) => handleUpdateItem(idx, { warehouseId: e.target.value })}
                               disabled={submitting}
-                              className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 bg-white text-slate-800 transition-all"
+                              className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white text-slate-800 transition-all"
                             >
                               {item.productDetail && item.productDetail.warehouses.length > 0 ? (
                                 item.productDetail.warehouses.map((w) => (
@@ -731,7 +731,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                                 className={`w-full px-2.5 py-2 pr-12 text-xs rounded-xl border focus:outline-none focus:ring-2 font-mono tabular-nums transition-all ${
                                   isItemOver
                                     ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500 bg-rose-50/40 text-rose-800'
-                                    : 'border-slate-200/90 hover:border-slate-300 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800 bg-white'
+                                    : 'border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 bg-white'
                                 }`}
                               />
                               <div className="absolute right-2.5 top-2 text-[10px] text-slate-400 pointer-events-none">
@@ -770,15 +770,15 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
               )}
 
               {/* Summary Bar */}
-              <div className="p-3.5 bg-rose-50/60 border border-rose-200/70 rounded-xl space-y-2 text-xs">
+              <div className="p-3.5 bg-sky-50/60 border border-sky-200/70 rounded-xl space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-4 text-rose-900 tabular-nums">
+                  <div className="flex items-center gap-4 text-slate-800 tabular-nums">
                     <span className="flex items-center gap-1.5 font-medium">
-                      <Hash className="w-3.5 h-3.5 text-rose-600" />
+                      <Hash className="w-3.5 h-3.5 text-sky-600" />
                       {t.summaryItemCount}: <b>{items.length} {t.itemsUnit}</b>
                     </span>
                     <span className="flex items-center gap-1.5 font-medium">
-                      <PackageMinus className="w-3.5 h-3.5 text-rose-600" />
+                      <PackageMinus className="w-3.5 h-3.5 text-sky-600" />
                       {t.issueTotalDeductUnits}: <b>{totalPieces} {summaryUnitLabel}</b>
                     </span>
                   </div>
@@ -815,7 +815,7 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                   hasInvalidStock ||
                   items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
                 }
-                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-[#0B192C] hover:bg-[#162D4C] text-white text-sm font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 {submitting ? (
                   <>

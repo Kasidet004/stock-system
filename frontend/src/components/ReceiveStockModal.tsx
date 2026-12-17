@@ -366,11 +366,11 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
       >
         <div className="bg-white rounded-xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
-          <div className="h-0.5 w-full bg-teal-600 shrink-0" />
+          <div className="h-0.5 w-full bg-[#0B192C] shrink-0" />
           {/* Header */}
           <div className="px-6 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200/70 flex items-center justify-center text-teal-600 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200/70 flex items-center justify-center text-sky-700 shrink-0">
                 <PackagePlus className="w-5 h-5" />
               </div>
               <div>
@@ -422,7 +422,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
               <div className="p-4 bg-slate-50/70 border border-slate-200/70 rounded-xl space-y-3.5">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5">
                   <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-teal-600" />
+                    <FileText className="w-4 h-4 text-sky-600" />
                     <span>{t.receiveDocHeader}</span>
                   </div>
                 </div>
@@ -444,13 +444,13 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                         value={poNumber}
                         onChange={(e) => setPoNumber(e.target.value)}
                         disabled={submitting}
-                        className="w-full h-10 pl-3 pr-24 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all font-mono bg-white text-slate-800 placeholder-slate-400"
+                        className="w-full h-10 pl-3 pr-24 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-mono bg-white text-slate-800 placeholder-slate-400"
                       />
                       <button
                         type="button"
                         onClick={handleAutoGeneratePo}
                         disabled={submitting}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/70 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/70 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         title={t.receiveAutoPoTitle}
                       >
                         <Sparkles className="w-3 h-3" />
@@ -467,7 +467,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                         <span>{t.receiveSupplierLabel}</span>
                       </label>
                       {meta?.suppliers && meta.suppliers.length > 0 && (
-                        <span className="text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.5 leading-none rounded border border-teal-200/60 font-semibold whitespace-nowrap shrink-0">
+                        <span className="text-[10px] text-sky-700 bg-sky-50 px-1.5 py-0.5 leading-none rounded border border-sky-200/60 font-semibold whitespace-nowrap shrink-0">
                           {meta.suppliers.length} {t.receiveSuppliersCountSuffix}
                         </span>
                       )}
@@ -491,7 +491,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                           setSupplierIsFiltering(true);
                         }}
                         disabled={submitting}
-                        className="w-full h-10 pl-3 pr-14 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                        className="w-full h-10 pl-3 pr-14 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                       />
                       <div className="absolute inset-y-0 right-1.5 flex items-center gap-0.5">
                         {supplierName && !submitting && (
@@ -558,7 +558,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                                   }}
                                   className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                     isSelected
-                                      ? 'bg-teal-50 text-teal-800 font-semibold'
+                                      ? 'bg-sky-50 text-sky-800 font-semibold'
                                       : 'text-slate-700 hover:bg-slate-50'
                                   }`}
                                 >
@@ -570,7 +570,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                                       </div>
                                     )}
                                   </div>
-                                  {isSelected && <Check className="w-3.5 h-3.5 text-teal-600 shrink-0" />}
+                                  {isSelected && <Check className="w-3.5 h-3.5 text-sky-600 shrink-0" />}
                                 </button>
                               );
                             });
@@ -588,13 +588,13 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                         <span>{t.receiveWarehouseLabel}</span>
                         <span className="text-rose-500">*</span>
                       </label>
-                      {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-teal-600 shrink-0" />}
+                      {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-sky-600 shrink-0" />}
                     </div>
                     <select
                       value={selectedWarehouseId}
                       onChange={(e) => setSelectedWarehouseId(e.target.value)}
                       disabled={submitting || loadingMeta}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800"
+                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800"
                     >
                       {meta?.warehouses ? (
                         meta.warehouses.map((w) => (
@@ -617,7 +617,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                     value={sharedNotes}
                     onChange={(e) => setSharedNotes(e.target.value)}
                     disabled={submitting}
-                    className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all bg-white text-slate-800 placeholder-slate-400"
+                    className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800 placeholder-slate-400"
                   />
                 </div>
               </div>
@@ -629,7 +629,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                     <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                       {t.receiveItemsCount} ({items.length} {t.itemsUnit})
                     </span>
-                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200/70 text-teal-700 font-semibold tabular-nums">
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200/70 text-sky-700 font-semibold tabular-nums">
                       {t.total} {totalPieces} {t.itemsUnit}
                     </span>
                   </div>
@@ -664,7 +664,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                       type="button"
                       onClick={handleAddItem}
                       disabled={submitting}
-                      className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                      className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>{t.receiveBtnAddProduct}</span>
@@ -745,7 +745,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                               value={item.quantity}
                               onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
                               disabled={submitting}
-                              className="w-full h-9 px-2.5 pr-12 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 tabular-nums bg-white transition-all"
+                              className="w-full h-9 px-2.5 pr-12 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-slate-800 tabular-nums bg-white transition-all"
                             />
                             <div className="absolute inset-y-0 right-2.5 flex items-center text-[10px] text-slate-400 pointer-events-none">
                               {item.product?.unitAbbreviation || t.itemsUnit}
@@ -764,7 +764,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                                 type="button"
                                 onClick={() => handleGenerateLot(idx)}
                                 disabled={submitting}
-                                className="text-[10px] text-teal-600 hover:text-teal-700 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                                className="text-[10px] text-sky-600 hover:text-sky-700 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                                 title={t.receiveAutoLotRowTitle}
                               >
                                 <Sparkles className="w-2.5 h-2.5 shrink-0" />
@@ -777,7 +777,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                               value={item.lotNumber}
                               onChange={(e) => handleUpdateItem(idx, { lotNumber: e.target.value })}
                               disabled={submitting}
-                              className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 bg-white transition-all"
+                              className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-slate-800 placeholder-slate-400 bg-white transition-all"
                             />
                           </div>
                         )}
@@ -802,7 +802,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                               handleUpdateItem(idx, { unitCost: e.target.value.replace(/-/g, '') })
                             }
                             disabled={submitting}
-                            className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
+                            className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
                           />
                         </div>
 
@@ -826,7 +826,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                               handleUpdateItem(idx, { unitSellPrice: e.target.value.replace(/-/g, '') })
                             }
                             disabled={submitting}
-                            className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
+                            className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
                           />
                         </div>
                       </div>
@@ -836,14 +836,14 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
               </div>
 
               {/* Summary Bar */}
-              <div className="p-3.5 bg-teal-50/60 border border-teal-200/70 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-4 text-teal-900 tabular-nums">
+              <div className="p-3.5 bg-sky-50/60 border border-sky-200/70 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-4 text-slate-800 tabular-nums">
                   <span className="flex items-center gap-1.5 font-medium">
-                    <Hash className="w-3.5 h-3.5 text-teal-600" />
+                    <Hash className="w-3.5 h-3.5 text-sky-600" />
                     {t.summaryItemCount}: <b>{items.length} {t.itemsUnit}</b>
                   </span>
                   <span className="flex items-center gap-1.5 font-medium">
-                    <PackagePlus className="w-3.5 h-3.5 text-teal-600" />
+                    <PackagePlus className="w-3.5 h-3.5 text-sky-600" />
                     {t.receiveTotalUnitsLabel}: <b>{totalPieces} {t.unitUnits}</b>
                   </span>
                 </div>
@@ -876,7 +876,7 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                   Boolean(successMessage) ||
                   items.some((it) => !it.productId || !it.quantity || Number(it.quantity) <= 0)
                 }
-                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-[#0B192C] hover:bg-[#162D4C] text-white text-sm font-semibold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 {submitting ? (
                   <>

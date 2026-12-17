@@ -302,11 +302,11 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
     >
       <div className="relative w-full max-w-[1180px] bg-white rounded-xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 overflow-hidden flex flex-col max-h-[90vh] animate-scale-up">
-        <div className="h-0.5 w-full bg-violet-600 shrink-0" />
+        <div className="h-0.5 w-full bg-[#0B192C] shrink-0" />
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 bg-white shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-violet-50 border border-violet-200/70 text-violet-600 rounded-xl flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 bg-sky-50 border border-sky-200/70 text-sky-700 rounded-xl flex items-center justify-center shrink-0">
               <RotateCcw className="w-5 h-5" />
             </div>
             <div>
@@ -430,7 +430,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               {/* Select Requisition */}
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <FileCheck2 className="w-3.5 h-3.5 text-violet-600" />
+                  <FileCheck2 className="w-3.5 h-3.5 text-sky-600" />
                   <span>{t.returnSelectRequisition}</span> <span className="text-rose-500">*</span>
                 </label>
                 {loadingReqs ? (
@@ -443,7 +443,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                   <select
                     value={selectedReqId}
                     onChange={(e) => handleSelectRequisition(e.target.value)}
-                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 transition-all"
+                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 transition-all"
                   >
                     {pendingReqs.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -457,7 +457,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
 
               {/* Requisition Info Badge */}
               {selectedReq && (
-                <div className="p-4 bg-violet-50/50 border border-violet-200/60 rounded-xl space-y-3">
+                <div className="p-4 bg-sky-50/50 border border-sky-200/60 rounded-xl space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div>
                       <span className="text-slate-500">{t.returnBorrower}:</span>
@@ -502,7 +502,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                     </div>
                   </div>
                   {selectedReq.reason && (
-                    <div className="text-xs border-t border-violet-200/50 pt-2">
+                    <div className="text-xs border-t border-sky-200/50 pt-2">
                       <span className="text-slate-500">{t.adjReasonHeader} </span>
                       <span className="text-slate-700 font-medium">{selectedReq.reason}</span>
                     </div>
@@ -515,7 +515,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-violet-600" />
+                      <Layers className="w-3.5 h-3.5 text-sky-600" />
                       <span>{t.returnItemsTitle}</span>
                     </label>
                   </div>
@@ -600,7 +600,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                       className={`w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums rounded-lg border focus:outline-none focus:ring-2 transition-all ${
                                         isOverRemaining
                                           ? 'border-rose-400 bg-rose-50/40 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500'
-                                          : 'bg-white border-slate-200/90 hover:border-slate-300 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800'
+                                          : 'bg-white border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800'
                                       }`}
                                     />
                                   </td>
@@ -615,7 +615,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                             ? 'border-amber-300 text-amber-800 focus:ring-amber-500/20 focus:border-amber-500 font-semibold'
                                             : state.condition === 'lost'
                                               ? 'border-rose-300 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500 font-semibold'
-                                              : 'border-slate-200/90 hover:border-slate-300 focus:ring-violet-500/20 focus:border-violet-500 text-slate-700'
+                                              : 'border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500 text-slate-700'
                                         }`}
                                       >
                                         <option value="good">{t.returnConditionGood}</option>
@@ -673,7 +673,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                     value={returnerName}
                     onChange={(e) => setReturnerName(e.target.value)}
                     placeholder={t.returnReturnerPlaceholder}
-                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 placeholder-slate-400 transition-all"
+                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 transition-all"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -685,7 +685,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                     type="date"
                     value={actualReturnDate}
                     onChange={(e) => setActualReturnDate(e.target.value)}
-                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 tabular-nums transition-all"
+                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 tabular-nums transition-all"
                   />
                 </div>
               </div>
@@ -708,7 +708,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={t.returnNotesPlaceholder}
-                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 placeholder-slate-400 transition-all"
+                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 placeholder-slate-400 transition-all"
                   />
                 </div>
               </div>
@@ -731,7 +731,7 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               type="submit"
               form="return-form"
               disabled={submitting || !selectedReq || pendingReqs.length === 0}
-              className="px-5 py-2 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold text-sm rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
             >
               {submitting ? t.returnSubmitting : t.returnBtnSubmit}
             </button>
