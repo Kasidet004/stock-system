@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { UserPrincipal } from '../types';
 import { api, AUTH_EXPIRED_EVENT } from '../lib/api';
 
@@ -6,6 +6,8 @@ interface AuthContextType {
   user: UserPrincipal | null;
   loading: boolean;
   sessionExpired: boolean;
+  justLoggedIn: boolean;
+  clearJustLoggedIn: () => void;
   login: (email: string, pass: string) => Promise<void>;
   logout: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
@@ -19,6 +21,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserPrincipal | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
+
+  const clearJustLoggedIn = useCallback(() => {
+    setJustLoggedIn(false);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -47,6 +54,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, pass: string) => {
     const loggedInUser = await api.login(email, pass);
     setSessionExpired(false);
+    setJustLoggedIn(true);
     setUser(loggedInUser);
   };
 
@@ -57,6 +65,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Logout network error:', err);
     } finally {
       setSessionExpired(false);
+      setJustLoggedIn(false);
       setUser(null);
     }
   };
@@ -81,6 +90,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         sessionExpired,
+        justLoggedIn,
+        clearJustLoggedIn,
         login,
         logout,
         hasPermission,

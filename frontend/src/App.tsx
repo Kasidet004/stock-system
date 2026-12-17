@@ -13,11 +13,12 @@ import { AdjustmentsPage } from './pages/AdjustmentsPage';
 import { DamagedItemsPage } from './pages/DamagedItemsPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { BrandWelcomeSplash } from './components/BrandWelcomeSplash';
 import { api } from './lib/api';
 import { Anchor, RefreshCw } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, justLoggedIn, clearJustLoggedIn } = useAuth();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [productSearchQuery, setProductSearchQuery] = useState<string>('');
@@ -111,6 +112,11 @@ const MainLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F6F8FA] flex font-sans text-slate-800 print:bg-white print:block">
+      <BrandWelcomeSplash
+        show={justLoggedIn}
+        userName={user.name}
+        onComplete={clearJustLoggedIn}
+      />
       <Sidebar
         activeTab={activeTab}
         onSelectTab={(tab) => {

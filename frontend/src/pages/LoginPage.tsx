@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, type ApiErrorCode } from '../lib/api';
 import {
-  Anchor,
   Lock,
   User,
   ArrowRight,
@@ -65,7 +64,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#071324] via-[#0B1D36] to-[#081A30] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-[#071324] via-[#0B1D36] to-[#081A30] flex items-center justify-center px-4 sm:px-6 pt-14 pb-28 sm:pt-16 sm:pb-36 relative overflow-hidden">
       {/* Maritime Blueprint Grid Background */}
       <svg
         className="absolute inset-0 w-full h-full opacity-[0.07] pointer-events-none"
@@ -373,10 +372,10 @@ export const LoginPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="w-full max-w-4xl relative z-10 animate-scale-up">
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/20 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+      <div className="w-full max-w-5xl relative z-10 animate-scale-up">
+        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/20 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[480px] sm:min-h-[520px]">
           {/* Left Marine Showcase Panel */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-[#0B192C] via-[#122640] to-[#0E3359] text-white p-7 sm:p-9 flex flex-col justify-between relative overflow-hidden">
+          <div className="lg:col-span-6 bg-gradient-to-br from-[#0B192C] via-[#122640] to-[#0E3359] text-white p-8 sm:p-10 lg:p-11 flex flex-col justify-between relative overflow-hidden">
             {/* Technical grid pattern overlay */}
             <svg
               className="absolute inset-0 w-full h-full opacity-[0.06] pointer-events-none"
@@ -391,49 +390,79 @@ export const LoginPage: React.FC = () => {
             </svg>
 
             <div className="relative z-10">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 shadow-lg shadow-sky-500/25 ring-1 ring-white/20 mb-5">
-                <Anchor className="w-6 h-6 text-white" />
+              {/* Official Cirrus Group Logo Badge */}
+              <div className="inline-flex items-center bg-white rounded-xl px-3.5 py-2 shadow-lg shadow-slate-950/25 ring-1 ring-white/20 mb-6">
+                <img
+                  src="/cirrus-group-logo.png"
+                  alt="Cirrus Group"
+                  className="h-7 sm:h-8 w-auto object-contain select-none"
+                />
               </div>
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-sky-300/90 mb-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-sky-300/90 mb-2">
                 {t.brandSubtitle}
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-white font-display">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white font-display leading-tight">
                 {t.brandTitle}
               </h1>
-              <p className="text-sm text-slate-300 mt-2 leading-relaxed">
+              <p className="text-sm text-slate-300/90 mt-2.5 leading-relaxed max-w-md">
                 {t.systemDescription}
               </p>
             </div>
 
-            <div className="relative z-10 mt-8 pt-6 border-t border-white/10 space-y-3 hidden lg:block">
-              <div className="flex items-center gap-3 text-xs text-slate-200">
-                <div className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/20 flex items-center justify-center text-sky-300 shrink-0">
-                  <Boxes className="w-3.5 h-3.5" />
+            <div className="relative z-10 mt-7 space-y-2.5 hidden lg:block">
+              <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-white/[0.045] border border-white/10 backdrop-blur-sm">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0 mt-0.5">
+                  <Boxes className="w-4 h-4" />
                 </div>
-                <span>{t.navProducts}</span>
-              </div>
-              <div className="flex items-center gap-3 text-xs text-slate-200">
-                <div className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/20 flex items-center justify-center text-sky-300 shrink-0">
-                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-white">{t.navProducts}</div>
+                  <p className="text-[11px] text-slate-300/80 mt-0.5 leading-snug">
+                    {language === 'en'
+                      ? 'Track real-time balances, lot quantities, and reorder thresholds.'
+                      : 'ตรวจสอบยอดคงเหลือ จุดสั่งซื้อ และสต็อกแยกตามล็อตแบบเรียลไทม์'}
+                  </p>
                 </div>
-                <span>{t.navMovements}</span>
               </div>
-              <div className="flex items-center gap-3 text-xs text-slate-200">
-                <div className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/20 flex items-center justify-center text-sky-300 shrink-0">
-                  <BellRing className="w-3.5 h-3.5" />
+              <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-white/[0.045] border border-white/10 backdrop-blur-sm">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0 mt-0.5">
+                  <ArrowLeftRight className="w-4 h-4" />
                 </div>
-                <span>{t.navAlerts}</span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-white">{t.navMovements}</div>
+                  <p className="text-[11px] text-slate-300/80 mt-0.5 leading-snug">
+                    {language === 'en'
+                      ? 'Full audit trail for issues, returns, receipts, and stock approvals.'
+                      : 'เบิก–รับคืน–รับเข้า–ปรับยอด พร้อมระบบตรวจสอบและอนุมัติครบวงจร'}
+                  </p>
+                </div>
               </div>
+              <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-white/[0.045] border border-white/10 backdrop-blur-sm">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0 mt-0.5">
+                  <BellRing className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-white">{t.navAlerts}</div>
+                  <p className="text-[11px] text-slate-300/80 mt-0.5 leading-snug">
+                    {language === 'en'
+                      ? 'Automatic low-stock detection and email alerts for your team.'
+                      : 'แจ้งเตือนสินค้าใกล้หมดอัตโนมัติไปยังผู้รับผิดชอบได้ทันเวลา'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative z-10 mt-6 pt-4 border-t border-white/10 text-[11px] text-slate-400/85 hidden lg:block">
+              Cirrus Marine Engineering · Internal Tool
             </div>
           </div>
 
           {/* Right Clean Form Panel */}
-          <div className="lg:col-span-7 p-7 sm:p-9 bg-white">
-            <div className="mb-6">
-              <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+          <div className="lg:col-span-6 p-8 sm:p-10 lg:p-12 bg-white flex flex-col justify-center">
+            <div className="mb-7">
+              <h2 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">
                 {t.loginWelcome}
               </h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-sm text-slate-500 mt-1.5">
                 {t.systemDescription}
               </p>
             </div>
@@ -456,7 +485,7 @@ export const LoginPage: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label htmlFor="login-username" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   {t.loginEmailLabel}
@@ -474,7 +503,7 @@ export const LoginPage: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={t.loginEmailPlaceholder}
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                   />
                 </div>
               </div>
@@ -496,14 +525,14 @@ export const LoginPage: React.FC = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t.loginPasswordPlaceholder}
-                    className="w-full pl-10 pr-11 py-2.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                    className="w-full pl-10 pr-11 py-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     title={showPassword ? t.loginHidePassword : t.loginShowPassword}
                     aria-label={showPassword ? t.loginHidePassword : t.loginShowPassword}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -513,7 +542,7 @@ export const LoginPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-2.5 px-4 bg-[#0B192C] hover:bg-[#142a47] text-white font-semibold rounded-xl shadow-md shadow-slate-900/10 flex items-center justify-center gap-2 transition-all active:scale-[0.985] disabled:opacity-60 disabled:cursor-not-allowed text-sm cursor-pointer"
+                className="w-full mt-2 py-3 px-4 bg-[#0B192C] hover:bg-[#142a47] text-white font-semibold rounded-xl shadow-md shadow-slate-900/10 flex items-center justify-center gap-2 transition-all active:scale-[0.985] disabled:opacity-60 disabled:cursor-not-allowed text-sm cursor-pointer"
               >
                 {loading ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -526,7 +555,7 @@ export const LoginPage: React.FC = () => {
               </button>
             </form>
 
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-400">
+            <div className="mt-8 pt-5 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-400">
               <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>{t.loginFooterPolicy}</span>
             </div>
