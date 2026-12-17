@@ -43,6 +43,13 @@ interface ReceiveStockModalProps {
   products?: Product[];
 }
 
+function sanitizeDecimal(raw: string, maxDecimals = 3): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const parts = cleaned.split('.');
+  if (parts.length <= 1) return parts[0];
+  return `${parts[0]}.${parts.slice(1).join('').slice(0, maxDecimals)}`;
+}
+
 export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
   isOpen,
   onClose,
@@ -738,12 +745,14 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                           </div>
                           <div className="relative">
                             <input
-                              type="number"
-                              step="any"
-                              min="0.001"
-                              placeholder="1"
+                              type="text"
+                              inputMode="decimal"
+                              autoComplete="off"
+                              placeholder="1 / 0.5"
                               value={item.quantity}
-                              onChange={(e) => handleUpdateItem(idx, { quantity: e.target.value })}
+                              onChange={(e) =>
+                                handleUpdateItem(idx, { quantity: sanitizeDecimal(e.target.value, 3) })
+                              }
                               disabled={submitting}
                               className="w-full h-9 px-2.5 pr-12 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-slate-800 tabular-nums bg-white transition-all"
                             />
@@ -790,16 +799,13 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             </label>
                           </div>
                           <input
-                            type="number"
-                            step="any"
-                            min="0"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
                             placeholder="0.00"
                             value={item.unitCost}
-                            onKeyDown={(e) => {
-                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-                            }}
                             onChange={(e) =>
-                              handleUpdateItem(idx, { unitCost: e.target.value.replace(/-/g, '') })
+                              handleUpdateItem(idx, { unitCost: sanitizeDecimal(e.target.value, 2) })
                             }
                             disabled={submitting}
                             className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"
@@ -814,16 +820,13 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                             </label>
                           </div>
                           <input
-                            type="number"
-                            step="any"
-                            min="0"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
                             placeholder="0.00"
                             value={item.unitSellPrice}
-                            onKeyDown={(e) => {
-                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-                            }}
                             onChange={(e) =>
-                              handleUpdateItem(idx, { unitSellPrice: e.target.value.replace(/-/g, '') })
+                              handleUpdateItem(idx, { unitSellPrice: sanitizeDecimal(e.target.value, 2) })
                             }
                             disabled={submitting}
                             className="w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono text-slate-800 placeholder-slate-400 tabular-nums bg-white transition-all"

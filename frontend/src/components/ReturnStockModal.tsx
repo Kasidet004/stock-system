@@ -23,6 +23,13 @@ interface ReturnStockModalProps {
   onSuccess: () => void;
 }
 
+function sanitizeDecimal(raw: string, maxDecimals = 3): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const parts = cleaned.split('.');
+  if (parts.length <= 1) return parts[0];
+  return `${parts[0]}.${parts.slice(1).join('').slice(0, maxDecimals)}`;
+}
+
 export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
   isOpen,
   onClose,
@@ -588,15 +595,14 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                 <>
                                   <td className="px-2 py-3 text-center">
                                     <input
-                                      type="number"
-                                      min="0"
-                                      max={maxRemaining}
-                                      step="any"
+                                      type="text"
+                                      inputMode="decimal"
+                                      autoComplete="off"
+                                      placeholder="0 / 0.5"
                                       value={state.quantity}
-                                      onKeyDown={(e) => {
-                                        if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-                                      }}
-                                      onChange={(e) => handleQuantityChange(item.id, e.target.value)}
+                                      onChange={(e) =>
+                                        handleQuantityChange(item.id, sanitizeDecimal(e.target.value, 3))
+                                      }
                                       className={`w-20 h-9 px-2 py-1 text-center font-mono font-semibold tabular-nums rounded-lg border focus:outline-none focus:ring-2 transition-all ${
                                         isOverRemaining
                                           ? 'border-rose-400 bg-rose-50/40 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500'

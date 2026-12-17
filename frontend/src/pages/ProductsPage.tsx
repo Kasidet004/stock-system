@@ -751,11 +751,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               }}
               className="group bg-white hover:bg-sky-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-sky-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-[#0B192C] group-hover:text-sky-300 group-hover:border-[#0B192C] group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
+              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-300 group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <PackageMinus className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-[#0B192C] truncate transition-colors">
+                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-sky-700 truncate transition-colors">
                   {t.prodBtnIssue}
                 </div>
                 <div className="text-[11px] text-slate-400 truncate">
@@ -769,11 +769,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               onClick={() => setShowReturnModal(true)}
               className="group bg-white hover:bg-sky-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-sky-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-[#0B192C] group-hover:text-sky-300 group-hover:border-[#0B192C] group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
+              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-300 group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <RotateCcw className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-[#0B192C] truncate transition-colors">
+                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-sky-700 truncate transition-colors">
                   {t.prodBtnReturn}
                 </div>
                 <div className="text-[11px] text-slate-400 truncate">
@@ -790,11 +790,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               }}
               className="group bg-white hover:bg-sky-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-sky-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-[#0B192C] group-hover:text-sky-300 group-hover:border-[#0B192C] group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
+              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-300 group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <ShoppingBag className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-[#0B192C] truncate transition-colors">
+                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-sky-700 truncate transition-colors">
                   {t.prodBtnSale}
                 </div>
                 <div className="text-[11px] text-slate-400 truncate">
@@ -811,11 +811,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               }}
               className="group bg-white hover:bg-sky-50/40 px-3.5 py-2.5 rounded-xl border border-slate-200/85 hover:border-sky-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-3 text-left cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-[#0B192C] group-hover:text-sky-300 group-hover:border-[#0B192C] group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
+              <div className="w-9 h-9 rounded-lg bg-sky-50 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-300 group-hover:scale-105 text-sky-700 border border-sky-200/70 flex items-center justify-center shrink-0 transition-all duration-200">
                 <PackagePlus className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-[#0B192C] truncate transition-colors">
+                <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-sky-700 truncate transition-colors">
                   {t.prodBtnReceive}
                 </div>
                 <div className="text-[11px] text-slate-400 truncate">

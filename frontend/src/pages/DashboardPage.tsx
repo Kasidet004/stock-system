@@ -746,7 +746,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 className="group w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-200 transition-colors flex items-center justify-center shrink-0">
                     <Boxes className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -763,7 +763,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 className="group w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-200 transition-colors flex items-center justify-center shrink-0">
                     <ClipboardList className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -781,7 +781,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
                 className="group w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-200 transition-colors flex items-center justify-center shrink-0">
                     <Download className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -1093,7 +1093,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
             className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-sky-600 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-200 transition-colors flex items-center justify-center shrink-0">
                 <Boxes className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1114,7 +1114,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
             className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-indigo-600 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-200 transition-colors flex items-center justify-center shrink-0">
                 <ClipboardList className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1136,7 +1136,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onSelectTab }) => 
             className="group text-left p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-[color,background-color,border-color,box-shadow] flex items-center justify-between gap-4 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-marine-navy group-hover:text-white group-hover:border-marine-navy transition-colors flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 text-emerald-600 group-hover:bg-sky-100 group-hover:text-sky-700 group-hover:border-sky-200 transition-colors flex items-center justify-center shrink-0">
                 <Download className="w-5 h-5" />
               </div>
               <div className="min-w-0">

@@ -36,6 +36,13 @@ interface SaleStockModalProps {
   products?: Product[];
 }
 
+function sanitizeDecimal(raw: string, maxDecimals = 3): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const parts = cleaned.split('.');
+  if (parts.length <= 1) return parts[0];
+  return `${parts[0]}.${parts.slice(1).join('').slice(0, maxDecimals)}`;
+}
+
 export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   isOpen,
   onClose,
@@ -638,17 +645,16 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                         <div className="sm:col-span-2">
                           <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t.saleQtyLabel}</label>
                           <input
-                            type="number"
-                            min="0.001"
-                            max={avail > 0 ? avail : undefined}
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder="1 / 0.5"
                             required
                             disabled={submitting}
                             value={item.quantity}
-                            onKeyDown={(e) => {
-                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-                            }}
-                            onChange={(e) => handleQuantityChange(index, e.target.value)}
+                            onChange={(e) =>
+                              handleQuantityChange(index, sanitizeDecimal(e.target.value, 3))
+                            }
                             className={`w-full h-10 px-2.5 text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 text-center font-mono font-semibold tabular-nums text-slate-800 ${
                               hasRowStockErr
                                 ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
@@ -661,16 +667,16 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                         <div className="sm:col-span-3">
                           <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t.saleUnitPriceLabel}</label>
                           <input
-                            type="number"
-                            min="0"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder="0.00"
                             required
                             disabled={submitting}
                             value={item.unitPrice}
-                            onKeyDown={(e) => {
-                              if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-                            }}
-                            onChange={(e) => handlePriceChange(index, e.target.value)}
+                            onChange={(e) =>
+                              handlePriceChange(index, sanitizeDecimal(e.target.value, 2))
+                            }
                             className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-right font-mono font-semibold tabular-nums text-slate-800"
                           />
                         </div>
