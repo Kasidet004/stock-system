@@ -1413,27 +1413,8 @@ export const api = {
       throw new Error('ไม่สามารถอ่านรหัสใบรับคืนจากเซิร์ฟเวอร์ได้');
     }
 
-    let pendingApproval = false;
-    try {
-      await request<any>(`/inventory/returns/${retId}/approve`, {
-        method: 'POST',
-      });
-    } catch (approveErr) {
-      const errMsg = approveErr instanceof Error ? approveErr.message : String(approveErr);
-      const errStatus = approveErr instanceof ApiError ? approveErr.status : undefined;
-      const isSelfApprovalOrPermissionBlock =
-        errStatus === 403 ||
-        /same user|บัญชีของตนเอง|forbidden|permission/i.test(errMsg);
-
-      if (isSelfApprovalOrPermissionBlock) {
-        // Backend enforces Maker-Checker (self-approval forbidden): keep return as pending for another approver
-        pendingApproval = true;
-      } else {
-        // Clean up the newly-created pending return so failed validation auto-approvals never leave zombie pending rows
-        await request<any>(`/inventory/returns/${retId}/reject`, { method: 'POST' }).catch(() => undefined);
-        throw approveErr;
-      }
-    }
+    // Never auto-approve returns — always send to Approval Center for Stock/Store staff review
+    const pendingApproval = true;
     invalidatePendingRequisitionsCache();
 
     const cachedExpDate = requisitionExpectedReturnCache.get(String(payload.requisitionId)) ?? null;
@@ -1496,9 +1477,8 @@ export const api = {
       throw new Error('ไม่สามารถอ่านรหัสใบขายจากเซิร์ฟเวอร์ได้');
     }
 
-    await request<any>(`/inventory/sales/${saleId}/approve`, {
-      method: 'POST',
-    });
+    // Never auto-approve sales — always send to Approval Center for Stock/Store staff review
+    invalidatePendingRequisitionsCache();
 
     const savedLines: any[] = Array.isArray(res?.lines) ? res.lines : [];
     const computedTotal =

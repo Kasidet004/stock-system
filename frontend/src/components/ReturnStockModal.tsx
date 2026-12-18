@@ -739,7 +739,11 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
               disabled={submitting || !selectedReq || pendingReqs.length === 0}
               className="px-5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold text-sm rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
             >
-              {submitting ? t.returnSubmitting : t.returnBtnSubmit}
+              {submitting
+                ? t.returnSubmitting
+                : isEn
+                  ? 'Submit Return (Pending Approval)'
+                  : 'ส่งคำขอรับคืน (รออนุมัติ)'}
             </button>
           </div>
         )}

@@ -399,18 +399,25 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
           )}
 
           {successResult ? (
-            <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-4 animate-fadeIn">
-              <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+            <div className="p-6 bg-amber-50/80 border border-amber-200 rounded-2xl text-center space-y-4 animate-fadeIn">
+              <div className="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-emerald-900">
-                  {t.saleSuccessTitle}
+                <h3 className="text-lg font-bold text-amber-900">
+                  {isEn
+                    ? 'Sale Request Submitted (Pending Approval)'
+                    : 'ส่งคำขอขายสินค้าเรียบร้อยแล้ว (รออนุมัติ)'}
                 </h3>
-                <p className="text-sm text-emerald-700 mt-1">
+                <p className="text-sm text-amber-800 mt-1">
                   {t.saleInvoiceNo}: <strong className="font-mono">{successResult.saleNo}</strong>
                 </p>
-                <div className="mt-3 inline-flex items-center gap-3 px-4 py-2 rounded-xl text-sm font-semibold bg-white shadow-sm border border-emerald-200">
+                <p className="text-xs text-amber-700 mt-1.5 max-w-md mx-auto">
+                  {isEn
+                    ? 'This sale request has been sent to the Approval Center and is awaiting Stock/Store staff approval before stock is deducted.'
+                    : 'คำขอขายนี้ถูกส่งไปยังหน้าศูนย์อนุมัติแล้ว รอเจ้าหน้าที่คลังตรวจสอบและกดอนุมัติก่อนตัดสต็อกจริง'}
+                </p>
+                <div className="mt-3 inline-flex items-center gap-3 px-4 py-2 rounded-xl text-sm font-semibold bg-white shadow-sm border border-amber-200">
                   <span className="text-slate-700">{t.saleCustomerLabel}: {successResult.customerName}</span>
                   <span className="text-slate-300">|</span>
                   <span className="text-sky-700 font-mono tabular-nums">
@@ -422,7 +429,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors cursor-pointer"
+                  className="px-6 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold text-sm rounded-xl shadow-sm transition-colors cursor-pointer"
                 >
                   {t.saleCloseWindow}
                 </button>
@@ -697,14 +704,21 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                 </div>
 
                 {/* Total Summary */}
-                <div className="p-4 bg-sky-50/60 border border-sky-200/70 rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm text-slate-800 font-semibold">
-                    <Coins className="w-4 h-4 text-sky-600" />
-                    <span>{t.saleGrandTotal}:</span>
+                <div className="p-4 bg-sky-50/60 border border-sky-200/70 rounded-xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm text-slate-800 font-semibold">
+                      <Coins className="w-4 h-4 text-sky-600" />
+                      <span>{t.saleGrandTotal}:</span>
+                    </div>
+                    <div className="text-xl font-bold font-mono text-[#0B192C] tabular-nums">
+                      ฿{grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </div>
                   </div>
-                  <div className="text-xl font-bold font-mono text-[#0B192C] tabular-nums">
-                    ฿{grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </div>
+                  <p className="text-[11px] text-amber-800 bg-amber-50/90 border border-amber-200/80 rounded-lg px-2.5 py-1.5 font-medium">
+                    {isEn
+                      ? 'Every sale request will be sent to the Approval Center and must be approved by Stock/Store staff before stock is deducted.'
+                      : 'คำขอขายสินค้าทุกใบจะถูกส่งเข้าศูนย์อนุมัติ และต้องรอเจ้าหน้าที่คลังตรวจสอบอนุมัติก่อนจึงจะตัดสต็อกจริง'}
+                  </p>
                 </div>
               </div>
             </form>
@@ -728,7 +742,11 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
               disabled={submitting || hasStockIssue}
               className="px-5 py-2 bg-[#0B192C] hover:bg-[#162D4C] text-white font-semibold text-sm rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
             >
-              {submitting ? t.saleSubmitting : t.saleBtnSubmit}
+              {submitting
+                ? t.saleSubmitting
+                : isEn
+                  ? 'Submit Sale (Pending Approval)'
+                  : 'ส่งคำขอขาย (รออนุมัติ)'}
             </button>
           </div>
         )}
