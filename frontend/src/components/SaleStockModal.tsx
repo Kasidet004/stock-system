@@ -15,6 +15,10 @@ import {
   Phone,
   MapPin,
   Coins,
+  Building2,
+  CalendarClock,
+  Percent,
+  FileText,
 } from 'lucide-react';
 import { ProductCombobox } from './ProductCombobox';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
@@ -25,7 +29,46 @@ export interface SaleItemRow {
   product: Product | null;
   quantity: string;
   unitPrice: string;
+  discountPercent: string;
   subtotal: number;
+}
+
+interface SaleCompanyOption {
+  code: 'A' | 'M' | 'S';
+  name: string;
+}
+
+const SALE_COMPANIES: SaleCompanyOption[] = [
+  { code: 'M', name: 'Cirrus Marine Co., Ltd.' },
+  { code: 'A', name: 'Cirrus Air Conditioning & Refrigeration Co., Ltd.' },
+  { code: 'S', name: 'Cirrus Services Co., Ltd.' },
+];
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function formatDateDDMMYYYY(d: Date): string {
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = String(d.getFullYear());
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function buildInvoiceNo(companyCode: 'A' | 'M' | 'S', d: Date): string {
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = String(d.getFullYear());
+  return `IJ${companyCode}${dd}${mm}${yyyy}`;
+}
+
+function sanitizePercent(raw: string): string {
+  const s = sanitizeDecimal(raw, 2);
+  if (s === '' || s === '.') return s;
+  const num = Number(s);
+  if (!Number.isFinite(num)) return '';
+  if (num > 100) return '100';
+  return s;
 }
 
 interface SaleStockModalProps {
@@ -52,12 +95,16 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const isEn = language === 'en';
+  const [companyCode, setCompanyCode] = useState<'A' | 'M' | 'S'>('M');
   const [customerName, setCustomerName] = useState<string>('');
   const [vesselName, setVesselName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerTaxId, setCustomerTaxId] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
+  const [paymentTiming, setPaymentTiming] = useState<'immediate' | 'credit_term'>('immediate');
+  const [creditDays, setCreditDays] = useState<string>('30');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'transfer' | 'credit'>('cash');
+  const [totalDiscountPercent, setTotalDiscountPercent] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [defaultWarehouseId, setDefaultWarehouseId] = useState<string>('');
 
@@ -68,8 +115,11 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successResult, setSuccessResult] = useState<{
     saleNo: string;
+    invoiceNo: string;
+    companyName: string;
     customerName: string;
     totalAmount: string;
+    dueDateLabel: string;
   } | null>(null);
 
   // Load warehouses metadata
@@ -91,12 +141,16 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       setShowDiscardConfirm(false);
       setError(null);
       setSuccessResult(null);
+      setCompanyCode('M');
       setCustomerName('');
       setVesselName('');
       setCustomerPhone('');
       setCustomerTaxId('');
       setCustomerAddress('');
+      setPaymentTiming('immediate');
+      setCreditDays('30');
       setPaymentMethod('cash');
+      setTotalDiscountPercent('');
       setNotes('');
 
       const activeProducts = products.filter((p) => p.isActive !== false);
@@ -113,6 +167,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
             product: initialProduct,
             quantity: '1',
             unitPrice: String(masterPrice),
+            discountPercent: '',
             subtotal: masterPrice,
           },
         ]);
@@ -124,6 +179,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
             product: null,
             quantity: '1',
             unitPrice: '0',
+            discountPercent: '',
             subtotal: 0,
           },
         ]);
@@ -140,9 +196,16 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
         product: null,
         quantity: '1',
         unitPrice: '0',
+        discountPercent: '',
         subtotal: 0,
       },
     ]);
+  };
+
+  const handleLineDiscountChange = (index: number, val: string) => {
+    setItems((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, discountPercent: val } : item)),
+    );
   };
 
   const handleRemoveItem = (index: number) => {
@@ -206,7 +269,41 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
     );
   };
 
-  const grandTotal = items.reduce((acc, it) => acc + (it.subtotal || 0), 0);
+  const nowDate = new Date();
+  const selectedCompany =
+    SALE_COMPANIES.find((c) => c.code === companyCode) || SALE_COMPANIES[0];
+  const generatedInvoiceNo = buildInvoiceNo(companyCode, nowDate);
+  const parsedCreditDays = Math.max(0, Math.floor(Number(creditDays) || 0));
+  const dueDateObj = new Date(nowDate.getTime());
+  if (paymentTiming === 'credit_term' && parsedCreditDays > 0) {
+    dueDateObj.setDate(dueDateObj.getDate() + parsedCreditDays);
+  }
+  const dueDateFormatted = formatDateDDMMYYYY(dueDateObj);
+  const issueDateFormatted = formatDateDDMMYYYY(nowDate);
+
+  // Pricing & Discount calculation (Total Discount % takes priority over Line Discount %)
+  const totalDiscountPct = Math.min(100, Math.max(0, Number(totalDiscountPercent) || 0));
+  const usingTotalDiscount = totalDiscountPct > 0;
+
+  const lineComputations = items.map((it) => {
+    const qty = Number(it.quantity) || 0;
+    const price = Number(it.unitPrice) || 0;
+    const rawLine = round2(qty * price);
+    const lineDiscPct = usingTotalDiscount
+      ? 0
+      : Math.min(100, Math.max(0, Number(it.discountPercent) || 0));
+    const lineDiscAmt = round2(rawLine * (lineDiscPct / 100));
+    const netLine = round2(rawLine - lineDiscAmt);
+    return { rawLine, lineDiscPct, lineDiscAmt, netLine };
+  });
+
+  const rawSubtotal = round2(lineComputations.reduce((acc, r) => acc + r.rawLine, 0));
+  const totalDiscountAmount = usingTotalDiscount
+    ? round2(rawSubtotal * (totalDiscountPct / 100))
+    : round2(lineComputations.reduce((acc, r) => acc + r.lineDiscAmt, 0));
+  const netSubtotal = round2(Math.max(0, rawSubtotal - totalDiscountAmount));
+  const creditCardFee = paymentMethod === 'credit' ? round2(netSubtotal * 0.03) : 0;
+  const grandTotal = round2(netSubtotal + creditCardFee);
 
   // Track cumulative requested quantity per productId across all rows
   const requestedByProduct = new Map<string, number>();
@@ -289,8 +386,54 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
       }
     }
 
+    if (paymentTiming === 'credit_term' && parsedCreditDays <= 0) {
+      setError(
+        isEn
+          ? 'Please enter a valid number of credit days (greater than 0).'
+          : 'กรุณาระบุจำนวนวันเครดิตมากกว่า 0 วัน',
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
+      const paymentLabel =
+        paymentMethod === 'cash'
+          ? 'เงินสด'
+          : paymentMethod === 'transfer'
+            ? 'โอนเงิน'
+            : 'บัตรเครดิต (+3%)';
+      const termLabel =
+        paymentTiming === 'immediate'
+          ? `ชำระทันที (${issueDateFormatted})`
+          : `เครดิต ${parsedCreditDays} วัน (ครบกำหนด ${dueDateFormatted})`;
+      const discountLabel = usingTotalDiscount
+        ? `ส่วนลดรวม ${totalDiscountPct}% (-฿${totalDiscountAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })})`
+        : totalDiscountAmount > 0
+          ? `ส่วนลดรายรายการ (-฿${totalDiscountAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })})`
+          : null;
+      const cardFeeLabel =
+        creditCardFee > 0
+          ? `ค่าธรรมเนียมบัตรเครดิต 3% (+฿${creditCardFee.toLocaleString('en-US', { minimumFractionDigits: 2 })})`
+          : null;
+
+      const invoiceMetaParts = [
+        `INV: ${generatedInvoiceNo}`,
+        `บริษัท: ${selectedCompany.name}`,
+        `เงื่อนไขชำระ: ${termLabel}`,
+        `วิธีจ่าย: ${paymentLabel}`,
+        discountLabel,
+        cardFeeLabel,
+        `ยอดสุทธิ: ฿${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+      ].filter(Boolean);
+
+      const composedNote = [
+        `[${invoiceMetaParts.join(' | ')}]`,
+        notes.trim(),
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       const res = await api.recordSale({
         warehouseId: defaultWarehouseId || undefined,
         customerName: customerName.trim(),
@@ -299,18 +442,28 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
         customerTaxId: customerTaxId.trim() || undefined,
         customerAddress: customerAddress.trim() || undefined,
         paymentMethod,
-        notes: notes.trim() || undefined,
-        items: items.map((it) => ({
-          itemId: it.productId,
-          quantity: Number(it.quantity),
-          unitPrice: Number(it.unitPrice),
-        })),
+        notes: composedNote,
+        items: items.map((it, idx) => {
+          const basePrice = Number(it.unitPrice) || 0;
+          const effDiscountPct = usingTotalDiscount
+            ? totalDiscountPct
+            : lineComputations[idx]?.lineDiscPct ?? 0;
+          const netUnitPrice = round2(basePrice * (1 - effDiscountPct / 100));
+          return {
+            itemId: it.productId,
+            quantity: Number(it.quantity),
+            unitPrice: netUnitPrice,
+          };
+        }),
       });
 
       setSuccessResult({
         saleNo: res.result.saleNo,
+        invoiceNo: generatedInvoiceNo,
+        companyName: selectedCompany.name,
         customerName: res.result.customerName,
-        totalAmount: res.result.totalAmount,
+        totalAmount: String(grandTotal.toFixed(2)),
+        dueDateLabel: termLabel,
       });
 
       onSuccess();
@@ -410,15 +563,21 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     : 'ส่งคำขอขายสินค้าเรียบร้อยแล้ว (รออนุมัติ)'}
                 </h3>
                 <p className="text-sm text-amber-800 mt-1">
-                  {t.saleInvoiceNo}: <strong className="font-mono">{successResult.saleNo}</strong>
+                  {isEn ? 'Invoice No.' : 'เลขที่ใบแจ้งหนี้'}:{' '}
+                  <strong className="font-mono text-slate-900">{successResult.invoiceNo}</strong>
+                  <span className="mx-2 text-amber-400">•</span>
+                  <span className="text-xs font-mono text-amber-700">{successResult.saleNo}</span>
                 </p>
+                <p className="text-xs text-slate-600 mt-1">{successResult.companyName}</p>
                 <p className="text-xs text-amber-700 mt-1.5 max-w-md mx-auto">
                   {isEn
                     ? 'This sale request has been sent to the Approval Center and is awaiting Stock/Store staff approval before stock is deducted.'
                     : 'คำขอขายนี้ถูกส่งไปยังหน้าศูนย์อนุมัติแล้ว รอเจ้าหน้าที่คลังตรวจสอบและกดอนุมัติก่อนตัดสต็อกจริง'}
                 </p>
-                <div className="mt-3 inline-flex items-center gap-3 px-4 py-2 rounded-xl text-sm font-semibold bg-white shadow-sm border border-amber-200">
+                <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-3 px-4 py-2 rounded-xl text-sm font-semibold bg-white shadow-sm border border-amber-200">
                   <span className="text-slate-700">{t.saleCustomerLabel}: {successResult.customerName}</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-xs text-slate-600">{successResult.dueDateLabel}</span>
                   <span className="text-slate-300">|</span>
                   <span className="text-sky-700 font-mono tabular-nums">
                     {t.saleTotalAmount}: ฿{Number(successResult.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -437,6 +596,119 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
             </div>
           ) : (
             <form id="sale-form" onSubmit={handleSubmit} className="space-y-6">
+              {/* Invoice Header: Company, Auto Invoice No (IJ...), Payment Term */}
+              <div className="p-4 bg-sky-50/50 rounded-xl border border-sky-200/70 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-200/60 pb-2.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-sky-600" />
+                    <span>{isEn ? 'Invoice & Company Details' : 'ข้อมูลใบแจ้งหนี้และบริษัทผู้ขาย'}</span>
+                  </h3>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-sky-200 text-xs shadow-sm">
+                    <FileText className="w-3.5 h-3.5 text-sky-600" />
+                    <span className="text-slate-500">{isEn ? 'Invoice No:' : 'เลขที่ใบแจ้งหนี้:'}</span>
+                    <span className="font-mono font-bold text-[#0B192C] tracking-wide">
+                      {generatedInvoiceNo}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                  {/* Company Selector (A / M / S) */}
+                  <div className="md:col-span-6 space-y-1.5">
+                    <label className="flex items-center gap-1.5 h-5 text-xs font-semibold text-slate-700">
+                      <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{isEn ? 'Issuing Company' : 'เลือกบริษัทผู้ออกใบแจ้งหนี้'}</span>
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={companyCode}
+                      onChange={(e) => setCompanyCode(e.target.value as 'A' | 'M' | 'S')}
+                      disabled={submitting}
+                      className="w-full h-10 px-3 text-xs sm:text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 transition-all"
+                    >
+                      {SALE_COMPANIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} — {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Payment Timing: Immediate vs Credit Term */}
+                  <div className="md:col-span-6 space-y-1.5">
+                    <label className="flex items-center gap-1.5 h-5 text-xs font-semibold text-slate-700">
+                      <CalendarClock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{isEn ? 'Payment Term' : 'เงื่อนไขการชำระเงิน'}</span>
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentTiming('immediate')}
+                        disabled={submitting}
+                        className={`h-10 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                          paymentTiming === 'immediate'
+                            ? 'bg-[#0B192C] border-[#0B192C] text-white shadow-sm'
+                            : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {isEn ? 'Pay Immediately' : 'ชำระเงินทันที'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentTiming('credit_term')}
+                        disabled={submitting}
+                        className={`h-10 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                          paymentTiming === 'credit_term'
+                            ? 'bg-[#0B192C] border-[#0B192C] text-white shadow-sm'
+                            : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {isEn ? 'Credit Term (Days)' : 'ขอเครดิต (ยืดวันจ่าย)'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Payment Date / Credit Days Live Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  {paymentTiming === 'immediate' ? (
+                    <div className="text-xs text-slate-600 flex items-center gap-2">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
+                        {isEn ? 'Paid Today' : 'ชำระวันนี้'}
+                      </span>
+                      <span>
+                        {isEn ? 'Payment date:' : 'วันที่ชำระ:'}{' '}
+                        <strong className="font-mono text-slate-800">{issueDateFormatted}</strong>
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-3 w-full">
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-semibold text-slate-700 whitespace-nowrap">
+                          {isEn ? 'Credit Days:' : 'จำนวนวันเครดิต:'}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          value={creditDays}
+                          onChange={(e) => setCreditDays(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                          disabled={submitting}
+                          placeholder="30"
+                          className="w-20 h-9 px-2.5 text-sm text-center font-mono font-bold bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800"
+                        />
+                        <span className="text-xs text-slate-500">{isEn ? 'day(s)' : 'วัน'}</span>
+                      </div>
+                      <div className="text-xs text-slate-600 bg-white border border-sky-200/80 rounded-lg px-3 py-1.5 flex items-center gap-2">
+                        <span>{isEn ? 'Due Date:' : 'วันครบกำหนดชำระ:'}</span>
+                        <strong className="font-mono text-sky-700">{dueDateFormatted}</strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {/* Customer Information */}
               <div className="p-4 bg-slate-50/70 rounded-xl border border-slate-200/70 space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-200/70 pb-2">
@@ -483,7 +755,9 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                     >
                       <option value="cash">{t.salePaymentCash}</option>
                       <option value="transfer">{t.salePaymentTransfer}</option>
-                      <option value="credit">{t.salePaymentCredit}</option>
+                      <option value="credit">
+                        {isEn ? 'Credit Card (+3% Fee)' : 'บัตรเครดิต (ชาร์จ +3%)'}
+                      </option>
                     </select>
                   </div>
                 </div>
@@ -605,10 +879,10 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                         )}
                       </div>
 
-                      {/* Row Metrics: Available Stock + Qty + Unit Price + Line Total */}
+                      {/* Row Metrics: Available Stock + Qty + Unit Price + Line Discount % + Net Line Total */}
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100">
                         {/* Available Stock Box */}
-                        <div className="sm:col-span-4">
+                        <div className="sm:col-span-3">
                           <span className="block text-[11px] font-semibold text-slate-500 mb-1">
                             {isEn ? 'Available Stock' : 'สต็อกพร้อมขาย'}
                           </span>
@@ -671,8 +945,10 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                         </div>
 
                         {/* Unit Price */}
-                        <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t.saleUnitPriceLabel}</label>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            {isEn ? 'Unit Price (฿)' : 'ราคา/หน่วย (฿)'}
+                          </label>
                           <input
                             type="text"
                             inputMode="decimal"
@@ -684,17 +960,52 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                             onChange={(e) =>
                               handlePriceChange(index, sanitizeDecimal(e.target.value, 2))
                             }
-                            className="w-full h-10 px-3 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-right font-mono font-semibold tabular-nums text-slate-800"
+                            className="w-full h-10 px-2.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-right font-mono font-semibold tabular-nums text-slate-800"
                           />
                         </div>
 
-                        {/* Subtotal */}
+                        {/* Line Discount (%) */}
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            {isEn ? 'Discount (%)' : 'ส่วนลด (%)'}
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              autoComplete="off"
+                              placeholder="0"
+                              disabled={submitting || usingTotalDiscount}
+                              value={usingTotalDiscount ? '' : item.discountPercent}
+                              onChange={(e) =>
+                                handleLineDiscountChange(index, sanitizePercent(e.target.value))
+                              }
+                              title={
+                                usingTotalDiscount
+                                  ? isEn
+                                    ? 'Disabled because Total Invoice Discount (%) is active'
+                                    : 'ปิดชั่วคราวเนื่องจากกำลังใช้ส่วนลดรวมท้ายบิล (%)'
+                                  : undefined
+                              }
+                              className={`w-full h-10 pl-2.5 pr-6 text-sm border rounded-xl focus:outline-none focus:ring-2 text-right font-mono font-semibold tabular-nums transition-all ${
+                                usingTotalDiscount
+                                  ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                                  : 'bg-white border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800'
+                              }`}
+                            />
+                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">
+                              %
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Net Line Subtotal */}
                         <div className="sm:col-span-3">
                           <span className="block text-[11px] font-semibold text-slate-500 mb-1 text-right">
                             {t.saleLineTotal} (฿)
                           </span>
                           <div className="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-end text-sm font-bold font-mono text-slate-900 tabular-nums">
-                            ฿{item.subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            ฿{(lineComputations[index]?.netLine ?? item.subtotal).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </div>
                         </div>
                       </div>
@@ -703,9 +1014,78 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                   })}
                 </div>
 
-                {/* Total Summary */}
+                {/* Total Invoice Discount (%) — Priority over Line Discount */}
+                <div className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <Percent className="w-3.5 h-3.5 text-sky-600" />
+                      <span>{isEn ? 'Total Invoice Discount (%)' : 'ส่วนลดรวมท้ายบิล (%)'}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {usingTotalDiscount
+                        ? isEn
+                          ? `Total discount (${totalDiscountPct}%) is active — individual line discounts are overridden.`
+                          : `กำลังใช้ส่วนลดรวม ${totalDiscountPct}% (ระบบให้ความสำคัญกับส่วนลดรวมเป็นอันดับแรก)`
+                        : isEn
+                          ? 'Optional — enter either line discounts above OR a total invoice discount here.'
+                          : 'ไม่บังคับ — เลือกใช้ส่วนลดรายรายการด้านบน หรือกรอกส่วนลดรวมที่นี่ (ส่วนลดรวมมาก่อน)'}
+                    </p>
+                  </div>
+                  <div className="relative w-32 shrink-0">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                      disabled={submitting}
+                      value={totalDiscountPercent}
+                      onChange={(e) => setTotalDiscountPercent(sanitizePercent(e.target.value))}
+                      className="w-full h-9 pl-3 pr-7 text-sm text-right font-mono font-bold bg-white border border-slate-200/90 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                      %
+                    </span>
+                  </div>
+                </div>
+
+                {/* Total Summary Breakdown (No VAT, +3% Credit Card Fee when Credit Card selected) */}
                 <div className="p-4 bg-sky-50/60 border border-sky-200/70 rounded-xl space-y-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>{isEn ? 'Subtotal (before discount)' : 'ยอดรวมสินค้า (ก่อนส่วนลด)'}</span>
+                      <span className="font-mono font-semibold tabular-nums">
+                        ฿{rawSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    {totalDiscountAmount > 0 && (
+                      <div className="flex items-center justify-between text-emerald-700">
+                        <span>
+                          {usingTotalDiscount
+                            ? isEn
+                              ? `Total Discount (${totalDiscountPct}%)`
+                              : `หักส่วนลดรวม (${totalDiscountPct}%)`
+                            : isEn
+                              ? 'Line Discounts'
+                              : 'หักส่วนลดรายรายการ'}
+                        </span>
+                        <span className="font-mono font-semibold tabular-nums">
+                          -฿{totalDiscountAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
+                    {paymentMethod === 'credit' && (
+                      <div className="flex items-center justify-between text-sky-800">
+                        <span>
+                          {isEn ? 'Credit Card Fee (+3%)' : 'ค่าธรรมเนียมบัตรเครดิต (+3%)'}
+                        </span>
+                        <span className="font-mono font-semibold tabular-nums">
+                          +฿{creditCardFee.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-sky-200/70 flex items-center justify-between">
                     <div className="flex items-center gap-2 text-sm text-slate-800 font-semibold">
                       <Coins className="w-4 h-4 text-sky-600" />
                       <span>{t.saleGrandTotal}:</span>
