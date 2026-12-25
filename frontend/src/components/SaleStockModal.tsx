@@ -926,12 +926,12 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                         const matched = clientsLookup.find((c) => c.id === opt.id);
                         setCustomerName(matched ? matched.name : opt.label);
                         if (matched) {
-                          if (matched.phone) setCustomerPhone(matched.phone);
+                          setCustomerPhone(matched.phone || '');
                           const composedAddr = [matched.address, matched.city, matched.country]
                             .filter(Boolean)
                             .join(', ');
-                          if (composedAddr) setCustomerAddress(composedAddr);
-                          if (matched.taxId) setCustomerTaxId(matched.taxId);
+                          setCustomerAddress(composedAddr);
+                          setCustomerTaxId(matched.taxId || '');
                         }
                       }}
                     />

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Check } from 'lucide-react';
 
 export interface AutocompleteOption {
   id: string;
@@ -35,6 +35,7 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
   className = '',
 }) => {
   const [open, setOpen] = useState(false);
+  const [isFiltering, setIsFiltering] = useState(false);
   const inputWrapRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; width: number; openUp: boolean }>({
@@ -45,14 +46,15 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
   });
 
   const q = value.trim().toLowerCase();
-  const filtered = q
-    ? options.filter(
-        (o) =>
-          o.label.toLowerCase().includes(q) ||
-          (o.sublabel && o.sublabel.toLowerCase().includes(q)) ||
-          (o.badge && o.badge.toLowerCase().includes(q)),
-      )
-    : options;
+  const filtered =
+    isFiltering && q
+      ? options.filter(
+          (o) =>
+            o.label.toLowerCase().includes(q) ||
+            (o.sublabel && o.sublabel.toLowerCase().includes(q)) ||
+            (o.badge && o.badge.toLowerCase().includes(q)),
+        )
+      : options;
 
   const updatePosition = useCallback(() => {
     const el = inputWrapRef.current;
@@ -112,10 +114,14 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
         autoComplete="off"
         value={value}
         onFocus={() => {
-          if (options.length > 0) setOpen(true);
+          if (options.length > 0) {
+            setIsFiltering(false);
+            setOpen(true);
+          }
         }}
         onChange={(e) => {
           onChange(e.target.value);
+          setIsFiltering(true);
           if (options.length > 0) setOpen(true);
         }}
         placeholder={placeholder}
@@ -127,7 +133,10 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
         <button
           type="button"
           tabIndex={-1}
-          onClick={() => setOpen((prev) => !prev)}
+          onClick={() => {
+            setIsFiltering(false);
+            setOpen((prev) => !prev);
+          }}
           className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-600 cursor-pointer"
           aria-label="Toggle suggestions"
         >
@@ -153,34 +162,43 @@ export const AutocompleteInput: React.FC<AutocompleteInputProps> = ({
             }}
             className="z-[90] bg-white rounded-xl border border-slate-200/90 shadow-xl ring-1 ring-slate-900/5 p-1.5 max-h-56 overflow-y-auto animate-fadeIn"
           >
-            {filtered.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onSelect(opt);
-                  setOpen(false);
-                }}
-                className="w-full px-2.5 py-2 rounded-lg text-left hover:bg-sky-50 transition-colors cursor-pointer flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs sm:text-sm font-medium text-slate-800 truncate">
-                    {opt.label}
-                  </div>
-                  {opt.sublabel && (
-                    <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                      {opt.sublabel}
+            {filtered.map((opt) => {
+              const isCurrent = opt.label.trim().toLowerCase() === q;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onSelect(opt);
+                    setIsFiltering(false);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                    isCurrent ? 'bg-sky-50 text-[#0B192C]' : 'hover:bg-sky-50/70'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className={`text-xs sm:text-sm truncate ${isCurrent ? 'font-bold text-[#0B192C]' : 'font-medium text-slate-800'}`}>
+                      {opt.label}
                     </div>
-                  )}
-                </div>
-                {opt.badge && (
-                  <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/80 text-[10px] font-mono font-bold">
-                    {opt.badge}
-                  </span>
-                )}
-              </button>
-            ))}
+                    {opt.sublabel && (
+                      <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                        {opt.sublabel}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {opt.badge && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/80 text-[10px] font-mono font-bold">
+                        {opt.badge}
+                      </span>
+                    )}
+                    {isCurrent && <Check className="w-3.5 h-3.5 text-sky-600" />}
+                  </div>
+                </button>
+              );
+            })}
           </div>,
           document.body,
         )}

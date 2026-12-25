@@ -51,10 +51,12 @@ flowchart TD
 
 ## 3. ข้อเสนอ API Contract (รอทีม Backend ยืนยัน)
 
+- **ตารางใหม่ `inventory.sale_payments`:** `id`, `sale_id`, `round_no` (1..5), **`receipt_no`** *(เลขที่เอกสาร Deposit รายงวด รันอัตโนมัติจาก Backend)*, `amount`, `payment_method`, `card_fee_amount`, `amount_received`, `paid_at`, `reference`, `note`, `received_by`, `reverses_payment_id`, `created_at`
+
 | Method | Path | หน้าที่ |
 |---|---|---|
-| `GET` | `/api/v1/ems/inventory/sales/:id/payments` | ดึงประวัติการรับชำระทุกงวด + สรุป `paidTotal`, `balanceDue`, `paymentStatus` |
-| `POST` | `/api/v1/ems/inventory/sales/:id/payments` | บันทึกรับเงินงวดใหม่ (`{ amount, paymentMethod, paidAt?, reference?, note? }`) |
+| `GET` | `/api/v1/ems/inventory/sales/:id/payments` | ดึงประวัติการรับชำระทุกงวด (พร้อม `receiptNo`) + สรุป `paidTotal`, `balanceDue`, `paymentStatus` |
+| `POST` | `/api/v1/ems/inventory/sales/:id/payments` | บันทึกรับเงินงวดใหม่ (`{ amount, paymentMethod, paidAt?, reference?, note? }`) → คืน `receiptNo` สำหรับออก PDF ใบ Deposit งวดนั้น |
 | `POST` | `/api/v1/ems/inventory/sales/:id/payments/:paymentId/reverse` | กลับรายการรับเงินกรณีบันทึกผิด (`{ remark }`) |
 
 ---
@@ -66,8 +68,8 @@ flowchart TD
 
 ---
 
-## 5. ประเด็นที่ต้องยืนยันกับฝ่ายบัญชีและทีม Backend
+## 5. ประเด็นที่สรุปแล้ว & รอยืนยันกับฝ่ายบัญชีและทีม Backend
 
-1. **จังหวะส่งมอบ (`Deliver`):** ใบที่แบ่งจ่าย Deposit สามารถกดส่งของได้ตั้งแต่หลัง `Approved` (แม้ยังจ่ายไม่ครบ) หรือต้องรอจ่ายครบ (`Balance Due = 0.00`) ก่อน?
-2. **เอกสาร PDF ระหว่างงวด (งวดที่ 1–4):** ต้องการออก **ใบรับเงินมัดจำ (`DEPOSIT RECEIPT`)** แยกต่างหาก หรือใช้พิมพ์ **`TAX INVOICE / DELIVERY ORDER`** ใบเดิมที่อัปเดตบรรทัด `Deposit` และ `Grand Total`?
-3. **ตัวเลขบนใบ Invoice สุดท้ายเมื่อจ่ายครบแล้ว:** ต้องการให้แสดง `Deposit = ยอดรวมที่จ่ายทั้งหมด` และ `Grand Total = 0.00` (ตามใบตัวอย่าง `IJM2611004`) ใช่หรือไม่?
+1. ✅ **เอกสาร PDF ระหว่างงวด (สรุปแล้วจากที่ประชุม 25 ธ.ค.):** ทุกครั้งที่มีการจ่าย Deposit จะ **ออกเอกสาร Deposit แยกต่างหากรายงวด** (พร้อมปุ่มพิมพ์ PDF ประจำแต่ละงวดในประวัติการรับชำระ) — *รอตัวอย่างแบบฟอร์มใบ Deposit และรูปแบบเลขเอกสาร (`receipt_no`) จากฝ่ายบัญชี*
+2. ⏳ **จังหวะส่งมอบ (`Deliver`):** ใบที่แบ่งจ่าย Deposit สามารถกดส่งของได้ตั้งแต่หลัง `Approved` (แม้ยังจ่ายไม่ครบ) หรือต้องรอจ่ายครบ (`Balance Due = 0.00`) ก่อน?
+3. ⏳ **ตัวเลขบนใบ Invoice สุดท้ายเมื่อจ่ายครบแล้ว:** ต้องการให้แสดง `Deposit = ยอดรวมที่จ่ายทั้งหมด` และ `Grand Total = 0.00` (ตามใบตัวอย่าง `IJM2611004`) ใช่หรือไม่?
