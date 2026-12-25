@@ -20,6 +20,7 @@ import {
 import { ProductCombobox } from './ProductCombobox';
 import { ImageUploadField } from './ImageUploadField';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { CustomSelect } from './ui/CustomSelect';
 
 export interface IssueItemRow {
   rowId: string;
@@ -482,28 +483,23 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                       <Building2 className="w-3.5 h-3.5 text-slate-400" />
                       <span>{t.issueMainWarehouse}</span>
                     </label>
-                    <select
+                    <CustomSelect
                       value={defaultWarehouseId}
-                      onChange={(e) => {
-                        setDefaultWarehouseId(e.target.value);
-                        // Update rows that match default
+                      onChange={(val) => {
+                        setDefaultWarehouseId(val);
                         setItems((prev) =>
-                          prev.map((row) => ({ ...row, warehouseId: e.target.value })),
+                          prev.map((row) => ({ ...row, warehouseId: val })),
                         );
                       }}
                       disabled={submitting}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800"
-                    >
-                      {meta?.warehouses ? (
-                        meta.warehouses.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name} ({w.code})
-                          </option>
-                        ))
-                      ) : (
-                        <option value="">{t.loading}</option>
-                      )}
-                    </select>
+                      placeholder={t.loading}
+                      options={(meta?.warehouses || []).map((w) => ({
+                        value: w.id,
+                        label: w.name,
+                        badge: w.code,
+                        badgeTone: 'slate',
+                      }))}
+                    />
                   </div>
                 </div>
 
@@ -672,28 +668,27 @@ export const IssueStockModal: React.FC<IssueStockModalProps> = ({
                                 </span>
                               )}
                             </label>
-                            <select
+                            <CustomSelect
+                              size="sm"
                               value={item.warehouseId}
-                              onChange={(e) => handleUpdateItem(idx, { warehouseId: e.target.value })}
+                              onChange={(val) => handleUpdateItem(idx, { warehouseId: val })}
                               disabled={submitting}
-                              className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white text-slate-800 transition-all"
-                            >
-                              {item.productDetail && item.productDetail.warehouses.length > 0 ? (
-                                item.productDetail.warehouses.map((w) => (
-                                  <option key={w.warehouseId} value={w.warehouseId}>
-                                    {w.warehouseName} ({t.issueAvailableLabel}: {w.quantityAvailable})
-                                  </option>
-                                ))
-                              ) : meta?.warehouses ? (
-                                meta.warehouses.map((w) => (
-                                  <option key={w.id} value={w.id}>
-                                    {w.name} ({w.code})
-                                  </option>
-                                ))
-                              ) : (
-                                <option value="">{t.loading}</option>
-                              )}
-                            </select>
+                              placeholder={t.loading}
+                              options={
+                                item.productDetail && item.productDetail.warehouses.length > 0
+                                  ? item.productDetail.warehouses.map((w) => ({
+                                      value: w.warehouseId,
+                                      label: w.warehouseName,
+                                      sublabel: `${t.issueAvailableLabel}: ${w.quantityAvailable}`,
+                                    }))
+                                  : (meta?.warehouses || []).map((w) => ({
+                                      value: w.id,
+                                      label: w.name,
+                                      badge: w.code,
+                                      badgeTone: 'slate',
+                                    }))
+                              }
+                            />
                           </div>
 
                           {/* Available Stock Indicator */}

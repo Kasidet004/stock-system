@@ -47,6 +47,10 @@ import type {
   SupplierRecord,
   CreateSupplierPayload,
   UpdateSupplierPayload,
+  SaleTotals,
+  SaleRejectionRecord,
+  CrmClientLookupItem,
+  VesselLookupItem,
 } from '../types';
 import { exportProductsToXlsx } from './xlsxExport';
 
@@ -796,7 +800,13 @@ export const api = {
       companies: companiesList.map((c) => ({
         id: c.id,
         code: toCompanyShortCode(c.code, c.barcodeLetter),
+        barcodeLetter: c.barcodeLetter ?? null,
         name: c.name,
+        taxId: c.taxId ?? null,
+        address: c.address ?? null,
+        tel: c.tel ?? null,
+        email: c.email ?? null,
+        logoUrl: c.logoUrl ?? null,
       })),
       categories: catsList.map((c) => ({
         id: c.id,
@@ -1450,25 +1460,40 @@ export const api = {
     };
   },
 
-  // Sales (บันทึกการขายสินค้า)
+  // Sales (บันทึกการขายสินค้า / ใบแจ้งหนี้ — /inventory/sales)
   async recordSale(payload: RecordSalePayload): Promise<RecordSaleResponse> {
-    const res = await request<any>('/inventory/sales', {
-      method: 'POST',
-      body: JSON.stringify({
-        customerName: payload.customerName,
-        vesselName: payload.vesselName ? payload.vesselName.trim() : undefined,
-        customerPhone: payload.customerPhone?.trim() || undefined,
-        customerTaxId: payload.customerTaxId?.trim() || undefined,
-        customerAddress: payload.customerAddress?.trim() || undefined,
-        paymentMethod: payload.paymentMethod || undefined,
-        note: payload.notes?.trim() || undefined,
-        evidenceImagePath: undefined,
-        lines: payload.items.map((l) => ({
+    const body: Record<string, unknown> = {
+      customerName: payload.customerName.trim(),
+      lines: payload.items.map((l) => {
+        const line: Record<string, unknown> = {
           partId: l.itemId,
           quantity: Number(l.quantity),
-          soldPrice: l.unitPrice !== undefined ? Number(l.unitPrice) : undefined,
-        })),
+        };
+        if (l.unitPrice !== undefined && Number.isFinite(Number(l.unitPrice))) {
+          line.soldPrice = Number(l.unitPrice);
+        }
+        if (l.discountPercent !== undefined && Number(l.discountPercent) > 0) {
+          line.discountPercent = Number(l.discountPercent);
+        }
+        return line;
       }),
+    };
+    if (payload.companyId) body.companyId = payload.companyId;
+    if (payload.vesselName?.trim()) body.vesselName = payload.vesselName.trim();
+    if (payload.customerPhone?.trim()) body.customerPhone = payload.customerPhone.trim();
+    if (payload.customerTaxId?.trim()) body.customerTaxId = payload.customerTaxId.trim();
+    if (payload.customerAddress?.trim()) body.customerAddress = payload.customerAddress.trim();
+    if (payload.paymentMethod) body.paymentMethod = payload.paymentMethod;
+    if (payload.creditDays !== undefined && payload.creditDays > 0) body.creditDays = Math.floor(payload.creditDays);
+    if (payload.dueAt?.trim()) body.dueAt = payload.dueAt.trim();
+    if (payload.discountPercent !== undefined && payload.discountPercent > 0) {
+      body.discountPercent = Number(payload.discountPercent);
+    }
+    if (payload.notes?.trim()) body.note = payload.notes.trim();
+
+    const res = await request<any>('/inventory/sales', {
+      method: 'POST',
+      body: JSON.stringify(body),
     });
 
     const saleObj = res?.sale ?? res;
@@ -1480,24 +1505,96 @@ export const api = {
     // Never auto-approve sales — always send to Approval Center for Stock/Store staff review
     invalidatePendingRequisitionsCache();
 
-    const savedLines: any[] = Array.isArray(res?.lines) ? res.lines : [];
+    const savedLines: any[] = Array.isArray(res?.lines)
+      ? res.lines
+      : Array.isArray(saleObj?.lines)
+        ? saleObj.lines
+        : [];
+    const serverGrand = saleObj?.totals?.grandTotal ?? saleObj?.grandTotal;
     const computedTotal =
-      savedLines.length > 0
-        ? savedLines.reduce(
-            (sum, ln) => sum + Number(ln.lineTotal ?? Number(ln.quantity || 0) * Number(ln.soldPrice || 0)),
-            0,
-          )
-        : payload.items.reduce((sum, it) => sum + Number(it.quantity) * Number(it.unitPrice || 0), 0);
+      serverGrand !== undefined && serverGrand !== null
+        ? Number(serverGrand)
+        : savedLines.length > 0
+          ? savedLines.reduce(
+              (sum, ln) => sum + Number(ln.lineNet ?? ln.lineTotal ?? Number(ln.quantity || 0) * Number(ln.soldPrice || 0)),
+              0,
+            )
+          : payload.items.reduce((sum, it) => sum + Number(it.quantity) * Number(it.unitPrice || 0), 0);
 
+    const invoiceNo = saleObj?.invoiceNo ? String(saleObj.invoiceNo) : null;
     return {
       result: {
         saleId,
-        saleNo: saleObj?.saleNo || `SAL-${saleId.slice(0, 8).toUpperCase()}`,
-        customerName: payload.customerName,
+        saleNo: invoiceNo || saleObj?.saleNo || `SAL-${saleId.slice(0, 8).toUpperCase()}`,
+        invoiceNo,
+        customerName: payload.customerName.trim(),
         totalAmount: computedTotal.toFixed(2),
         itemsCount: payload.items.length,
       },
     };
+  },
+
+  async resubmitSale(id: string, payload: RecordSalePayload): Promise<RecordSaleResponse> {
+    const body: Record<string, unknown> = {
+      customerName: payload.customerName.trim(),
+      lines: payload.items.map((l) => {
+        const line: Record<string, unknown> = {
+          partId: l.itemId,
+          quantity: Number(l.quantity),
+        };
+        if (l.unitPrice !== undefined && Number.isFinite(Number(l.unitPrice))) {
+          line.soldPrice = Number(l.unitPrice);
+        }
+        if (l.discountPercent !== undefined && Number(l.discountPercent) > 0) {
+          line.discountPercent = Number(l.discountPercent);
+        }
+        return line;
+      }),
+    };
+    if (payload.companyId) body.companyId = payload.companyId;
+    if (payload.vesselName?.trim()) body.vesselName = payload.vesselName.trim();
+    if (payload.customerPhone?.trim()) body.customerPhone = payload.customerPhone.trim();
+    if (payload.customerTaxId?.trim()) body.customerTaxId = payload.customerTaxId.trim();
+    if (payload.customerAddress?.trim()) body.customerAddress = payload.customerAddress.trim();
+    if (payload.paymentMethod) body.paymentMethod = payload.paymentMethod;
+    if (payload.creditDays !== undefined && payload.creditDays > 0) body.creditDays = Math.floor(payload.creditDays);
+    if (payload.dueAt?.trim()) body.dueAt = payload.dueAt.trim();
+    if (payload.discountPercent !== undefined && payload.discountPercent > 0) {
+      body.discountPercent = Number(payload.discountPercent);
+    }
+    if (payload.notes?.trim()) body.note = payload.notes.trim();
+
+    const res = await request<any>(`/inventory/sales/${id}/resubmit`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+
+    invalidatePendingRequisitionsCache();
+    const saleObj = res?.sale ?? res;
+    const saleId = String(saleObj?.id || id);
+    const serverGrand = saleObj?.totals?.grandTotal ?? saleObj?.grandTotal;
+    const invoiceNo = saleObj?.invoiceNo ? String(saleObj.invoiceNo) : null;
+
+    return {
+      result: {
+        saleId,
+        saleNo: invoiceNo || `SAL-${saleId.slice(0, 8).toUpperCase()}`,
+        invoiceNo,
+        customerName: payload.customerName.trim(),
+        totalAmount:
+          serverGrand !== undefined && serverGrand !== null
+            ? Number(serverGrand).toFixed(2)
+            : payload.items
+                .reduce((sum, it) => sum + Number(it.quantity) * Number(it.unitPrice || 0), 0)
+                .toFixed(2),
+        itemsCount: payload.items.length,
+      },
+    };
+  },
+
+  async deliverSale(id: string): Promise<void> {
+    await request<any>(`/inventory/sales/${id}/deliver`, { method: 'POST' });
+    invalidatePendingRequisitionsCache();
   },
 
   // Dashboard & Movement History
@@ -2811,39 +2908,77 @@ export const api = {
         : '/inventory/sales';
     const prefix = kind === 'requisition' ? 'REQ' : kind === 'return' ? 'RET' : 'SAL';
 
-    const list = await request<any[]>(endpoint);
+    const [list, companiesRes] = await Promise.all([
+      request<any[]>(endpoint),
+      kind === 'sale' ? request<any>('/companies?activeOnly=true').catch(() => []) : Promise.resolve([]),
+    ]);
     if (!Array.isArray(list)) return [];
 
-    return list.map((r: any) => ({
-      id: String(r.id),
-      kind,
-      docNo: `${prefix}-${String(r.id).slice(0, 8).toUpperCase()}`,
-      actorName:
-        r.borrowerName ||
-        r.returnerName ||
-        formatUserDisplayName(r.requestedByName, r.requestedByNickname) ||
-        formatUserDisplayName(r.returnedByName, r.returnedByNickname) ||
-        r.createdByName ||
-        r.customerName ||
-        '-',
-      borrowerName: r.borrowerName ?? null,
-      returnerName: r.returnerName ?? null,
-      customerName: r.customerName ?? null,
-      vesselName: r.vesselName ?? null,
-      customerPhone: r.customerPhone ?? null,
-      customerTaxId: r.customerTaxId ?? null,
-      customerAddress: r.customerAddress ?? null,
-      paymentMethod: r.paymentMethod ?? null,
-      note: r.note ?? null,
-      status: String(r.status || 'pending').toLowerCase(),
-      createdAt: r.createdAt || new Date().toISOString(),
-      expiresAt: r.expiresAt ?? null,
-      expectedReturnDate: r.expectedReturnDate ?? null,
-      actualReturnDate: r.actualReturnDate ?? null,
-      reviewedByName: formatUserDisplayName(r.reviewedByName, r.reviewedByNickname),
-      reviewedAt: r.reviewedAt ?? null,
-      evidenceImagePath: r.evidenceImagePath ?? null,
-    }));
+    const companyMap = new Map<string, any>();
+    const companiesList: any[] = Array.isArray(companiesRes) ? companiesRes : companiesRes?.value || [];
+    for (const c of companiesList) {
+      if (c?.id) companyMap.set(String(c.id), c);
+    }
+
+    const parseTotals = (raw: any): SaleTotals | null => {
+      const tObj = raw?.totals;
+      if (!tObj && raw?.grandTotal === undefined) return null;
+      return {
+        linesSubtotal: String(tObj?.linesSubtotal ?? raw?.linesSubtotal ?? '0.00'),
+        discountAmount: String(tObj?.discountAmount ?? raw?.discountAmount ?? '0.00'),
+        netTotal: String(tObj?.netTotal ?? raw?.netTotal ?? '0.00'),
+        cardFeeAmount: String(tObj?.cardFeeAmount ?? raw?.cardFeeAmount ?? '0.00'),
+        grandTotal: String(tObj?.grandTotal ?? raw?.grandTotal ?? tObj?.netTotal ?? '0.00'),
+      };
+    };
+
+    return list.map((r: any) => {
+      const comp = r.companyId ? companyMap.get(String(r.companyId)) : null;
+      const invoiceNo = r.invoiceNo ? String(r.invoiceNo) : null;
+      return {
+        id: String(r.id),
+        kind,
+        docNo: invoiceNo || `${prefix}-${String(r.id).slice(0, 8).toUpperCase()}`,
+        invoiceNo,
+        companyId: r.companyId ? String(r.companyId) : null,
+        companyName: comp?.name ?? null,
+        companyCode: comp ? toCompanyShortCode(comp.code, comp.barcodeLetter) : null,
+        createdBy: r.createdBy ? String(r.createdBy) : null,
+        actorName:
+          r.borrowerName ||
+          r.returnerName ||
+          formatUserDisplayName(r.requestedByName, r.requestedByNickname) ||
+          formatUserDisplayName(r.returnedByName, r.returnedByNickname) ||
+          formatUserDisplayName(r.createdByName, r.createdByNickname) ||
+          r.createdByName ||
+          r.customerName ||
+          '-',
+        borrowerName: r.borrowerName ?? null,
+        returnerName: r.returnerName ?? null,
+        customerName: r.customerName ?? null,
+        vesselName: r.vesselName ?? null,
+        customerPhone: r.customerPhone ?? null,
+        customerTaxId: r.customerTaxId ?? null,
+        customerAddress: r.customerAddress ?? null,
+        paymentMethod: r.paymentMethod ?? null,
+        creditDays: r.creditDays !== undefined && r.creditDays !== null ? Number(r.creditDays) : null,
+        dueAt: r.dueAt ?? null,
+        dueDate: r.dueDate ?? null,
+        discountPercent:
+          r.discountPercent !== undefined && r.discountPercent !== null ? String(r.discountPercent) : null,
+        totals: parseTotals(r),
+        deliveredAt: r.deliveredAt ?? null,
+        note: r.note ?? null,
+        status: String(r.status || 'pending').toLowerCase(),
+        createdAt: r.createdAt || new Date().toISOString(),
+        expiresAt: r.expiresAt ?? null,
+        expectedReturnDate: r.expectedReturnDate ?? null,
+        actualReturnDate: r.actualReturnDate ?? null,
+        reviewedByName: formatUserDisplayName(r.reviewedByName, r.reviewedByNickname),
+        reviewedAt: r.reviewedAt ?? null,
+        evidenceImagePath: r.evidenceImagePath ?? null,
+      };
+    });
   },
 
   async getInventoryRequestDetail(
@@ -2858,9 +2993,10 @@ export const api = {
         : `/inventory/sales/${id}`;
     const prefix = kind === 'requisition' ? 'REQ' : kind === 'return' ? 'RET' : 'SAL';
 
-    const [res, itemsRes] = await Promise.all([
+    const [res, itemsRes, companiesRes] = await Promise.all([
       request<any>(endpoint),
       request<any[]>('/inventory/items').catch(() => []),
+      kind === 'sale' ? request<any>('/companies?activeOnly=true').catch(() => []) : Promise.resolve([]),
     ]);
 
     const itemMap = new Map<string, any>();
@@ -2868,8 +3004,16 @@ export const api = {
       for (const it of itemsRes) itemMap.set(it.id, it);
     }
 
+    const companiesList: any[] = Array.isArray(companiesRes) ? companiesRes : companiesRes?.value || [];
     const head = res?.requisition || res?.return || res?.sale || res;
-    const rawLines: any[] = Array.isArray(res?.lines) ? res.lines : [];
+    const rawLines: any[] = Array.isArray(res?.lines)
+      ? res.lines
+      : Array.isArray(head?.lines)
+        ? head.lines
+        : [];
+    const comp = head?.companyId
+      ? companiesList.find((c: any) => String(c.id) === String(head.companyId))
+      : null;
 
     // Populate requisitionLineCache when viewing a requisition detail
     if (kind === 'requisition') {
@@ -2916,13 +3060,45 @@ export const api = {
       }
     }
 
+    const rawRejections: any[] = Array.isArray(res?.rejections)
+      ? res.rejections
+      : Array.isArray(head?.rejections)
+        ? head.rejections
+        : [];
+    const rejections: SaleRejectionRecord[] = rawRejections.map((rj: any, idx: number) => ({
+      id: rj.id ? String(rj.id) : String(idx),
+      remark: String(rj.remark || ''),
+      rejectedBy: rj.rejectedBy ? String(rj.rejectedBy) : null,
+      rejectedAt: String(rj.rejectedAt || rj.createdAt || ''),
+    }));
+
+    const tObj = head?.totals ?? res?.totals;
+    const totals: SaleTotals | null =
+      tObj || head?.grandTotal !== undefined
+        ? {
+            linesSubtotal: String(tObj?.linesSubtotal ?? head?.linesSubtotal ?? '0.00'),
+            discountAmount: String(tObj?.discountAmount ?? head?.discountAmount ?? '0.00'),
+            netTotal: String(tObj?.netTotal ?? head?.netTotal ?? '0.00'),
+            cardFeeAmount: String(tObj?.cardFeeAmount ?? head?.cardFeeAmount ?? '0.00'),
+            grandTotal: String(tObj?.grandTotal ?? head?.grandTotal ?? tObj?.netTotal ?? '0.00'),
+          }
+        : null;
+
+    const invoiceNo = head.invoiceNo ? String(head.invoiceNo) : null;
+
     return {
       id: String(head.id || id),
       kind,
-      docNo: `${prefix}-${String(head.id || id).slice(0, 8).toUpperCase()}`,
+      docNo: invoiceNo || `${prefix}-${String(head.id || id).slice(0, 8).toUpperCase()}`,
+      invoiceNo,
+      companyId: head.companyId ? String(head.companyId) : null,
+      companyName: comp?.name ?? null,
+      companyCode: comp ? toCompanyShortCode(comp.code, comp.barcodeLetter) : null,
+      createdBy: head.createdBy ? String(head.createdBy) : null,
       actorName:
         formatUserDisplayName(head.requestedByName, head.requestedByNickname) ||
         formatUserDisplayName(head.returnedByName, head.returnedByNickname) ||
+        formatUserDisplayName(head.createdByName, head.createdByNickname) ||
         head.createdByName ||
         head.customerName ||
         '-',
@@ -2934,6 +3110,15 @@ export const api = {
       customerTaxId: head.customerTaxId ?? null,
       customerAddress: head.customerAddress ?? null,
       paymentMethod: head.paymentMethod ?? null,
+      creditDays: head.creditDays !== undefined && head.creditDays !== null ? Number(head.creditDays) : null,
+      dueAt: head.dueAt ?? null,
+      dueDate: head.dueDate ?? null,
+      discountPercent:
+        head.discountPercent !== undefined && head.discountPercent !== null
+          ? String(head.discountPercent)
+          : null,
+      totals,
+      deliveredAt: head.deliveredAt ?? null,
       note: head.note ?? null,
       status: String(head.status || 'pending').toLowerCase(),
       createdAt: head.createdAt || new Date().toISOString(),
@@ -2943,6 +3128,7 @@ export const api = {
       reviewedByName: formatUserDisplayName(head.reviewedByName, head.reviewedByNickname),
       reviewedAt: head.reviewedAt ?? null,
       evidenceImagePath: head.evidenceImagePath ?? null,
+      rejections: rejections.length > 0 ? rejections : undefined,
       lines: rawLines.map((l: any) => {
         const reqLine = l.requisitionLineId ? requisitionLineCache.get(String(l.requisitionLineId)) : null;
         const partId = String(l.partId || l.itemId || reqLine?.partId || l.requisitionLineId || '');
@@ -2952,6 +3138,7 @@ export const api = {
           partId,
           partName: l.description || it?.description || partId.slice(0, 8),
           partNo: l.partCode || l.stockCode || it?.partCode || it?.stockCode || '-',
+          unitName: l.unitName || it?.unitAbbreviation || it?.unit || null,
           quantity: String(l.quantity ?? '0'),
           condition: l.condition ?? null,
           remark: l.remark ?? null,
@@ -2962,6 +3149,16 @@ export const api = {
             l.unitPrice ??
             reqLine?.unitPriceSnapshot ??
             null,
+          originalPrice: l.originalPrice !== undefined && l.originalPrice !== null ? String(l.originalPrice) : null,
+          soldPrice: l.soldPrice !== undefined && l.soldPrice !== null ? String(l.soldPrice) : null,
+          discountPercent:
+            l.discountPercent !== undefined && l.discountPercent !== null ? String(l.discountPercent) : null,
+          lineTotal: l.lineTotal !== undefined && l.lineTotal !== null ? String(l.lineTotal) : null,
+          lineDiscountAmount:
+            l.lineDiscountAmount !== undefined && l.lineDiscountAmount !== null
+              ? String(l.lineDiscountAmount)
+              : null,
+          lineNet: l.lineNet !== undefined && l.lineNet !== null ? String(l.lineNet) : null,
         };
       }),
     };
@@ -2978,14 +3175,18 @@ export const api = {
     invalidatePendingRequisitionsCache();
   },
 
-  async rejectInventoryRequest(kind: InventoryRequestKind, id: string): Promise<void> {
+  async rejectInventoryRequest(kind: InventoryRequestKind, id: string, remark?: string): Promise<void> {
     const base =
       kind === 'requisition'
         ? '/inventory/requisitions'
         : kind === 'return'
         ? '/inventory/returns'
         : '/inventory/sales';
-    await request<any>(`${base}/${id}/reject`, { method: 'POST' });
+    const hasRemark = kind === 'sale' && Boolean(remark && remark.trim());
+    await request<any>(`${base}/${id}/reject`, {
+      method: 'POST',
+      ...(hasRemark ? { body: JSON.stringify({ remark: remark!.trim() }) } : {}),
+    });
     invalidatePendingRequisitionsCache();
   },
 
@@ -3184,5 +3385,44 @@ export const api = {
       }
     }
     return count;
+  },
+
+  async listClientsLookup(): Promise<CrmClientLookupItem[]> {
+    try {
+      const res = await request<any>('/crm/clients');
+      const list: any[] = Array.isArray(res) ? res : res?.data || res?.items || [];
+      return list
+        .filter((c) => c && c.id && c.name)
+        .map((c) => ({
+          id: String(c.id),
+          name: String(c.name),
+          companyName: c.companyName ?? null,
+          email: c.email ?? null,
+          phone: c.phone ?? null,
+          address: c.address ?? null,
+          city: c.city ?? null,
+          country: c.country ?? null,
+          taxId: c.taxId ?? null,
+        }));
+    } catch {
+      // Gracefully fall back to free-text entry if user lacks crm.read permission
+      return [];
+    }
+  },
+
+  async listVesselsLookup(): Promise<VesselLookupItem[]> {
+    try {
+      const res = await request<any>('/vessels');
+      const list: any[] = Array.isArray(res) ? res : res?.data || res?.items || [];
+      return list
+        .filter((v) => v && v.id && v.name)
+        .map((v) => ({
+          id: String(v.id),
+          name: String(v.name),
+          vesselAbbreviation: v.vesselAbbreviation ?? null,
+        }));
+    } catch {
+      return [];
+    }
   },
 };

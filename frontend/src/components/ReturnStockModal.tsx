@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import { ImageUploadField } from './ImageUploadField';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { CustomSelect } from './ui/CustomSelect';
 import type { PendingRequisitionSummary } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -447,18 +448,18 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                     {t.returnNoPendingReqs}
                   </div>
                 ) : (
-                  <select
+                  <CustomSelect
+                    searchable={pendingReqs.length > 5}
                     value={selectedReqId}
-                    onChange={(e) => handleSelectRequisition(e.target.value)}
-                    className="w-full h-10 px-3.5 text-sm bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 transition-all"
-                  >
-                    {pendingReqs.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.requisitionNo} — {t.returnOptBorrower}: {r.borrowerName} ({r.department || t.returnOptNoDept}) | {t.returnOptRemaining} {r.items.reduce((acc, it) => acc + Number(it.remainingQuantity), 0)} {t.unitPieces}
-                        {r.isOverdue ? ` ${t.returnOptOverdueTag}` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleSelectRequisition(val)}
+                    options={pendingReqs.map((r) => ({
+                      value: r.id,
+                      label: `${r.requisitionNo} — ${r.borrowerName}`,
+                      sublabel: `${r.department || t.returnOptNoDept} • ${t.returnOptRemaining} ${r.items.reduce((acc, it) => acc + Number(it.remainingQuantity), 0)} ${t.unitPieces}`,
+                      badge: r.isOverdue ? t.returnOptOverdueTag.replace(/[()]/g, '').trim() : undefined,
+                      badgeTone: 'rose',
+                    }))}
+                  />
                 )}
               </div>
 
@@ -612,22 +613,26 @@ export const ReturnStockModal: React.FC<ReturnStockModalProps> = ({
                                   </td>
                                   <td className="px-2.5 py-3 text-center w-[190px]">
                                     <div className="space-y-1.5">
-                                      <select
+                                      <CustomSelect
+                                        size="sm"
                                         value={state.condition}
                                         disabled={submitting}
-                                        onChange={(e) => handleConditionChange(item.id, e.target.value as 'good' | 'damaged' | 'lost')}
-                                        className={`w-full h-9 px-2.5 text-xs bg-white border rounded-lg focus:outline-none focus:ring-2 transition-all ${
+                                        onChange={(val) =>
+                                          handleConditionChange(item.id, val as 'good' | 'damaged' | 'lost')
+                                        }
+                                        className={
                                           state.condition === 'damaged'
-                                            ? 'border-amber-300 text-amber-800 focus:ring-amber-500/20 focus:border-amber-500 font-semibold'
+                                            ? 'border-amber-300 text-amber-800'
                                             : state.condition === 'lost'
-                                              ? 'border-rose-300 text-rose-800 focus:ring-rose-500/20 focus:border-rose-500 font-semibold'
-                                              : 'border-slate-200/90 hover:border-slate-300 focus:ring-sky-500/20 focus:border-sky-500 text-slate-700'
-                                        }`}
-                                      >
-                                        <option value="good">{t.returnConditionGood}</option>
-                                        <option value="damaged">{t.returnConditionDamaged}</option>
-                                        <option value="lost">{t.returnConditionLost}</option>
-                                      </select>
+                                              ? 'border-rose-300 text-rose-800'
+                                              : ''
+                                        }
+                                        options={[
+                                          { value: 'good', label: t.returnConditionGood, badge: 'OK', badgeTone: 'emerald' },
+                                          { value: 'damaged', label: t.returnConditionDamaged, badge: 'DMG', badgeTone: 'amber' },
+                                          { value: 'lost', label: t.returnConditionLost, badge: 'LOST', badgeTone: 'rose' },
+                                        ]}
+                                      />
                                       {state.condition === 'damaged' && (
                                         <input
                                           type="text"

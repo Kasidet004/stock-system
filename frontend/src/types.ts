@@ -281,6 +281,11 @@ export interface InventoryCompanyItem {
   name: string;
   code: string;
   barcodeLetter?: string | null;
+  taxId?: string | null;
+  address?: string | null;
+  tel?: string | null;
+  email?: string | null;
+  logoUrl?: string | null;
 }
 
 export interface InventoryMetadata {
@@ -540,17 +545,21 @@ export interface RecordReturnResponse {
 export interface SaleItemPayload {
   itemId: string;
   quantity: number;
-  unitPrice: number;
+  unitPrice?: number;
+  discountPercent?: number;
 }
 
 export interface RecordSalePayload {
-  warehouseId?: string;
+  companyId?: string;
   customerName: string;
   vesselName?: string;
   customerPhone?: string;
   customerTaxId?: string;
   customerAddress?: string;
   paymentMethod?: 'cash' | 'transfer' | 'credit';
+  creditDays?: number;
+  dueAt?: string;
+  discountPercent?: number;
   notes?: string;
   items: SaleItemPayload[];
 }
@@ -559,10 +568,26 @@ export interface RecordSaleResponse {
   result: {
     saleId: string;
     saleNo: string;
+    invoiceNo: string | null;
     customerName: string;
     totalAmount: string;
     itemsCount: number;
   };
+}
+
+export interface SaleTotals {
+  linesSubtotal: string;
+  discountAmount: string;
+  netTotal: string;
+  cardFeeAmount: string;
+  grandTotal: string;
+}
+
+export interface SaleRejectionRecord {
+  id?: string;
+  remark: string;
+  rejectedBy?: string | null;
+  rejectedAt: string;
 }
 
 export type InventoryRequestKind = 'requisition' | 'return' | 'sale';
@@ -571,6 +596,11 @@ export interface InventoryRequestRecord {
   id: string;
   kind: InventoryRequestKind;
   docNo: string;
+  invoiceNo?: string | null;
+  companyId?: string | null;
+  companyName?: string | null;
+  companyCode?: string | null;
+  createdBy?: string | null;
   actorName: string;
   borrowerName?: string | null;
   returnerName?: string | null;
@@ -580,6 +610,12 @@ export interface InventoryRequestRecord {
   customerTaxId?: string | null;
   customerAddress?: string | null;
   paymentMethod?: string | null;
+  creditDays?: number | null;
+  dueAt?: string | null;
+  dueDate?: string | null;
+  discountPercent?: string | null;
+  totals?: SaleTotals | null;
+  deliveredAt?: string | null;
   note?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'expired' | string;
   createdAt: string;
@@ -589,6 +625,7 @@ export interface InventoryRequestRecord {
   reviewedByName: string | null;
   reviewedAt: string | null;
   evidenceImagePath: string | null;
+  rejections?: SaleRejectionRecord[];
 }
 
 export interface InventoryRequestLineItem {
@@ -596,10 +633,17 @@ export interface InventoryRequestLineItem {
   partId: string;
   partName: string;
   partNo: string;
+  unitName?: string | null;
   quantity: string;
   condition?: string | null;
   remark?: string | null;
   unitPriceSnapshot?: string | null;
+  originalPrice?: string | null;
+  soldPrice?: string | null;
+  discountPercent?: string | null;
+  lineTotal?: string | null;
+  lineDiscountAmount?: string | null;
+  lineNet?: string | null;
 }
 
 export interface InventoryRequestDetail extends InventoryRequestRecord {
@@ -746,6 +790,61 @@ export interface UpdateSupplierPayload {
   bankAccounts?: SupplierBankAccount[];
   brandIds?: string[];
 }
+
+export interface CrmClientLookupItem {
+  id: string;
+  name: string;
+  companyName: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  taxId?: string | null;
+}
+
+export interface VesselLookupItem {
+  id: string;
+  name: string;
+  vesselAbbreviation: string | null;
+}
+
+// Deposit / Installment Payments (max 5 rounds — scaffolded for upcoming /inventory/sales/:id/payments API)
+export type SalePaymentStatus = 'unpaid' | 'partially_paid' | 'paid' | 'overdue';
+
+export interface SalePaymentRecord {
+  id: string;
+  saleId: string;
+  roundNo: number;
+  amount: string;
+  paymentMethod: 'cash' | 'transfer' | 'credit';
+  cardFeeAmount: string;
+  amountReceived: string;
+  paidAt: string;
+  reference: string | null;
+  note: string | null;
+  receivedByName: string | null;
+  reversesPaymentId?: string | null;
+}
+
+export interface RecordSalePaymentPayload {
+  amount: number;
+  paymentMethod: 'cash' | 'transfer' | 'credit';
+  paidAt?: string;
+  reference?: string;
+  note?: string;
+}
+
+export interface SalePaymentSummary {
+  invoiceTotal: string;
+  paidTotal: string;
+  balanceDue: string;
+  paymentStatus: SalePaymentStatus;
+  roundsUsed: number;
+  maxRounds: number;
+  payments: SalePaymentRecord[];
+}
+
 
 
 

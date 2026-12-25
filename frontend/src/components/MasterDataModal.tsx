@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { CustomSelect } from './ui/CustomSelect';
 import type {
   InventoryBrandItem,
   InventoryCategoryItem,
@@ -1285,17 +1286,18 @@ export const MasterDataModal: React.FC<MasterDataModalProps> = ({
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                       {isEn ? 'Status' : 'สถานะ'}
                     </label>
-                    <select
+                    <CustomSelect
+                      size="sm"
                       value={supplierForm.status}
-                      onChange={(e) =>
-                        setSupplierForm({ ...supplierForm, status: e.target.value as 'active' | 'inactive' })
+                      onChange={(val) =>
+                        setSupplierForm({ ...supplierForm, status: val as 'active' | 'inactive' })
                       }
                       disabled={saving}
-                      className="w-full h-9 px-3 text-xs bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                    >
-                      <option value="active">{isEn ? 'Active' : 'เปิดใช้งาน'}</option>
-                      <option value="inactive">{isEn ? 'Inactive' : 'ปิดใช้งาน'}</option>
-                    </select>
+                      options={[
+                        { value: 'active', label: isEn ? 'Active' : 'เปิดใช้งาน', badge: 'ON', badgeTone: 'emerald' },
+                        { value: 'inactive', label: isEn ? 'Inactive' : 'ปิดใช้งาน', badge: 'OFF', badgeTone: 'slate' },
+                      ]}
+                    />
                   </div>
                 )}
                 <div className="sm:col-span-2">

@@ -9,8 +9,15 @@ import type {
   InventoryRequestRecord,
   InventoryRequestDetail,
   StockReservationRecord,
+  InventoryCompanyItem,
+  Product,
+  SalePaymentRecord,
+  RecordSalePaymentPayload,
 } from '../types';
 import { AuthImage } from '../components/ImageUploadField';
+import { SaleStockModal } from '../components/SaleStockModal';
+import { RecordPaymentModal } from '../components/RecordPaymentModal';
+import { openSaleInvoicePdfPreview } from '../lib/invoicePdf';
 import FilterToolbar, {
   type FilterChip,
 } from '@/components/ui/filter-toolbar';
@@ -28,7 +35,25 @@ import {
   Eye,
   AlertCircle,
   X,
+  Plus,
+  Pencil,
+  Truck,
+  Printer,
+  Coins,
 } from 'lucide-react';
+
+const IS_DEV_MODE = import.meta.env.DEV;
+const DEV_PAYMENTS_STORAGE_KEY = 'cirrus_dev_demo_sale_payments_v1';
+
+function loadDevDemoPayments(): Record<string, SalePaymentRecord[]> {
+  if (!IS_DEV_MODE) return {};
+  try {
+    const raw = window.localStorage.getItem(DEV_PAYMENTS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, SalePaymentRecord[]>) : {};
+  } catch {
+    return {};
+  }
+}
 
 interface RequestsPageProps {
   initialStatus?: string;
@@ -49,6 +74,8 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
   const isEn = language === 'en';
   const canApproveRequests =
     hasPermission('requisitions.approve') || hasPermission('inventory.approve') || isAdmin;
+  const canCreateSale = hasPermission('requisitions.create') || isAdmin;
+  const canDeliverSale = hasPermission('requisitions.approve') || isAdmin;
 
   const [activeTab, setActiveTab] = useState<PageTab>('requisition');
   const [statusFilter, setStatusFilter] = useState<string>(initialStatus);
@@ -67,7 +94,23 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
 
   const [selectedDetail, setSelectedDetail] = useState<InventoryRequestDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
-  const [actionLoading, setActionLoading] = useState<'approve' | 'reject' | null>(null);
+  const [actionLoading, setActionLoading] = useState<'approve' | 'reject' | 'deliver' | 'pdf' | 'edit' | null>(null);
+
+  // Reject Remark dialog (for sales)
+  const [rejectSaleTarget, setRejectSaleTarget] = useState<InventoryRequestRecord | null>(null);
+  const [rejectRemark, setRejectRemark] = useState<string>('');
+
+  // Create / Edit & Resubmit Sale modal
+  const [saleModalOpen, setSaleModalOpen] = useState<boolean>(false);
+  const [editingSale, setEditingSale] = useState<InventoryRequestDetail | null>(null);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [companiesCache, setCompaniesCache] = useState<InventoryCompanyItem[]>([]);
+ 
+  // DEV-only Deposit payment prototype state (stripped in production builds)
+  const [devPaymentsMap, setDevPaymentsMap] = useState<Record<string, SalePaymentRecord[]>>(() =>
+    loadDevDemoPayments(),
+  );
+  const [devPaymentTarget, setDevPaymentTarget] = useState<InventoryRequestRecord | null>(null);
 
   const loadReqIdRef = useRef(0);
   const detailReqIdRef = useRef(0);
@@ -142,8 +185,8 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
         err instanceof Error
           ? err.message
           : isEn
-          ? 'Failed to load requests'
-          : 'โหลดรายการคำขอไม่สำเร็จ',
+            ? 'Failed to load requests'
+            : 'โหลดรายการคำขอไม่สำเร็จ',
       );
     } finally {
       if (loadReqIdRef.current === reqId) {
@@ -159,6 +202,27 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     void loadData();
   }, [loadData]);
 
+  const ensureProductsLoaded = useCallback(async () => {
+    if (allProducts.length > 0) return;
+    try {
+      const res = await api.searchProducts({ status: 'active', limit: 500 });
+      setAllProducts(res.items || []);
+    } catch (err) {
+      console.error('Failed to load products for sale modal', err);
+    }
+  }, [allProducts.length]);
+
+  const ensureCompaniesLoaded = useCallback(async (): Promise<InventoryCompanyItem[]> => {
+    if (companiesCache.length > 0) return companiesCache;
+    try {
+      const meta = await api.getInventoryMeta();
+      setCompaniesCache(meta.companies || []);
+      return meta.companies || [];
+    } catch {
+      return [];
+    }
+  }, [companiesCache]);
+
   const closeDetailModal = useCallback(() => {
     if (actionLoading !== null) return;
     detailReqIdRef.current += 1;
@@ -170,13 +234,13 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
   useEffect(() => {
     if (!loadingDetail && !selectedDetail) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !rejectSaleTarget) {
         closeDetailModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [loadingDetail, selectedDetail, closeDetailModal]);
+  }, [loadingDetail, selectedDetail, rejectSaleTarget, closeDetailModal]);
 
   const handleViewDetail = async (rec: InventoryRequestRecord) => {
     const reqId = ++detailReqIdRef.current;
@@ -196,7 +260,12 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     }
   };
 
-  const handleAction = async (kind: InventoryRequestKind, id: string, action: 'approve' | 'reject') => {
+  const handleAction = async (
+    kind: InventoryRequestKind,
+    id: string,
+    action: 'approve' | 'reject',
+    remark?: string,
+  ) => {
     if (actionLoading) return;
     setActionLoading(action);
     setError(null);
@@ -204,7 +273,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
       if (action === 'approve') {
         await api.approveInventoryRequest(kind, id);
       } else {
-        await api.rejectInventoryRequest(kind, id);
+        await api.rejectInventoryRequest(kind, id, remark);
       }
       showToast({
         type: action === 'approve' ? 'success' : 'info',
@@ -223,6 +292,100 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
       onStatusChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : isEn ? 'Action failed' : 'ดำเนินการไม่สำเร็จ');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleConfirmRejectSale = async () => {
+    if (!rejectSaleTarget || !rejectRemark.trim() || actionLoading) return;
+    const target = rejectSaleTarget;
+    const reason = rejectRemark.trim();
+    setRejectSaleTarget(null);
+    setRejectRemark('');
+    await handleAction('sale', target.id, 'reject', reason);
+  };
+
+  const handleDeliverSale = async (id: string) => {
+    if (actionLoading) return;
+    setActionLoading('deliver');
+    setError(null);
+    try {
+      await api.deliverSale(id);
+      showToast({
+        type: 'success',
+        title: isEn ? 'Sale marked as delivered' : 'ยืนยันนำส่งสินค้าเรียบร้อยแล้ว',
+      });
+      await loadData();
+      if (selectedDetailIdRef.current === id) {
+        const refreshed = await api.getInventoryRequestDetail('sale', id);
+        if (selectedDetailIdRef.current === id) {
+          setSelectedDetail(refreshed);
+        }
+      }
+      onStatusChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : isEn ? 'Delivery update failed' : 'บันทึกนำส่งไม่สำเร็จ');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleOpenCreateSale = async () => {
+    await ensureProductsLoaded();
+    setEditingSale(null);
+    setSaleModalOpen(true);
+  };
+
+  const handleOpenEditResubmitSale = async (rec: InventoryRequestRecord | InventoryRequestDetail) => {
+    if (actionLoading) return;
+    setActionLoading('edit');
+    setError(null);
+    try {
+      const [detail] = await Promise.all([
+        'lines' in rec && Array.isArray(rec.lines)
+          ? Promise.resolve(rec)
+          : api.getInventoryRequestDetail('sale', rec.id),
+        ensureProductsLoaded(),
+      ]);
+      setSelectedDetail(null);
+      setEditingSale(detail);
+      setSaleModalOpen(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn ? 'Failed to load sale for editing' : 'โหลดข้อมูลใบขายเพื่อแก้ไขไม่สำเร็จ',
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handlePrintSalePdf = async (rec: InventoryRequestRecord | InventoryRequestDetail) => {
+    if (actionLoading) return;
+    setActionLoading('pdf');
+    setError(null);
+    try {
+      const [detail, companies] = await Promise.all([
+        'lines' in rec && Array.isArray(rec.lines)
+          ? Promise.resolve(rec)
+          : api.getInventoryRequestDetail('sale', rec.id),
+        ensureCompaniesLoaded(),
+      ]);
+      const matchedComp = detail.companyId
+        ? companies.find((c) => c.id === detail.companyId) || null
+        : null;
+      const devPaid = IS_DEV_MODE
+        ? (devPaymentsMap[detail.id] || []).reduce((sum, p) => sum + Number(p.amount || 0), 0)
+        : 0;
+      openSaleInvoicePdfPreview(detail, matchedComp, devPaid > 0 ? { depositPaid: devPaid } : undefined);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn ? 'Failed to open invoice PDF preview' : 'เปิดตัวอย่าง PDF ไม่สำเร็จ',
+      );
     } finally {
       setActionLoading(null);
     }
@@ -298,9 +461,11 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     if (!qLower) return true;
     return (
       r.docNo.toLowerCase().includes(qLower) ||
+      (r.invoiceNo && r.invoiceNo.toLowerCase().includes(qLower)) ||
       r.actorName.toLowerCase().includes(qLower) ||
       (r.customerName && r.customerName.toLowerCase().includes(qLower)) ||
-      (r.vesselName && r.vesselName.toLowerCase().includes(qLower))
+      (r.vesselName && r.vesselName.toLowerCase().includes(qLower)) ||
+      (r.companyName && r.companyName.toLowerCase().includes(qLower))
     );
   });
 
@@ -328,8 +493,8 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
     },
     {
       id: 'sale',
-      label: isEn ? 'Sales' : 'คำขอขายสินค้า',
-      icon: <ShoppingBag className="w-4 h-4 text-blue-600" />,
+      label: isEn ? 'Sales / Invoices' : 'คำขอขาย / ใบแจ้งหนี้',
+      icon: <ShoppingBag className="w-4 h-4 text-sky-600" />,
       badge: pendingCounts.sale,
     },
     {
@@ -338,6 +503,15 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
       icon: <Lock className="w-4 h-4 text-amber-600" />,
     },
   ];
+
+  const formatDateDisplay = (raw?: string | null): string => {
+    if (!raw) return '-';
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw;
+    return d.toLocaleDateString(locale);
+  };
 
   return (
     <div className="space-y-6 pb-8 animate-fadeIn">
@@ -354,22 +528,41 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
               : 'ตรวจสอบ อนุมัติ หรือปฏิเสธคำขอเบิกอะไหล่ (รวมคำขอจากระบบซ่อมเรือ) พร้อมติดตามรายการจองสต็อกแบบเรียลไทม์'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          disabled={loading}
-          className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-600 text-xs sm:text-sm font-medium shadow-sm transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>{isEn ? 'Refresh' : 'รีเฟรช'}</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {activeTab === 'sale' && canCreateSale && (
+            <button
+              type="button"
+              onClick={() => void handleOpenCreateSale()}
+              className="px-3.5 py-2 rounded-lg bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isEn ? 'New Sale / Invoice' : 'สร้างใบขาย / ใบแจ้งหนี้'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-600 text-xs sm:text-sm font-medium shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>{isEn ? 'Refresh' : 'รีเฟรช'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Error */}
       {error && (
         <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs sm:text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-          <span>{error}</span>
+          <span className="flex-1">{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="text-rose-400 hover:text-rose-700 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -413,7 +606,9 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
               placeholder={
                 activeTab === 'reservations'
                   ? isEn ? 'Search part name, code, or lot...' : 'ค้นหาชื่อสินค้า, รหัส, หรือเลข Lot...'
-                  : isEn ? 'Search doc no, requester, customer...' : 'ค้นหาเลขเอกสาร, ผู้ขอเบิก, ลูกค้า...'
+                  : activeTab === 'sale'
+                    ? isEn ? 'Search invoice no (IJ...), customer, vessel...' : 'ค้นหาเลขใบแจ้งหนี้ (IJ...), ลูกค้า, ชื่อเรือ...'
+                    : isEn ? 'Search doc no, requester, customer...' : 'ค้นหาเลขเอกสาร, ผู้ขอเบิก, ลูกค้า...'
               }
               className="w-full h-9 pl-9 pr-8 text-xs sm:text-sm bg-white border border-slate-200/90 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
             />
@@ -586,8 +781,8 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           {r.sourceType === 'sale'
                             ? isEn ? 'Sale' : 'ใบขาย'
                             : r.sourceType === 'adjustment'
-                            ? isEn ? 'Adjustment' : 'ปรับยอดสต็อก'
-                            : isEn ? 'Requisition' : 'ใบขอเบิก'}
+                              ? isEn ? 'Adjustment' : 'ปรับยอดสต็อก'
+                              : isEn ? 'Requisition' : 'ใบขอเบิก'}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-amber-700 tabular-nums">
@@ -606,12 +801,19 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50/90 border-b border-slate-200/80 uppercase font-semibold text-slate-500">
                 <tr>
-                  <th className="px-5 py-3">{isEn ? 'Doc No.' : 'เลขเอกสาร'}</th>
+                  <th className="px-5 py-3">
+                    {activeTab === 'sale'
+                      ? isEn ? 'Invoice / Doc No.' : 'เลขใบแจ้งหนี้ / เอกสาร'
+                      : isEn ? 'Doc No.' : 'เลขเอกสาร'}
+                  </th>
                   <th className="px-4 py-3">
                     {activeTab === 'sale'
                       ? isEn ? 'Customer / Vessel' : 'ลูกค้า / ชื่อเรือ'
                       : isEn ? 'Requester' : 'ผู้ทำรายการ'}
                   </th>
+                  {activeTab === 'sale' && (
+                    <th className="px-4 py-3 text-right">{isEn ? 'Grand Total' : 'ยอดสุทธิ'}</th>
+                  )}
                   <th className="px-4 py-3">{isEn ? 'Created At' : 'วันที่สร้าง'}</th>
                   <th className="px-4 py-3 text-center">{isEn ? 'Status' : 'สถานะ'}</th>
                   <th className="px-4 py-3">{isEn ? 'Reviewed By' : 'ผู้อนุมัติ / ตรวจสอบ'}</th>
@@ -621,20 +823,21 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                    <td colSpan={activeTab === 'sale' ? 7 : 6} className="px-5 py-10 text-center text-slate-400">
                       <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
                       {isEn ? 'Loading requests...' : 'กำลังโหลดรายการคำขอ...'}
                     </td>
                   </tr>
                 ) : filteredRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
+                    <td colSpan={activeTab === 'sale' ? 7 : 6} className="px-5 py-12 text-center text-slate-400">
                       {isEn ? 'No requests found' : 'ไม่พบรายการคำขอในสถานะนี้'}
                     </td>
                   </tr>
                 ) : (
                   filteredRequests.map((rec) => {
                     const isSelected = selectedDetail?.id === rec.id;
+                    const expired = isRequestExpired(rec);
                     return (
                       <tr
                         key={rec.id}
@@ -642,8 +845,20 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           isSelected ? 'bg-sky-50/60 border-l-2 border-l-sky-600' : ''
                         }`}
                       >
-                        <td className="px-5 py-3 font-mono font-bold text-slate-800 whitespace-nowrap">
-                          {rec.docNo}
+                        <td className="px-5 py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            {rec.kind === 'sale' && rec.companyCode && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/80 font-mono font-bold text-[10px]">
+                                {rec.companyCode}
+                              </span>
+                            )}
+                            <span className="font-mono font-bold text-slate-800">{rec.docNo}</span>
+                          </div>
+                          {rec.kind === 'sale' && rec.companyName && (
+                            <div className="text-[11px] text-slate-400 truncate max-w-[200px]">
+                              {rec.companyName}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-semibold text-slate-800">
@@ -653,6 +868,13 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                             <div className="text-[11px] text-slate-400">{rec.vesselName}</div>
                           )}
                         </td>
+                        {activeTab === 'sale' && (
+                          <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                            {rec.totals
+                              ? `฿${Number(rec.totals.grandTotal).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                              : '-'}
+                          </td>
+                        )}
                         <td className="px-4 py-3 font-mono text-slate-500 tabular-nums whitespace-nowrap">
                           <div>
                             {new Date(rec.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}
@@ -660,20 +882,25 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           {activeTab === 'requisition' && rec.expectedReturnDate && (
                             <div className="text-[11px] text-sky-600 font-sans mt-0.5">
                               {isEn ? 'Due:' : 'กำหนดคืน:'}{' '}
-                              <span className="font-mono">
-                                {(() => {
-                                  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rec.expectedReturnDate.trim());
-                                  const d = m
-                                    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-                                    : new Date(rec.expectedReturnDate);
-                                  return d.toLocaleDateString(locale);
-                                })()}
-                              </span>
+                              <span className="font-mono">{formatDateDisplay(rec.expectedReturnDate)}</span>
                             </div>
                           )}
+                          {activeTab === 'sale' && rec.creditDays && rec.creditDays > 0 ? (
+                            <div className="text-[11px] text-sky-600 font-sans mt-0.5">
+                              {isEn ? `Credit ${rec.creditDays}d` : `เครดิต ${rec.creditDays} วัน`}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
-                          {renderStatusBadge(isRequestExpired(rec) ? 'expired' : rec.status)}
+                          <div className="inline-flex flex-col items-center gap-1">
+                            {renderStatusBadge(expired ? 'expired' : rec.status)}
+                            {rec.kind === 'sale' && rec.deliveredAt && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                                <Truck className="w-2.5 h-2.5" />
+                                <span>{isEn ? 'Delivered' : 'นำส่งแล้ว'}</span>
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                           {rec.reviewedByName || '-'}
@@ -688,7 +915,21 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                               <Eye className="w-3.5 h-3.5" />
                               <span>{isEn ? 'View' : 'ดูรายการ'}</span>
                             </button>
-                            {canApproveRequests && rec.status === 'pending' && !isRequestExpired(rec) && (
+
+                            {rec.kind === 'sale' && (
+                              <button
+                                type="button"
+                                disabled={actionLoading !== null}
+                                onClick={() => void handlePrintSalePdf(rec)}
+                                title={isEn ? 'Preview / Print PDF' : 'ดูตัวอย่าง / พิมพ์ PDF'}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-200 text-slate-700 hover:text-sky-700 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>PDF</span>
+                              </button>
+                            )}
+
+                            {canApproveRequests && rec.status === 'pending' && !expired && (
                               <>
                                 <button
                                   type="button"
@@ -702,13 +943,81 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                                 <button
                                   type="button"
                                   disabled={actionLoading !== null}
-                                  onClick={() => void handleAction(rec.kind, rec.id, 'reject')}
+                                  onClick={() => {
+                                    if (rec.kind === 'sale') {
+                                      setRejectSaleTarget(rec);
+                                      setRejectRemark('');
+                                    } else {
+                                      void handleAction(rec.kind, rec.id, 'reject');
+                                    }
+                                  }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
                                 >
                                   <XCircle className="w-3.5 h-3.5" />
                                   <span>{isEn ? 'Reject' : 'ปฏิเสธ'}</span>
                                 </button>
                               </>
+                            )}
+
+                            {rec.kind === 'sale' && rec.status === 'rejected' && canCreateSale && (
+                              <button
+                                type="button"
+                                disabled={actionLoading !== null}
+                                onClick={() => void handleOpenEditResubmitSale(rec)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>{isEn ? 'Edit & Resubmit' : 'แก้ไขส่งใหม่'}</span>
+                              </button>
+                            )}
+
+                            {IS_DEV_MODE && rec.kind === 'sale' && rec.status === 'approved' && (() => {
+                              const devPays = devPaymentsMap[rec.id] || [];
+                              const devPaidSum = devPays.reduce((s, p) => s + Number(p.amount || 0), 0);
+                              const invTotal = Number(rec.totals?.grandTotal ?? 0);
+                              const isDevPaidFull = invTotal > 0 && devPaidSum >= invTotal - 0.005;
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={actionLoading !== null}
+                                  onClick={() => setDevPaymentTarget(rec)}
+                                  title={
+                                    isDevPaidFull
+                                      ? isEn ? 'Paid in full — click to view payment history' : 'ชำระครบแล้ว — คลิกเพื่อดูประวัติการรับเงิน'
+                                      : isEn ? 'DEV-only Deposit Payment Test' : 'ทดสอบรับชำระเงิน / Deposit (เฉพาะเครื่อง Local)'
+                                  }
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-semibold text-[11px] cursor-pointer disabled:opacity-50 ${
+                                    isDevPaidFull
+                                      ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                                      : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                                  }`}
+                                >
+                                  {isDevPaidFull ? (
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Coins className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>
+                                    {isDevPaidFull
+                                      ? isEn
+                                        ? `Paid (${devPays.length})`
+                                        : `ชำระครบแล้ว (${devPays.length} รอบ)`
+                                      : `${isEn ? 'Deposit (Dev)' : 'รับชำระ (Dev)'}${devPays.length > 0 ? ` (${devPays.length}/5)` : ''}`}
+                                  </span>
+                                </button>
+                              );
+                            })()}
+
+                            {rec.kind === 'sale' && rec.status === 'approved' && !rec.deliveredAt && canDeliverSale && (
+                              <button
+                                type="button"
+                                disabled={actionLoading !== null}
+                                onClick={() => void handleDeliverSale(rec.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                              >
+                                <Truck className="w-3.5 h-3.5" />
+                                <span>{isEn ? 'Mark Delivered' : 'ยืนยันนำส่ง'}</span>
+                              </button>
                             )}
                           </div>
                         </td>
@@ -732,17 +1041,29 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
             }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-2xl overflow-hidden flex flex-col max-h-[88vh] animate-scale-up">
-              <div className="h-0.5 w-full bg-sky-600 shrink-0" />
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 ring-1 ring-slate-900/5 w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh] animate-scale-up">
+              <div className="h-0.5 w-full bg-[#0B192C] shrink-0" />
 
               {/* Modal Header */}
               <div className="px-5 py-4 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
                   <span className="font-mono font-bold text-sm sm:text-base text-slate-900 truncate">
                     {selectedDetail?.docNo || (isEn ? 'Loading...' : 'กำลังโหลด...')}
                   </span>
                   {selectedDetail &&
                     renderStatusBadge(isRequestExpired(selectedDetail) ? 'expired' : selectedDetail.status)}
+                  {selectedDetail?.kind === 'sale' && selectedDetail.deliveredAt && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                      <Truck className="w-3 h-3" />
+                      <span>
+                        {isEn ? 'Delivered' : 'นำส่งแล้ว'}{' '}
+                        {new Date(selectedDetail.deliveredAt).toLocaleString(locale, {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -778,13 +1099,51 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                         </button>
                       </div>
                     )}
+
+                    {/* Rejection History Banner (Sales) */}
+                    {selectedDetail.kind === 'sale' &&
+                      selectedDetail.rejections &&
+                      selectedDetail.rejections.length > 0 && (
+                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1.5">
+                          <div className="font-bold flex items-center justify-between gap-2">
+                            <span>
+                              {isEn ? 'Rejection Reason / History:' : 'เหตุผลที่ถูกปฏิเสธ / ประวัติการส่งกลับ:'}
+                            </span>
+                            <span className="text-[10px] font-mono text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full">
+                              {selectedDetail.rejections.length} {isEn ? 'round(s)' : 'ครั้ง'}
+                            </span>
+                          </div>
+                          <ul className="space-y-1">
+                            {selectedDetail.rejections.map((rj, idx) => (
+                              <li key={rj.id || idx} className="flex items-start justify-between gap-2 text-amber-800">
+                                <span>• {rj.remark}</span>
+                                {rj.rejectedAt && (
+                                  <span className="font-mono text-[10px] text-amber-700/80 whitespace-nowrap">
+                                    {new Date(rj.rejectedAt).toLocaleString(locale, {
+                                      dateStyle: 'short',
+                                      timeStyle: 'short',
+                                    })}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
                     <div
                       className={`grid grid-cols-1 ${
                         selectedDetail.kind === 'requisition' ? 'sm:grid-cols-2 md:grid-cols-4' : 'sm:grid-cols-3'
                       } gap-3 text-xs bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70`}
                     >
+                      {selectedDetail.kind === 'sale' && selectedDetail.companyName && (
+                        <div className="sm:col-span-2">
+                          <span className="text-slate-500">{isEn ? 'Issuing Company:' : 'บริษัทผู้ออกใบแจ้งหนี้:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.companyName}</div>
+                        </div>
+                      )}
                       <div>
-                        <span className="text-slate-500">{isEn ? 'Requester / Actor:' : 'ผู้ทำรายการ:'}</span>
+                        <span className="text-slate-500">{isEn ? 'Requester / Issuer:' : 'ผู้ทำรายการ / ผู้ออกใบ:'}</span>
                         <div className="font-semibold text-slate-800 mt-0.5">{selectedDetail.actorName}</div>
                       </div>
                       <div>
@@ -799,19 +1158,12 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           {selectedDetail.expiresAt ? new Date(selectedDetail.expiresAt).toLocaleString(locale) : '-'}
                         </div>
                       </div>
+
                       {selectedDetail.kind === 'requisition' && (
                         <div>
                           <span className="text-slate-500">{isEn ? 'Expected Return:' : 'กำหนดคืน:'}</span>
                           <div className="font-mono font-semibold text-slate-800 mt-0.5">
-                            {selectedDetail.expectedReturnDate
-                              ? (() => {
-                                  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedDetail.expectedReturnDate.trim());
-                                  const d = m
-                                    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-                                    : new Date(selectedDetail.expectedReturnDate);
-                                  return d.toLocaleDateString(locale);
-                                })()
-                              : '-'}
+                            {formatDateDisplay(selectedDetail.expectedReturnDate)}
                           </div>
                         </div>
                       )}
@@ -831,16 +1183,11 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                         <div>
                           <span className="text-slate-500">{isEn ? 'Actual Return:' : 'วันที่คืนจริง:'}</span>
                           <div className="font-mono font-semibold text-slate-800 mt-0.5">
-                            {(() => {
-                              const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedDetail.actualReturnDate.trim());
-                              const d = m
-                                ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-                                : new Date(selectedDetail.actualReturnDate);
-                              return d.toLocaleDateString(locale);
-                            })()}
+                            {formatDateDisplay(selectedDetail.actualReturnDate)}
                           </div>
                         </div>
                       )}
+
                       {selectedDetail.kind === 'sale' && selectedDetail.customerName && (
                         <div>
                           <span className="text-slate-500">{isEn ? 'Customer:' : 'ลูกค้า:'}</span>
@@ -861,8 +1208,24 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                       )}
                       {selectedDetail.kind === 'sale' && selectedDetail.paymentMethod && (
                         <div>
-                          <span className="text-slate-500">{isEn ? 'Payment:' : 'การชำระเงิน:'}</span>
-                          <div className="font-semibold text-slate-800 mt-0.5 uppercase">{selectedDetail.paymentMethod}</div>
+                          <span className="text-slate-500">{isEn ? 'Payment Method:' : 'วิธีชำระเงิน:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">
+                            {selectedDetail.paymentMethod === 'cash'
+                              ? isEn ? 'Cash' : 'เงินสด'
+                              : selectedDetail.paymentMethod === 'transfer'
+                                ? isEn ? 'Bank Transfer' : 'โอนเงิน'
+                                : isEn ? 'Credit Card (+3%)' : 'บัตรเครดิต (+3%)'}
+                          </div>
+                        </div>
+                      )}
+                      {selectedDetail.kind === 'sale' && (
+                        <div>
+                          <span className="text-slate-500">{isEn ? 'Payment Term:' : 'เงื่อนไขชำระ:'}</span>
+                          <div className="font-semibold text-slate-800 mt-0.5">
+                            {selectedDetail.creditDays && selectedDetail.creditDays > 0
+                              ? `${isEn ? 'Credit' : 'เครดิต'} ${selectedDetail.creditDays} ${isEn ? 'days' : 'วัน'} (${formatDateDisplay(selectedDetail.dueDate || selectedDetail.dueAt)})`
+                              : isEn ? 'Immediate Payment' : 'ชำระทันที'}
+                          </div>
                         </div>
                       )}
                       {selectedDetail.kind === 'sale' && selectedDetail.customerTaxId && (
@@ -880,7 +1243,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                       {selectedDetail.note && (
                         <div className="sm:col-span-full pt-2 border-t border-slate-200/70">
                           <span className="text-slate-500">{isEn ? 'Note / Reason:' : 'หมายเหตุ / เหตุผล:'}</span>
-                          <div className="font-medium text-slate-800 mt-0.5">{selectedDetail.note}</div>
+                          <div className="font-medium text-slate-800 mt-0.5 whitespace-pre-line">{selectedDetail.note}</div>
                         </div>
                       )}
                     </div>
@@ -914,66 +1277,134 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                             <th className="px-4 py-2.5">#</th>
                             <th className="px-4 py-2.5">{isEn ? 'Item' : 'รายการสินค้า'}</th>
                             <th className="px-4 py-2.5 text-right">{isEn ? 'Quantity' : 'จำนวน'}</th>
-                            <th className="px-4 py-2.5 text-right">{isEn ? 'Unit Price' : 'ราคาต่อหน่วย'}</th>
+                            <th className="px-4 py-2.5 text-right">{isEn ? 'Unit Price' : 'ราคา/หน่วย'}</th>
+                            {selectedDetail.kind === 'sale' && (
+                              <>
+                                <th className="px-4 py-2.5 text-right">{isEn ? 'Disc %' : 'ส่วนลด'}</th>
+                                <th className="px-4 py-2.5 text-right">{isEn ? 'Net' : 'รวมสุทธิ'}</th>
+                              </>
+                            )}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {selectedDetail.lines.map((line, i) => (
-                            <tr key={line.id}>
-                              <td className="px-4 py-2.5 font-mono text-slate-400">{i + 1}</td>
-                              <td className="px-4 py-2.5">
-                                <div className="font-semibold text-slate-800 flex items-center gap-1.5 flex-wrap">
-                                  <span>{line.partName}</span>
-                                  {selectedDetail.kind === 'return' && line.condition && (
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
-                                        line.condition === 'good'
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          {selectedDetail.lines.map((line, i) => {
+                            const unitP = Number(line.soldPrice ?? line.unitPriceSnapshot ?? 0);
+                            const discP = Number(line.discountPercent ?? 0);
+                            const netP =
+                              line.lineNet !== undefined && line.lineNet !== null
+                                ? Number(line.lineNet)
+                                : Number(line.quantity) * unitP * (1 - discP / 100);
+                            return (
+                              <tr key={line.id}>
+                                <td className="px-4 py-2.5 font-mono text-slate-400">{i + 1}</td>
+                                <td className="px-4 py-2.5">
+                                  <div className="font-semibold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                    <span>{line.partName}</span>
+                                    {selectedDetail.kind === 'return' && line.condition && (
+                                      <span
+                                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                          line.condition === 'good'
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : line.condition === 'damaged'
+                                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                                        }`}
+                                      >
+                                        {line.condition === 'good'
+                                          ? isEn ? 'Good' : 'สภาพดี'
                                           : line.condition === 'damaged'
-                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                            : 'bg-rose-50 text-rose-700 border-rose-200'
-                                      }`}
-                                    >
-                                      {line.condition === 'good'
-                                        ? isEn ? 'Good' : 'สภาพดี'
-                                        : line.condition === 'damaged'
-                                          ? isEn ? 'Damaged' : 'ชำรุด'
-                                          : isEn ? 'Lost' : 'สูญหาย'}
-                                    </span>
+                                            ? isEn ? 'Damaged' : 'ชำรุด'
+                                            : isEn ? 'Lost' : 'สูญหาย'}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="font-mono text-[11px] text-slate-400">{line.partNo}</div>
+                                  {line.remark && (
+                                    line.remark.includes('[AUTO-WITHHELD]') ? (
+                                      <div className="mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200/90 text-[11px] text-amber-900 leading-snug">
+                                        <span className="inline-block font-bold text-amber-800 mr-1">
+                                          {isEn ? '⚠ Stock Credit Withheld:' : '⚠ งดคืนยอดเข้าสต็อกอัตโนมัติ:'}
+                                        </span>
+                                        <span className="break-words">{line.remark}</span>
+                                      </div>
+                                    ) : (
+                                      <div className="mt-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/70 rounded-md px-2 py-1">
+                                        <span className="font-semibold text-slate-500 mr-1">
+                                          {isEn ? 'Remark:' : 'หมายเหตุ:'}
+                                        </span>
+                                        <span>{line.remark}</span>
+                                      </div>
+                                    )
                                   )}
-                                </div>
-                                <div className="font-mono text-[11px] text-slate-400">{line.partNo}</div>
-                                {line.remark && (
-                                  line.remark.includes('[AUTO-WITHHELD]') ? (
-                                    <div className="mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200/90 text-[11px] text-amber-900 leading-snug">
-                                      <span className="inline-block font-bold text-amber-800 mr-1">
-                                        {isEn ? '⚠ Stock Credit Withheld:' : '⚠ งดคืนยอดเข้าสต็อกอัตโนมัติ:'}
-                                      </span>
-                                      <span className="break-words">{line.remark}</span>
-                                    </div>
-                                  ) : (
-                                    <div className="mt-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/70 rounded-md px-2 py-1">
-                                      <span className="font-semibold text-slate-500 mr-1">
-                                        {isEn ? 'Remark:' : 'หมายเหตุ:'}
-                                      </span>
-                                      <span>{line.remark}</span>
-                                    </div>
-                                  )
+                                </td>
+                                <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
+                                  {line.quantity}
+                                </td>
+                                <td className="px-4 py-2.5 text-right font-mono text-slate-600 tabular-nums">
+                                  {line.soldPrice || line.unitPriceSnapshot
+                                    ? `฿${unitP.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                                    : '-'}
+                                </td>
+                                {selectedDetail.kind === 'sale' && (
+                                  <>
+                                    <td className="px-4 py-2.5 text-right font-mono text-slate-500 tabular-nums">
+                                      {discP > 0 ? `${discP}%` : '-'}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
+                                      ฿{netP.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    </td>
+                                  </>
                                 )}
-                              </td>
-                              <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
-                                {line.quantity}
-                              </td>
-                              <td className="px-4 py-2.5 text-right font-mono text-slate-600 tabular-nums">
-                                {line.unitPriceSnapshot
-                                  ? `฿${Number(line.unitPriceSnapshot).toLocaleString(locale, { minimumFractionDigits: 2 })}`
-                                  : '-'}
-                              </td>
-                            </tr>
-                          ))}
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
+
+                    {/* Sale Totals Breakdown */}
+                    {selectedDetail.kind === 'sale' && selectedDetail.totals && (
+                      <div className="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs text-slate-600">
+                          <span>{isEn ? 'Subtotal' : 'ยอดรวมสินค้า'}</span>
+                          <span className="font-mono tabular-nums">
+                            ฿{Number(selectedDetail.totals.linesSubtotal).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        {Number(selectedDetail.totals.discountAmount) > 0 && (
+                          <div className="flex items-center justify-between text-xs text-emerald-700">
+                            <span>
+                              {selectedDetail.discountPercent && Number(selectedDetail.discountPercent) > 0
+                                ? isEn
+                                  ? `Discount (${Number(selectedDetail.discountPercent)}%)`
+                                  : `หักส่วนลด (${Number(selectedDetail.discountPercent)}%)`
+                                : isEn
+                                  ? 'Discount'
+                                  : 'หักส่วนลด'}
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums">
+                              -฿{Number(selectedDetail.totals.discountAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                        )}
+                        {Number(selectedDetail.totals.cardFeeAmount) > 0 && (
+                          <div className="flex items-center justify-between text-xs text-sky-800">
+                            <span>{isEn ? 'Credit Card Fee (+3%)' : 'ค่าธรรมเนียมบัตรเครดิต (+3%)'}</span>
+                            <span className="font-mono font-semibold tabular-nums">
+                              +฿{Number(selectedDetail.totals.cardFeeAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                        )}
+                        <div className="pt-1.5 border-t border-sky-200/70 flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-800">
+                            {isEn ? 'Grand Total' : 'ยอดรวมสุทธิทั้งสิ้น'}
+                          </span>
+                          <span className="text-lg font-bold font-mono text-[#0B192C] tabular-nums">
+                            ฿{Number(selectedDetail.totals.grandTotal).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    )}
 
                     {selectedDetail.status === 'pending' && isRequestExpired(selectedDetail) && (
                       <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs">
@@ -993,7 +1424,7 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                   </div>
 
                   {/* Modal Footer */}
-                  <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-end gap-2.5 shrink-0">
+                  <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-end gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={closeDetailModal}
@@ -1003,6 +1434,47 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                       {isEn ? 'Close' : 'ปิดหน้าต่าง'}
                     </button>
 
+                    {selectedDetail.kind === 'sale' && (
+                      <button
+                        type="button"
+                        disabled={actionLoading !== null}
+                        onClick={() => void handlePrintSalePdf(selectedDetail)}
+                        className="px-4 py-2 rounded-xl bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Printer className="w-4 h-4" />
+                        <span>{isEn ? 'Print / PDF' : 'พิมพ์ / PDF'}</span>
+                      </button>
+                    )}
+
+                    {selectedDetail.kind === 'sale' &&
+                      selectedDetail.status === 'rejected' &&
+                      canCreateSale && (
+                        <button
+                          type="button"
+                          disabled={actionLoading !== null}
+                          onClick={() => void handleOpenEditResubmitSale(selectedDetail)}
+                          className="px-5 py-2 rounded-xl bg-[#0B192C] hover:bg-[#162D4C] text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Pencil className="w-4 h-4" />
+                          <span>{isEn ? 'Edit & Resubmit' : 'แก้ไขและส่งใหม่'}</span>
+                        </button>
+                      )}
+
+                    {selectedDetail.kind === 'sale' &&
+                      selectedDetail.status === 'approved' &&
+                      !selectedDetail.deliveredAt &&
+                      canDeliverSale && (
+                        <button
+                          type="button"
+                          disabled={actionLoading !== null}
+                          onClick={() => void handleDeliverSale(selectedDetail.id)}
+                          className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Truck className="w-4 h-4" />
+                          <span>{isEn ? 'Confirm Delivery' : 'ยืนยันนำส่งสินค้า'}</span>
+                        </button>
+                      )}
+
                     {canApproveRequests &&
                       selectedDetail.status === 'pending' &&
                       !isRequestExpired(selectedDetail) && (
@@ -1010,7 +1482,14 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                           <button
                             type="button"
                             disabled={actionLoading !== null}
-                            onClick={() => void handleAction(selectedDetail.kind, selectedDetail.id, 'reject')}
+                            onClick={() => {
+                              if (selectedDetail.kind === 'sale') {
+                                setRejectSaleTarget(selectedDetail);
+                                setRejectRemark('');
+                              } else {
+                                void handleAction(selectedDetail.kind, selectedDetail.id, 'reject');
+                              }
+                            }}
                             className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             {actionLoading === 'reject' ? (
@@ -1042,6 +1521,145 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
           </div>,
           document.body,
         )}
+
+      {/* Reject Sale Remark Dialog */}
+      {rejectSaleTarget &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !actionLoading) {
+                setRejectSaleTarget(null);
+              }
+            }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn"
+          >
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-md overflow-hidden animate-scale-up">
+              <div className="h-0.5 w-full bg-rose-600" />
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">
+                  {isEn
+                    ? `Reject Sale ${rejectSaleTarget.docNo}`
+                    : `ปฏิเสธคำขอขาย ${rejectSaleTarget.docNo}`}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setRejectSaleTarget(null)}
+                  disabled={actionLoading !== null}
+                  className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-5 space-y-3">
+                <p className="text-xs text-slate-600">
+                  {isEn
+                    ? 'Stock reservations will be released and staff can edit and resubmit this sale with your feedback.'
+                    : 'ระบบจะคืนยอดจองสต็อก และพนักงานสามารถกดแก้ไขแล้วส่งคำขอขายใหม่พร้อมดูเหตุผลนี้ได้'}
+                </p>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 block">
+                    {isEn ? 'Reason for rejection' : 'เหตุผลในการปฏิเสธ / สิ่งที่ต้องแก้ไข'}{' '}
+                    <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={rejectRemark}
+                    onChange={(e) => setRejectRemark(e.target.value)}
+                    placeholder={
+                      isEn
+                        ? 'e.g. Incorrect unit price or customer tax ID...'
+                        : 'เช่น ราคาขายไม่ถูกต้อง หรือเลขผู้เสียภาษีลูกค้าผิด...'
+                    }
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200/90 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800"
+                  />
+                </div>
+              </div>
+              <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectSaleTarget(null)}
+                  disabled={actionLoading !== null}
+                  className="px-4 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 rounded-xl cursor-pointer"
+                >
+                  {isEn ? 'Cancel' : 'ยกเลิก'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!rejectRemark.trim() || actionLoading !== null}
+                  onClick={() => void handleConfirmRejectSale()}
+                  className="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {isEn ? 'Confirm Reject' : 'ยืนยันปฏิเสธ'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* Create / Edit & Resubmit Sale Modal */}
+      <SaleStockModal
+        isOpen={saleModalOpen}
+        onClose={() => {
+          setSaleModalOpen(false);
+          setEditingSale(null);
+        }}
+        onSuccess={() => {
+          void loadData();
+          onStatusChanged?.();
+        }}
+        products={allProducts}
+        editingSale={editingSale}
+      />
+
+      {/* DEV-only Deposit Payment Prototype Modal (never rendered in production build) */}
+      {IS_DEV_MODE && devPaymentTarget && (
+        <RecordPaymentModal
+          isOpen={Boolean(devPaymentTarget)}
+          onClose={() => setDevPaymentTarget(null)}
+          invoiceNo={devPaymentTarget.docNo}
+          customerName={devPaymentTarget.customerName || devPaymentTarget.actorName}
+          invoiceTotal={Number(devPaymentTarget.totals?.grandTotal ?? 0)}
+          payments={devPaymentsMap[devPaymentTarget.id] || []}
+          onSubmitPayment={async (payload: RecordSalePaymentPayload) => {
+            const existing = devPaymentsMap[devPaymentTarget.id] || [];
+            const cardFee =
+              payload.paymentMethod === 'credit'
+                ? Math.round(payload.amount * 0.03 * 100) / 100
+                : 0;
+            const nextRec: SalePaymentRecord = {
+              id: `dev-pay-${Date.now()}`,
+              saleId: devPaymentTarget.id,
+              roundNo: existing.length + 1,
+              amount: payload.amount.toFixed(2),
+              paymentMethod: payload.paymentMethod,
+              cardFeeAmount: cardFee.toFixed(2),
+              amountReceived: (payload.amount + cardFee).toFixed(2),
+              paidAt: new Date().toISOString(),
+              reference: payload.reference || null,
+              note: payload.note || null,
+              receivedByName: 'Dev Preview',
+            };
+            const updated = {
+              ...devPaymentsMap,
+              [devPaymentTarget.id]: [...existing, nextRec],
+            };
+            setDevPaymentsMap(updated);
+            try {
+              window.localStorage.setItem(DEV_PAYMENTS_STORAGE_KEY, JSON.stringify(updated));
+            } catch {
+              // ignore storage quota errors
+            }
+            showToast({
+              type: 'success',
+              title: isEn
+                ? `Saved Demo Payment #${nextRec.roundNo}`
+                : `บันทึกงวดทดสอบรอบที่ ${nextRec.roundNo} แล้ว (ลองกดปุ่ม PDF เพื่อดูยอด Deposit ได้เลย!)`,
+            });
+          }}
+        />
+      )}
     </div>
   );
 };

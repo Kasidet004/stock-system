@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { api } from '../lib/api';
 import { ImageUploadField } from './ImageUploadField';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { CustomSelect } from './ui/CustomSelect';
 import type { InventoryMetadata } from '../types';
 import {
   X,
@@ -346,15 +347,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     <label className="flex items-center justify-between h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <span>{t.prodAddItemTypeLabel}</span>
                     </label>
-                    <select
+                    <CustomSelect
                       value={formData.itemType}
-                      onChange={(e) => handleItemTypeChange(e.target.value)}
-                      className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
-                    >
-                      <option value="part">{t.prodItemTypePart}</option>
-                      <option value="tool">{t.prodItemTypeTool}</option>
-                      <option value="product">{t.prodItemTypeProduct}</option>
-                    </select>
+                      onChange={(val) => handleItemTypeChange(val)}
+                      options={[
+                        { value: 'part', label: t.prodItemTypePart },
+                        { value: 'tool', label: t.prodItemTypeTool },
+                        { value: 'product', label: t.prodItemTypeProduct },
+                      ]}
+                    />
                   </div>
 
                   <div>
@@ -362,21 +363,21 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       <span>{t.prodAddReturnPolicyLabel}</span>
                       <span className="text-[10px] text-slate-400 font-normal">{t.prodAddReturnPolicyHint}</span>
                     </label>
-                    <select
+                    <CustomSelect
                       value={formData.returnPolicy}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setFormData({
                           ...formData,
-                          returnPolicy: e.target.value as 'none' | 'partial' | 'full' | 'container_only',
+                          returnPolicy: val as 'none' | 'partial' | 'full' | 'container_only',
                         })
                       }
-                      className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
-                    >
-                      <option value="none">{t.prodReturnPolicyOptNone}</option>
-                      <option value="partial">{t.prodReturnPolicyOptPartial}</option>
-                      <option value="full">{t.prodReturnPolicyOptFull}</option>
-                      <option value="container_only">{t.prodReturnPolicyOptContainerOnly}</option>
-                    </select>
+                      options={[
+                        { value: 'none', label: t.prodReturnPolicyOptNone },
+                        { value: 'partial', label: t.prodReturnPolicyOptPartial },
+                        { value: 'full', label: t.prodReturnPolicyOptFull },
+                        { value: 'container_only', label: t.prodReturnPolicyOptContainerOnly },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -385,18 +386,16 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                     <span>{isEn ? 'Company' : 'สังกัดบริษัท (Company)'}</span> <span className="text-rose-500">*</span>
                   </label>
-                  <select
-                    required
+                  <CustomSelect
                     value={formData.companyId}
-                    onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
-                    className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all font-medium"
-                  >
-                    {meta?.companies?.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} - {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, companyId: val })}
+                    options={(meta?.companies || []).map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                      badge: c.code,
+                      badgeTone: 'sky',
+                    }))}
+                  />
                 </div>
 
                 {/* Category, Unit, Brand */}
@@ -405,54 +404,42 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <span>{t.prodAddCategory}</span> <span className="text-rose-500">*</span>
                     </label>
-                    <select
-                      required
+                    <CustomSelect
                       value={formData.categoryId}
-                      onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                      className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
-                    >
-                      {meta?.categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, categoryId: val })}
+                      options={(meta?.categories || []).map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                      }))}
+                    />
                   </div>
 
                   <div>
                     <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <span>{t.prodAddUnit}</span> <span className="text-rose-500">*</span>
                     </label>
-                    <select
-                      required
+                    <CustomSelect
                       value={formData.unitId}
-                      onChange={(e) => setFormData({ ...formData, unitId: e.target.value })}
-                      className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
-                    >
-                      {meta?.units.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name} ({u.abbreviation})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, unitId: val })}
+                      options={(meta?.units || []).map((u) => ({
+                        value: u.id,
+                        label: `${u.name} (${u.abbreviation})`,
+                      }))}
+                    />
                   </div>
 
                   <div>
                     <label className="flex items-center gap-1.5 h-5 mb-1.5 text-xs font-semibold text-slate-700">
                       <span>{t.prodAddBrand}</span> <span className="text-rose-500">*</span>
                     </label>
-                    <select
-                      required
+                    <CustomSelect
                       value={formData.brandId}
-                      onChange={(e) => setFormData({ ...formData, brandId: e.target.value })}
-                      className="w-full h-10 px-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
-                    >
-                      {meta?.brands.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, brandId: val })}
+                      options={(meta?.brands || []).map((b) => ({
+                        value: b.id,
+                        label: b.name,
+                      }))}
+                    />
                   </div>
                 </div>
 

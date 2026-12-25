@@ -23,6 +23,7 @@ import {
 import { ProductCombobox } from './ProductCombobox';
 import { AddProductModal } from './AddProductModal';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { CustomSelect } from './ui/CustomSelect';
 
 export interface ReceiveItemRow {
   rowId: string;
@@ -597,22 +598,18 @@ export const ReceiveStockModal: React.FC<ReceiveStockModalProps> = ({
                       </label>
                       {loadingMeta && <RefreshCw className="w-3 h-3 animate-spin text-sky-600 shrink-0" />}
                     </div>
-                    <select
+                    <CustomSelect
                       value={selectedWarehouseId}
-                      onChange={(e) => setSelectedWarehouseId(e.target.value)}
+                      onChange={(val) => setSelectedWarehouseId(val)}
                       disabled={submitting || loadingMeta}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200/90 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all bg-white text-slate-800"
-                    >
-                      {meta?.warehouses ? (
-                        meta.warehouses.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name} ({w.code})
-                          </option>
-                        ))
-                      ) : (
-                        <option value="">{t.loading}</option>
-                      )}
-                    </select>
+                      placeholder={t.loading}
+                      options={(meta?.warehouses || []).map((w) => ({
+                        value: w.id,
+                        label: w.name,
+                        badge: w.code,
+                        badgeTone: 'slate',
+                      }))}
+                    />
                   </div>
                 </div>
 
