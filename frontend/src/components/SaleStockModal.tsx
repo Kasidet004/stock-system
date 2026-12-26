@@ -428,7 +428,8 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
     ? round2(rawSubtotal * (totalDiscountPct / 100))
     : round2(lineComputations.reduce((acc, r) => acc + r.lineDiscAmt, 0));
   const netSubtotal = round2(Math.max(0, rawSubtotal - totalDiscountAmount));
-  const creditCardFee = paymentMethod === 'credit' ? round2(netSubtotal * 0.03) : 0;
+  const creditCardFee =
+    paymentTiming === 'immediate' && paymentMethod === 'credit' ? round2(netSubtotal * 0.03) : 0;
   const grandTotal = round2(netSubtotal + creditCardFee);
 
   // Track cumulative requested quantity per productId across all rows
@@ -546,7 +547,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
         customerPhone: customerPhone.trim() || undefined,
         customerTaxId: customerTaxId.trim() || undefined,
         customerAddress: customerAddress.trim() || undefined,
-        paymentMethod,
+        paymentMethod: paymentTiming === 'immediate' ? paymentMethod : undefined,
         creditDays: payloadCreditDays,
         dueAt: payloadDueAt,
         discountPercent: usingTotalDiscount ? totalDiscountPct : undefined,
@@ -834,7 +835,7 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                             : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        {isEn ? 'Credit Term (Days)' : 'ขอเครดิต (ยืดวันจ่าย)'}
+                        {isEn ? 'Credit / Deposit' : 'ขอเครดิต / แบ่งจ่าย (Deposit)'}
                       </button>
                     </div>
                   </div>
@@ -954,33 +955,44 @@ export const SaleStockModal: React.FC<SaleStockModalProps> = ({
                       <CreditCard className="w-3.5 h-3.5 text-slate-400" />
                       <span>{t.salePaymentMethod}</span>
                     </label>
-                    <CustomSelect
-                      value={paymentMethod}
-                      onChange={(val) => setPaymentMethod(val as 'cash' | 'transfer' | 'credit')}
-                      disabled={submitting}
-                      options={[
-                        {
-                          value: 'cash',
-                          label: isEn ? 'Cash' : 'เงินสด (Cash)',
-                          sublabel: isEn ? 'Direct cash payment' : 'รับชำระด้วยเงินสด',
-                          icon: <Banknote className="w-4 h-4" />,
-                        },
-                        {
-                          value: 'transfer',
-                          label: isEn ? 'Bank Transfer' : 'โอนเงิน (Transfer)',
-                          sublabel: isEn ? 'Transfer to company bank account' : 'โอนเข้าบัญชีธนาคารบริษัท',
-                          icon: <Landmark className="w-4 h-4" />,
-                        },
-                        {
-                          value: 'credit',
-                          label: isEn ? 'Credit Card' : 'บัตรเครดิต (Credit Card)',
-                          sublabel: isEn ? '3% surcharge applied on net total' : 'คิดค่าธรรมเนียมเพิ่มจากยอดสุทธิ',
-                          badge: '+3%',
-                          badgeTone: 'amber',
-                          icon: <CreditCard className="w-4 h-4" />,
-                        },
-                      ]}
-                    />
+                    {paymentTiming === 'immediate' ? (
+                      <CustomSelect
+                        value={paymentMethod}
+                        onChange={(val) => setPaymentMethod(val as 'cash' | 'transfer' | 'credit')}
+                        disabled={submitting}
+                        options={[
+                          {
+                            value: 'cash',
+                            label: isEn ? 'Cash' : 'เงินสด (Cash)',
+                            sublabel: isEn ? 'Direct cash payment' : 'รับชำระด้วยเงินสด',
+                            icon: <Banknote className="w-4 h-4" />,
+                          },
+                          {
+                            value: 'transfer',
+                            label: isEn ? 'Bank Transfer' : 'โอนเงิน (Transfer)',
+                            sublabel: isEn ? 'Transfer to company bank account' : 'โอนเข้าบัญชีธนาคารบริษัท',
+                            icon: <Landmark className="w-4 h-4" />,
+                          },
+                          {
+                            value: 'credit',
+                            label: isEn ? 'Credit Card' : 'บัตรเครดิต (Credit Card)',
+                            sublabel: isEn ? '3% surcharge applied on net total' : 'คิดค่าธรรมเนียมเพิ่มจากยอดสุทธิ',
+                            badge: '+3%',
+                            badgeTone: 'amber',
+                            icon: <CreditCard className="w-4 h-4" />,
+                          },
+                        ]}
+                      />
+                    ) : (
+                      <div className="w-full h-10 px-3 rounded-xl bg-sky-50/70 border border-sky-200/80 text-sky-800 text-xs flex items-center gap-2">
+                        <CalendarClock className="w-3.5 h-3.5 shrink-0 text-sky-600" />
+                        <span className="truncate font-medium">
+                          {isEn
+                            ? 'Selected per round on Deposit payment'
+                            : 'เลือกช่องทางรายงวดตอนรับชำระ (Deposit)'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 

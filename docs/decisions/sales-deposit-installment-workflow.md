@@ -41,9 +41,19 @@ flowchart TD
    - `Invoice Total` (มูลค่าบิลจริง) = คงที่ตลอด เพื่อความถูกต้องของรายงานยอดขาย
    - `Paid / Deposit Total` = ผลรวมยอดที่รับชำระแล้วทุกงวด (ที่ไม่ถูกยกเลิก)
    - `Balance Due` = `Invoice Total - Paid Total` (ลดลงเรื่อยๆ จนถึง `0.00` เมื่อชำระครบ)
-3. **ค่าธรรมเนียมบัตรเครดิต (`+3%`):**
-   - คำนวณแยกตามงวด เฉพาะงวดที่ลูกค้าเลือกจ่ายด้วย **`credit` (บัตรเครดิต)** (`cardFee = round2(amount * 0.03)`)
-   - งวดที่จ่ายด้วย `cash` หรือ `transfer` ไม่คิดค่าธรรมเนียม 3%
+3. **ค่าธรรมเนียมบัตรเครดิต (`+3%`) และกรณีจ่ายผสมหลายช่องทาง:**
+   - **สำคัญ (ป้องกันคิดค่าบัตรซ้ำ 2 รอบ):** ยอดหนี้ตั้งต้นของระบบแบ่งจ่ายต้องยึด **`netTotal` (ยอดสุทธิก่อนค่าบัตร)** เป็นหลัก แล้วค่อยคำนวณค่าธรรมเนียม `+3%` **แยกเฉพาะงวดที่รูดบัตรจริง** (`cardFee = round2(amount * 0.03)`) เพื่อไม่ให้เกิดกรณีบวก 3% ซ้ำซ้อนกับ `cardFeeAmount` ระดับใบขายเดิม
+   - ค่าธรรมเนียมบัตรเป็นค่าชาร์จเพิ่มแยกต่างหาก (`amountReceived = amount + cardFee`) **ไม่ได้นำมาหักยอดบิลสินค้า**
+   - งวดที่จ่ายด้วย `cash` หรือ `transfer` ไม่คิดค่าธรรมเนียม 3% (`cardFee = 0.00`)
+   - **ตัวอย่างจ่ายผสม (ค่าสินค้าสุทธิ `netTotal = 10,000.00`):**
+
+| รอบ | ช่องทาง | ยอดหักบิล (`amount`) | ค่าบัตร 3% (`cardFee`) | เงินที่รับจริง (`amountReceived`) | คงเหลือ (`balanceDue`) |
+|---|---|---:|---:|---:|---:|
+| `#1` | โอนเงิน (`transfer`) | `3,000.00` | `0.00` | `3,000.00` | `7,000.00` |
+| `#2` | บัตรเครดิต (`credit`) | `4,000.00` | `120.00` | `4,120.00` | `3,000.00` |
+| `#3` | เงินสด (`cash`) | `3,000.00` | `0.00` | `3,000.00` | `0.00` (ชำระครบ) |
+| **รวม** | | **`10,000.00`** | **`120.00`** | **`10,120.00`** | **`0.00`** |
+
 4. **การแก้ไขกรณีคีย์ผิด (Audit Trail):**
    - ห้ามลบแถวประวัติการรับเงินทิ้ง ให้ใช้การ **กลับรายการ (`reverse`)** เพื่อให้บัญชีตรวจสอบย้อนหลังได้ครบ
 
@@ -55,16 +65,27 @@ flowchart TD
 
 | Method | Path | หน้าที่ |
 |---|---|---|
-| `GET` | `/api/v1/ems/inventory/sales/:id/payments` | ดึงประวัติการรับชำระทุกงวด (พร้อม `receiptNo`) + สรุป `paidTotal`, `balanceDue`, `paymentStatus` |
+| `GET` | `/api/v1/ems/inventory/sales/:id/payments` | ดึงประวัติการรับชำระทุกงวด (พร้อม `receiptNo`, `receivedByName`) + สรุป `paidTotal`, `balanceDue`, `paymentStatus` |
 | `POST` | `/api/v1/ems/inventory/sales/:id/payments` | บันทึกรับเงินงวดใหม่ (`{ amount, paymentMethod, paidAt?, reference?, note? }`) → คืน `receiptNo` สำหรับออก PDF ใบ Deposit งวดนั้น |
 | `POST` | `/api/v1/ems/inventory/sales/:id/payments/:paymentId/reverse` | กลับรายการรับเงินกรณีบันทึกผิด (`{ remark }`) |
+
+- **ฟิลด์สรุปเพิ่มเติมที่ควรคืนมากับ `GET /inventory/sales` และ `GET /inventory/sales/:id`:**
+  - `paymentStatus`: `'unpaid' | 'partially_paid' | 'paid'`
+  - `paidTotal`: ยอดหักบิลสะสมทั้งหมดที่ไม่ถูกกลับรายการ *(ใช้แสดงช่อง `Deposit` บน PDF ใบแจ้งหนี้หลักอัตโนมัติ)*
+  - `balanceDue`: ยอดคงเหลือค้างชำระ (`netTotal - paidTotal`)
+  - `paymentCount`: จำนวนงวดที่ชำระแล้ว (`0..5`)
+- **กฎ Validation & Permission ฝั่ง Backend:**
+  - บันทึกรับชำระได้เฉพาะใบขายสถานะ `approved` เท่านั้น
+  - ห้ามเกิน 5 รอบ (`round_no <= 5`), ยอด `> 0` และ `<= balanceDue`, รอบที่ 5 บังคับ `amount === balanceDue`
+  - ตรวจสิทธิ์ก่อนรับชำระ/กลับรายการ (เช่น `requisitions.approve` หรือสิทธิ์ฝ่ายบัญชี)
 
 ---
 
 ## 4. สถานะฝั่ง Frontend (วางโครงรอไว้แล้ว ไม่กระทบ Production)
 
-- **Types:** `SalePaymentStatus`, `SalePaymentRecord`, `RecordSalePaymentPayload`, `SalePaymentSummary` ใน `frontend/src/types.ts`
-- **UI Skeleton:** `frontend/src/components/RecordPaymentModal.tsx` (พร้อมแถบความคืบหน้าการชำระ, คำนวณยอดคงเหลือ + ค่าบัตร 3% รายงวด, ล็อกปิดยอดเต็มเมื่อถึงรอบที่ 5, และตารางประวัติการรับเงิน — ยังไม่เปิดปุ่มบนหน้าจอจริงจนกว่า Backend จะพร้อม)
+- **Types:** `SalePaymentStatus`, `SalePaymentRecord` (รวม `receiptNo`), `RecordSalePaymentPayload`, `SalePaymentSummary` ใน `frontend/src/types.ts`
+- **UI Skeleton:** `frontend/src/components/RecordPaymentModal.tsx` (แถบความคืบหน้า, คำนวณยอดคงเหลือ + ค่าบัตร 3% รายงวด, ล็อกปิดยอดเต็มเมื่อถึงรอบที่ 5, ตารางประวัติการรับเงินพร้อมปุ่ม **`PDF`** รายงวด — ปิดซ่อนใน Production ด้วย `import.meta.env.DEV`)
+- **PDF ใบรับเงินมัดจำรายงวด:** `openDepositReceiptPdfPreview()` ใน `frontend/src/lib/invoicePdf.ts` (ฟอร์ม A4 `DEPOSIT RECEIPT` รองรับ `ORIGINAL` + `COPY` 2 หน้า พร้อมข้อมูลบริษัท, เลข `receiptNo`, รอบที่จ่าย, ค่าบัตร 3% และบัญชีธนาคารทั้ง 3 บริษัท)
 
 ---
 

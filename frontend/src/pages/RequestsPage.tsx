@@ -12,12 +12,16 @@ import type {
   InventoryCompanyItem,
   Product,
   SalePaymentRecord,
+  SalePaymentSummary,
   RecordSalePaymentPayload,
 } from '../types';
 import { AuthImage } from '../components/ImageUploadField';
 import { SaleStockModal } from '../components/SaleStockModal';
 import { RecordPaymentModal } from '../components/RecordPaymentModal';
-import { openSaleInvoicePdfPreview } from '../lib/invoicePdf';
+import {
+  openSaleInvoicePdfPreview,
+  openDepositReceiptPdfPreview,
+} from '../lib/invoicePdf';
 import FilterToolbar, {
   type FilterChip,
 } from '@/components/ui/filter-toolbar';
@@ -41,19 +45,6 @@ import {
   Printer,
   Coins,
 } from 'lucide-react';
-
-const IS_DEV_MODE = import.meta.env.DEV;
-const DEV_PAYMENTS_STORAGE_KEY = 'cirrus_dev_demo_sale_payments_v1';
-
-function loadDevDemoPayments(): Record<string, SalePaymentRecord[]> {
-  if (!IS_DEV_MODE) return {};
-  try {
-    const raw = window.localStorage.getItem(DEV_PAYMENTS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, SalePaymentRecord[]>) : {};
-  } catch {
-    return {};
-  }
-}
 
 interface RequestsPageProps {
   initialStatus?: string;
@@ -106,11 +97,10 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [companiesCache, setCompaniesCache] = useState<InventoryCompanyItem[]>([]);
  
-  // DEV-only Deposit payment prototype state (stripped in production builds)
-  const [devPaymentsMap, setDevPaymentsMap] = useState<Record<string, SalePaymentRecord[]>>(() =>
-    loadDevDemoPayments(),
-  );
-  const [devPaymentTarget, setDevPaymentTarget] = useState<InventoryRequestRecord | null>(null);
+  // Deposit / Installment payment modal state (live /inventory/sales/:id/payments API)
+  const [paymentTarget, setPaymentTarget] = useState<InventoryRequestRecord | null>(null);
+  const [paymentSummary, setPaymentSummary] = useState<SalePaymentSummary | null>(null);
+  const [loadingPayments, setLoadingPayments] = useState<boolean>(false);
 
   const loadReqIdRef = useRef(0);
   const detailReqIdRef = useRef(0);
@@ -376,10 +366,8 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
       const matchedComp = detail.companyId
         ? companies.find((c) => c.id === detail.companyId) || null
         : null;
-      const devPaid = IS_DEV_MODE
-        ? (devPaymentsMap[detail.id] || []).reduce((sum, p) => sum + Number(p.amount || 0), 0)
-        : 0;
-      openSaleInvoicePdfPreview(detail, matchedComp, devPaid > 0 ? { depositPaid: devPaid } : undefined);
+      const paidAmt = Number(detail.paidTotal ?? 0);
+      openSaleInvoicePdfPreview(detail, matchedComp, paidAmt > 0 ? { depositPaid: paidAmt } : undefined);
     } catch (err) {
       setError(
         err instanceof Error
@@ -388,6 +376,26 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
       );
     } finally {
       setActionLoading(null);
+    }
+  };
+
+  const handleOpenPaymentModal = async (rec: InventoryRequestRecord) => {
+    setPaymentTarget(rec);
+    setPaymentSummary(null);
+    setLoadingPayments(true);
+    setError(null);
+    try {
+      const summary = await api.listSalePayments(rec.id);
+      setPaymentSummary(summary);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn ? 'Failed to load payment history' : 'โหลดประวัติการรับชำระไม่สำเร็จ',
+      );
+      setPaymentTarget(null);
+    } finally {
+      setLoadingPayments(false);
     }
   };
 
@@ -971,38 +979,41 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                               </button>
                             )}
 
-                            {IS_DEV_MODE && rec.kind === 'sale' && rec.status === 'approved' && (() => {
-                              const devPays = devPaymentsMap[rec.id] || [];
-                              const devPaidSum = devPays.reduce((s, p) => s + Number(p.amount || 0), 0);
-                              const invTotal = Number(rec.totals?.grandTotal ?? 0);
-                              const isDevPaidFull = invTotal > 0 && devPaidSum >= invTotal - 0.005;
+                            {rec.kind === 'sale' && rec.status === 'approved' && (() => {
+                              const payCount = Number(rec.paymentCount ?? 0);
+                              const isPaidFull =
+                                rec.paymentStatus === 'paid' ||
+                                (rec.balanceDue !== undefined &&
+                                  rec.balanceDue !== null &&
+                                  Number(rec.balanceDue) <= 0.005 &&
+                                  Number(rec.totals?.netTotal ?? rec.totals?.grandTotal ?? 0) > 0);
                               return (
                                 <button
                                   type="button"
                                   disabled={actionLoading !== null}
-                                  onClick={() => setDevPaymentTarget(rec)}
+                                  onClick={() => void handleOpenPaymentModal(rec)}
                                   title={
-                                    isDevPaidFull
-                                      ? isEn ? 'Paid in full — click to view payment history' : 'ชำระครบแล้ว — คลิกเพื่อดูประวัติการรับเงิน'
-                                      : isEn ? 'DEV-only Deposit Payment Test' : 'ทดสอบรับชำระเงิน / Deposit (เฉพาะเครื่อง Local)'
+                                    isPaidFull
+                                      ? isEn ? 'Paid in full — click to view receipts' : 'ชำระครบแล้ว — คลิกเพื่อดูประวัติและพิมพ์ใบเสร็จมัดจำ'
+                                      : isEn ? 'Record / View Deposit Payments' : 'บันทึกรับชำระเงิน / มัดจำ (Deposit)'
                                   }
                                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-semibold text-[11px] cursor-pointer disabled:opacity-50 ${
-                                    isDevPaidFull
+                                    isPaidFull
                                       ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                                       : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
                                   }`}
                                 >
-                                  {isDevPaidFull ? (
+                                  {isPaidFull ? (
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                   ) : (
                                     <Coins className="w-3.5 h-3.5" />
                                   )}
                                   <span>
-                                    {isDevPaidFull
+                                    {isPaidFull
                                       ? isEn
-                                        ? `Paid (${devPays.length})`
-                                        : `ชำระครบแล้ว (${devPays.length} รอบ)`
-                                      : `${isEn ? 'Deposit (Dev)' : 'รับชำระ (Dev)'}${devPays.length > 0 ? ` (${devPays.length}/5)` : ''}`}
+                                        ? `Paid${payCount > 0 ? ` (${payCount})` : ''}`
+                                        : `ชำระครบแล้ว${payCount > 0 ? ` (${payCount} รอบ)` : ''}`
+                                      : `${isEn ? 'Deposit' : 'รับชำระ'}${payCount > 0 ? ` (${payCount}/5)` : ''}`}
                                   </span>
                                 </button>
                               );
@@ -1403,6 +1414,28 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                             ฿{Number(selectedDetail.totals.grandTotal).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </span>
                         </div>
+                        {selectedDetail.status === 'approved' &&
+                          selectedDetail.paidTotal !== undefined &&
+                          selectedDetail.paidTotal !== null && (
+                            <div className="pt-1.5 border-t border-sky-200/70 space-y-1 text-xs">
+                              <div className="flex items-center justify-between text-emerald-700">
+                                <span>
+                                  {isEn
+                                    ? `Paid / Deposit (${selectedDetail.paymentCount ?? 0} round(s))`
+                                    : `รับชำระ / มัดจำแล้ว (${selectedDetail.paymentCount ?? 0} รอบ)`}
+                                </span>
+                                <span className="font-mono font-semibold tabular-nums">
+                                  ฿{Number(selectedDetail.paidTotal).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between text-slate-700 font-semibold">
+                                <span>{isEn ? 'Balance Due' : 'ยอดคงเหลือค้างชำระ'}</span>
+                                <span className="font-mono tabular-nums">
+                                  ฿{Number(selectedDetail.balanceDue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </span>
+                              </div>
+                            </div>
+                          )}
                       </div>
                     )}
 
@@ -1443,6 +1476,30 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
                       >
                         <Printer className="w-4 h-4" />
                         <span>{isEn ? 'Print / PDF' : 'พิมพ์ / PDF'}</span>
+                      </button>
+                    )}
+
+                    {selectedDetail.kind === 'sale' && selectedDetail.status === 'approved' && (
+                      <button
+                        type="button"
+                        disabled={actionLoading !== null}
+                        onClick={() => void handleOpenPaymentModal(selectedDetail)}
+                        className={`px-4 py-2 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                          selectedDetail.paymentStatus === 'paid'
+                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {selectedDetail.paymentStatus === 'paid' ? (
+                          <CheckCircle2 className="w-4 h-4" />
+                        ) : (
+                          <Coins className="w-4 h-4" />
+                        )}
+                        <span>
+                          {selectedDetail.paymentStatus === 'paid'
+                            ? isEn ? 'Payment History' : 'ประวัติรับชำระ'
+                            : isEn ? 'Deposit / Payment' : 'รับชำระ / มัดจำ'}
+                        </span>
                       </button>
                     )}
 
@@ -1613,49 +1670,90 @@ export const RequestsPage: React.FC<RequestsPageProps> = ({
         editingSale={editingSale}
       />
 
-      {/* DEV-only Deposit Payment Prototype Modal (never rendered in production build) */}
-      {IS_DEV_MODE && devPaymentTarget && (
+      {/* Live Deposit / Installment Payment Modal */}
+      {paymentTarget && (
         <RecordPaymentModal
-          isOpen={Boolean(devPaymentTarget)}
-          onClose={() => setDevPaymentTarget(null)}
-          invoiceNo={devPaymentTarget.docNo}
-          customerName={devPaymentTarget.customerName || devPaymentTarget.actorName}
-          invoiceTotal={Number(devPaymentTarget.totals?.grandTotal ?? 0)}
-          payments={devPaymentsMap[devPaymentTarget.id] || []}
+          isOpen={Boolean(paymentTarget)}
+          onClose={() => {
+            setPaymentTarget(null);
+            setPaymentSummary(null);
+          }}
+          invoiceNo={paymentTarget.docNo}
+          customerName={paymentTarget.customerName || paymentTarget.actorName}
+          invoiceTotal={Number(
+            paymentSummary?.invoiceTotal ??
+              paymentTarget.totals?.netTotal ??
+              paymentTarget.totals?.grandTotal ??
+              0,
+          )}
+          payments={paymentSummary?.payments ?? []}
+          loading={loadingPayments}
+          canRecordPayment={canDeliverSale}
+          onPrintPaymentPdf={(payment) => {
+            void (async () => {
+              try {
+                const [detail, companies] = await Promise.all([
+                  api.getInventoryRequestDetail('sale', paymentTarget.id),
+                  ensureCompaniesLoaded(),
+                ]);
+                const matchedComp = detail.companyId
+                  ? companies.find((c) => c.id === detail.companyId) || null
+                  : null;
+                openDepositReceiptPdfPreview(
+                  detail,
+                  payment,
+                  paymentSummary?.payments ?? [],
+                  matchedComp,
+                );
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : isEn ? 'Failed to open deposit receipt PDF' : 'เปิดตัวอย่าง PDF ใบรับเงินมัดจำไม่สำเร็จ',
+                );
+              }
+            })();
+          }}
           onSubmitPayment={async (payload: RecordSalePaymentPayload) => {
-            const existing = devPaymentsMap[devPaymentTarget.id] || [];
-            const cardFee =
-              payload.paymentMethod === 'credit'
-                ? Math.round(payload.amount * 0.03 * 100) / 100
-                : 0;
-            const nextRec: SalePaymentRecord = {
-              id: `dev-pay-${Date.now()}`,
-              saleId: devPaymentTarget.id,
-              roundNo: existing.length + 1,
-              amount: payload.amount.toFixed(2),
-              paymentMethod: payload.paymentMethod,
-              cardFeeAmount: cardFee.toFixed(2),
-              amountReceived: (payload.amount + cardFee).toFixed(2),
-              paidAt: new Date().toISOString(),
-              reference: payload.reference || null,
-              note: payload.note || null,
-              receivedByName: 'Dev Preview',
-            };
-            const updated = {
-              ...devPaymentsMap,
-              [devPaymentTarget.id]: [...existing, nextRec],
-            };
-            setDevPaymentsMap(updated);
-            try {
-              window.localStorage.setItem(DEV_PAYMENTS_STORAGE_KEY, JSON.stringify(updated));
-            } catch {
-              // ignore storage quota errors
+            const saved = await api.recordSalePayment(paymentTarget.id, payload);
+            const [refreshedSummary] = await Promise.all([
+              api.listSalePayments(paymentTarget.id),
+              loadData(),
+            ]);
+            setPaymentSummary(refreshedSummary);
+            if (selectedDetailIdRef.current === paymentTarget.id) {
+              const refreshedDetail = await api.getInventoryRequestDetail('sale', paymentTarget.id);
+              if (selectedDetailIdRef.current === paymentTarget.id) {
+                setSelectedDetail(refreshedDetail);
+              }
             }
+            onStatusChanged?.();
             showToast({
               type: 'success',
               title: isEn
-                ? `Saved Demo Payment #${nextRec.roundNo}`
-                : `บันทึกงวดทดสอบรอบที่ ${nextRec.roundNo} แล้ว (ลองกดปุ่ม PDF เพื่อดูยอด Deposit ได้เลย!)`,
+                ? `Payment #${saved.roundNo} recorded${saved.receiptNo ? ` (${saved.receiptNo})` : ''}`
+                : `บันทึกรับชำระรอบที่ ${saved.roundNo} เรียบร้อยแล้ว${saved.receiptNo ? ` (${saved.receiptNo})` : ''}`,
+            });
+          }}
+          onReversePayment={async (payment: SalePaymentRecord, remark?: string) => {
+            await api.reverseSalePayment(paymentTarget.id, payment.id, remark);
+            const [refreshedSummary] = await Promise.all([
+              api.listSalePayments(paymentTarget.id),
+              loadData(),
+            ]);
+            setPaymentSummary(refreshedSummary);
+            if (selectedDetailIdRef.current === paymentTarget.id) {
+              const refreshedDetail = await api.getInventoryRequestDetail('sale', paymentTarget.id);
+              if (selectedDetailIdRef.current === paymentTarget.id) {
+                setSelectedDetail(refreshedDetail);
+              }
+            }
+            onStatusChanged?.();
+            showToast({
+              type: 'info',
+              title: isEn
+                ? `Payment #${payment.roundNo} reversed`
+                : `กลับรายการรับชำระรอบที่ ${payment.roundNo} เรียบร้อยแล้ว`,
             });
           }}
         />

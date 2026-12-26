@@ -616,6 +616,10 @@ export interface InventoryRequestRecord {
   discountPercent?: string | null;
   totals?: SaleTotals | null;
   deliveredAt?: string | null;
+  paymentStatus?: SalePaymentStatus | null;
+  paidTotal?: string | null;
+  balanceDue?: string | null;
+  paymentCount?: number | null;
   note?: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'expired' | string;
   createdAt: string;
@@ -809,13 +813,14 @@ export interface VesselLookupItem {
   vesselAbbreviation: string | null;
 }
 
-// Deposit / Installment Payments (max 5 rounds — scaffolded for upcoming /inventory/sales/:id/payments API)
+// Deposit / Installment Payments (max 5 rounds — /inventory/sales/:id/payments)
 export type SalePaymentStatus = 'unpaid' | 'partially_paid' | 'paid' | 'overdue';
 
 export interface SalePaymentRecord {
   id: string;
   saleId: string;
   roundNo: number;
+  receiptNo?: string | null;
   amount: string;
   paymentMethod: 'cash' | 'transfer' | 'credit';
   cardFeeAmount: string;

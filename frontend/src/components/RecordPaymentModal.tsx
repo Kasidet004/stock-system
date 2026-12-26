@@ -15,6 +15,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Receipt,
+  Printer,
+  RotateCcw,
+  RefreshCw,
 } from 'lucide-react';
 
 export const MAX_DEPOSIT_ROUNDS = 5;
@@ -37,12 +40,16 @@ export interface RecordPaymentModalProps {
   customerName: string;
   invoiceTotal: number;
   payments: SalePaymentRecord[];
+  loading?: boolean;
+  canRecordPayment?: boolean;
   onSubmitPayment: (payload: RecordSalePaymentPayload) => Promise<void>;
+  onReversePayment?: (payment: SalePaymentRecord, remark?: string) => Promise<void>;
+  onPrintPaymentPdf?: (payment: SalePaymentRecord) => void;
 }
 
 /**
- * Scaffolded modal for recording Deposit / Installment payments (up to 5 rounds).
- * Ready to wire into RequestsPage once Backend exposes POST /inventory/sales/:id/payments.
+ * Modal for recording Deposit / Installment payments (up to 5 rounds),
+ * viewing payment history, printing per-round Deposit Receipt PDFs, and reversing mistaken entries.
  */
 export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   isOpen,
@@ -51,12 +58,23 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   customerName,
   invoiceTotal,
   payments,
+  loading = false,
+  canRecordPayment = true,
   onSubmitPayment,
+  onReversePayment,
+  onPrintPaymentPdf,
 }) => {
   const { language, locale } = useLanguage();
   const isEn = language === 'en';
 
-  const activePayments = payments.filter((p) => !p.reversesPaymentId);
+  const reversalByTargetId = new Map<string, SalePaymentRecord>();
+  for (const p of payments) {
+    if (p.reversesPaymentId) {
+      reversalByTargetId.set(p.reversesPaymentId, p);
+    }
+  }
+  const originalPayments = payments.filter((p) => !p.reversesPaymentId && Number(p.amount) > 0);
+  const activePayments = originalPayments.filter((p) => !reversalByTargetId.has(p.id));
   const roundsUsed = activePayments.length;
   const nextRound = roundsUsed + 1;
   const paidTotal = round2(
@@ -74,6 +92,9 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   const [note, setNote] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<SalePaymentRecord | null>(null);
+  const [reverseRemark, setReverseRemark] = useState<string>('');
+  const [reversing, setReversing] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -81,6 +102,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
     setReference('');
     setNote('');
     setPaymentMethod('transfer');
+    setReverseTarget(null);
+    setReverseRemark('');
     setAmount(isFinalRound ? balanceDue.toFixed(2) : '');
   }, [isOpen, isFinalRound, balanceDue]);
 
@@ -136,7 +159,9 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
         reference: reference.trim() || undefined,
         note: note.trim() || undefined,
       });
-      onClose();
+      setAmount('');
+      setReference('');
+      setNote('');
     } catch (err) {
       setError(
         err instanceof Error
@@ -147,6 +172,27 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmReverse = async () => {
+    if (!reverseTarget || !onReversePayment || reversing) return;
+    setError(null);
+    setReversing(true);
+    try {
+      await onReversePayment(reverseTarget, reverseRemark.trim() || undefined);
+      setReverseTarget(null);
+      setReverseRemark('');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Failed to reverse payment'
+            : 'กลับรายการรับชำระเงินไม่สำเร็จ',
+      );
+    } finally {
+      setReversing(false);
     }
   };
 
@@ -237,7 +283,12 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
           </div>
 
           {/* Payment Input Form */}
-          {isFullyPaid ? (
+          {loading ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
+              {isEn ? 'Loading payment history...' : 'กำลังโหลดประวัติการรับชำระ...'}
+            </div>
+          ) : isFullyPaid ? (
             <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
               <span className="font-semibold">
@@ -245,6 +296,12 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                   ? 'This invoice has been paid in full (Balance Due = ฿0.00).'
                   : 'ใบแจ้งหนี้นี้รับชำระครบเต็มจำนวนแล้ว (ยอดคงเหลือ ฿0.00)'}
               </span>
+            </div>
+          ) : !canRecordPayment ? (
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-xs">
+              {isEn
+                ? 'View-only mode: you do not have permission to record new payments.'
+                : 'โหมดดูข้อมูลอย่างเดียว: บัญชีของคุณไม่มีสิทธิ์บันทึกรับชำระเงิน'}
             </div>
           ) : (
             <form id="record-payment-form" onSubmit={handleSubmit} className="space-y-4">
@@ -371,8 +428,66 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             </form>
           )}
 
+          {/* Inline Reverse Confirmation */}
+          {reverseTarget && (
+            <div className="p-3.5 rounded-xl bg-rose-50/90 border border-rose-200 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>
+                    {isEn
+                      ? `Reverse Payment #${reverseTarget.roundNo} (฿${Number(reverseTarget.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })})`
+                      : `ยืนยันกลับรายการรอบที่ #${reverseTarget.roundNo} (฿${Number(reverseTarget.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })})`}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  disabled={reversing}
+                  onClick={() => {
+                    setReverseTarget(null);
+                    setReverseRemark('');
+                  }}
+                  className="text-rose-400 hover:text-rose-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <input
+                type="text"
+                disabled={reversing}
+                value={reverseRemark}
+                onChange={(e) => setReverseRemark(e.target.value)}
+                placeholder={isEn ? 'Reason for reversal (optional)...' : 'เหตุผลในการกลับรายการ (เช่น คีย์ยอดผิด)...'}
+                className="w-full h-9 px-3 text-xs bg-white border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={reversing}
+                  onClick={() => {
+                    setReverseTarget(null);
+                    setReverseRemark('');
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 cursor-pointer"
+                >
+                  {isEn ? 'Cancel' : 'ยกเลิก'}
+                </button>
+                <button
+                  type="button"
+                  disabled={reversing}
+                  onClick={() => void handleConfirmReverse()}
+                  className="px-3.5 py-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg disabled:opacity-50 cursor-pointer"
+                >
+                  {reversing
+                    ? isEn ? 'Reversing...' : 'กำลังกลับรายการ...'
+                    : isEn ? 'Confirm Reverse' : 'ยืนยันกลับรายการ'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Payment History */}
-          {activePayments.length > 0 && (
+          {!loading && originalPayments.length > 0 && (
             <div className="space-y-2">
               <h4 className="text-xs font-bold text-slate-700">
                 {isEn ? 'Payment History' : 'ประวัติการรับชำระเงิน'}
@@ -381,25 +496,92 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-500 font-semibold">
                     <tr>
-                      <th className="px-3 py-2">{isEn ? 'Round' : 'รอบ'}</th>
+                      <th className="px-3 py-2">{isEn ? 'Round' : 'รอบ / เลขใบเสร็จ'}</th>
                       <th className="px-3 py-2">{isEn ? 'Date' : 'วันที่'}</th>
                       <th className="px-3 py-2">{isEn ? 'Method' : 'ช่องทาง'}</th>
                       <th className="px-3 py-2 text-right">{isEn ? 'Amount' : 'ยอดหักบิล'}</th>
+                      {(onPrintPaymentPdf || (onReversePayment && canRecordPayment)) && (
+                        <th className="px-3 py-2 text-right">{isEn ? 'Actions' : 'จัดการ'}</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {activePayments.map((p) => (
-                      <tr key={p.id}>
-                        <td className="px-3 py-2 font-mono font-bold text-sky-700">#{p.roundNo}</td>
-                        <td className="px-3 py-2 font-mono text-slate-500">
-                          {new Date(p.paidAt).toLocaleDateString(locale)}
-                        </td>
-                        <td className="px-3 py-2 text-slate-700 uppercase">{p.paymentMethod}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
-                          ฿{Number(p.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                        </td>
-                      </tr>
-                    ))}
+                    {originalPayments.map((p) => {
+                      const reversalRec = reversalByTargetId.get(p.id) || null;
+                      const isRev = Boolean(reversalRec);
+                      const fee = Number(p.cardFeeAmount || 0);
+                      return (
+                        <tr key={p.id} className={isRev ? 'bg-slate-50/70' : ''}>
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className={`font-mono font-bold ${isRev ? 'line-through text-slate-400' : 'text-sky-700'}`}>
+                                #{p.roundNo}
+                              </span>
+                              {isRev && (
+                                <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-semibold">
+                                  {isEn ? 'Reversed' : 'กลับรายการ'}
+                                </span>
+                              )}
+                            </div>
+                            {p.receiptNo && (
+                              <div className="text-[10px] font-mono text-slate-400">{p.receiptNo}</div>
+                            )}
+                            {reversalRec?.note && (
+                              <div className="text-[11px] text-rose-600 mt-0.5">
+                                {isEn ? 'Reason: ' : 'เหตุผล: '}
+                                {reversalRec.note}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-slate-500 whitespace-nowrap">
+                            {new Date(p.paidAt).toLocaleDateString(locale)}
+                          </td>
+                          <td className="px-3 py-2 text-slate-700 uppercase">
+                            <div>{p.paymentMethod}</div>
+                            {fee > 0 && (
+                              <div className="text-[10px] text-amber-700 font-mono">
+                                +฿{fee.toLocaleString('en-US', { minimumFractionDigits: 2 })} (3%)
+                              </div>
+                            )}
+                          </td>
+                          <td className={`px-3 py-2 text-right font-mono font-bold whitespace-nowrap ${isRev ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                            ฿{Number(p.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </td>
+                          {(onPrintPaymentPdf || (onReversePayment && canRecordPayment)) && (
+                            <td className="px-3 py-2 text-right whitespace-nowrap">
+                              {!isRev && (
+                                <div className="inline-flex items-center gap-1">
+                                  {onPrintPaymentPdf && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onPrintPaymentPdf(p)}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-200 text-slate-700 hover:text-sky-700 font-semibold text-[11px] cursor-pointer"
+                                    >
+                                      <Printer className="w-3 h-3" />
+                                      <span>PDF</span>
+                                    </button>
+                                  )}
+                                  {onReversePayment && canRecordPayment && (
+                                    <button
+                                      type="button"
+                                      disabled={reversing || submitting}
+                                      onClick={() => {
+                                        setReverseTarget(p);
+                                        setReverseRemark('');
+                                      }}
+                                      title={isEn ? 'Reverse this payment' : 'กลับรายการรับเงินรอบนี้'}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-700 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                                    >
+                                      <RotateCcw className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -417,7 +599,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
           >
             {isEn ? 'Close' : 'ปิดหน้าต่าง'}
           </button>
-          {!isFullyPaid && (
+          {!loading && !isFullyPaid && canRecordPayment && (
             <button
               type="submit"
               form="record-payment-form"

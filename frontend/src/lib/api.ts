@@ -51,6 +51,10 @@ import type {
   SaleRejectionRecord,
   CrmClientLookupItem,
   VesselLookupItem,
+  SalePaymentStatus,
+  SalePaymentRecord,
+  RecordSalePaymentPayload,
+  SalePaymentSummary,
 } from '../types';
 import { exportProductsToXlsx } from './xlsxExport';
 
@@ -1597,6 +1601,95 @@ export const api = {
     invalidatePendingRequisitionsCache();
   },
 
+  // Deposit / Installment Payments (/inventory/sales/:id/payments)
+  async listSalePayments(saleId: string): Promise<SalePaymentSummary> {
+    const res = await request<any>(`/inventory/sales/${saleId}/payments`);
+    const rawList: any[] = Array.isArray(res?.payments)
+      ? res.payments
+      : Array.isArray(res)
+        ? res
+        : [];
+    const payments: SalePaymentRecord[] = rawList.map((p: any) => ({
+      id: String(p.id),
+      saleId: String(p.saleId ?? p.sale_id ?? saleId),
+      roundNo: Number(p.roundNo ?? p.round_no ?? 0),
+      receiptNo: p.receiptNo ?? p.receipt_no ?? null,
+      amount: String(p.amount ?? '0.00'),
+      paymentMethod: (p.paymentMethod ?? p.payment_method ?? 'transfer') as 'cash' | 'transfer' | 'credit',
+      cardFeeAmount: String(p.cardFeeAmount ?? p.card_fee_amount ?? '0.00'),
+      amountReceived: String(p.amountReceived ?? p.amount_received ?? p.amount ?? '0.00'),
+      paidAt: String(p.paidAt ?? p.paid_at ?? p.createdAt ?? p.created_at ?? new Date().toISOString()),
+      reference: p.reference ?? null,
+      note: p.note ?? p.remark ?? null,
+      receivedByName:
+        formatUserDisplayName(p.receivedByName ?? p.received_by_name, p.receivedByNickname) ||
+        p.receivedByName ||
+        null,
+      reversesPaymentId: p.reversesPaymentId ?? p.reverses_payment_id ?? null,
+    }));
+
+    const summary = res?.summary ?? {};
+    const activeCount =
+      summary.paymentCount !== undefined && summary.paymentCount !== null
+        ? Number(summary.paymentCount)
+        : payments.filter((p) => !p.reversesPaymentId && Number(p.amount) > 0).length;
+
+    return {
+      invoiceTotal: String(summary.netTotal ?? summary.invoiceTotal ?? summary.grandTotal ?? '0.00'),
+      paidTotal: String(summary.paidTotal ?? '0.00'),
+      balanceDue: String(summary.balanceDue ?? '0.00'),
+      paymentStatus: (summary.paymentStatus ?? 'unpaid') as SalePaymentStatus,
+      roundsUsed: activeCount,
+      maxRounds: 5,
+      payments,
+    };
+  },
+
+  async recordSalePayment(
+    saleId: string,
+    payload: RecordSalePaymentPayload,
+  ): Promise<SalePaymentRecord> {
+    const body: Record<string, unknown> = {
+      amount: Number(payload.amount),
+      paymentMethod: payload.paymentMethod,
+    };
+    if (payload.paidAt?.trim()) body.paidAt = payload.paidAt.trim();
+    if (payload.reference?.trim()) body.reference = payload.reference.trim();
+    if (payload.note?.trim()) body.note = payload.note.trim();
+
+    const res = await request<any>(`/inventory/sales/${saleId}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    const p = res?.payment ?? res;
+    return {
+      id: String(p?.id ?? ''),
+      saleId: String(p?.saleId ?? p?.sale_id ?? saleId),
+      roundNo: Number(p?.roundNo ?? p?.round_no ?? 1),
+      receiptNo: p?.receiptNo ?? p?.receipt_no ?? null,
+      amount: String(p?.amount ?? payload.amount.toFixed(2)),
+      paymentMethod: (p?.paymentMethod ?? p?.payment_method ?? payload.paymentMethod) as
+        | 'cash'
+        | 'transfer'
+        | 'credit',
+      cardFeeAmount: String(p?.cardFeeAmount ?? p?.card_fee_amount ?? '0.00'),
+      amountReceived: String(p?.amountReceived ?? p?.amount_received ?? payload.amount.toFixed(2)),
+      paidAt: String(p?.paidAt ?? p?.paid_at ?? p?.createdAt ?? new Date().toISOString()),
+      reference: p?.reference ?? payload.reference ?? null,
+      note: p?.note ?? payload.note ?? null,
+      receivedByName:
+        formatUserDisplayName(p?.receivedByName, p?.receivedByNickname) || p?.receivedByName || null,
+      reversesPaymentId: p?.reversesPaymentId ?? p?.reverses_payment_id ?? null,
+    };
+  },
+
+  async reverseSalePayment(saleId: string, paymentId: string, remark?: string): Promise<void> {
+    await request<any>(`/inventory/sales/${saleId}/payments/${paymentId}/reverse`, {
+      method: 'POST',
+      ...(remark && remark.trim() ? { body: JSON.stringify({ remark: remark.trim() }) } : {}),
+    });
+  },
+
   // Dashboard & Movement History
   async getDashboardStats(): Promise<DashboardStats> {
     try {
@@ -2968,6 +3061,10 @@ export const api = {
           r.discountPercent !== undefined && r.discountPercent !== null ? String(r.discountPercent) : null,
         totals: parseTotals(r),
         deliveredAt: r.deliveredAt ?? null,
+        paymentStatus: r.paymentStatus ?? null,
+        paidTotal: r.paidTotal !== undefined && r.paidTotal !== null ? String(r.paidTotal) : null,
+        balanceDue: r.balanceDue !== undefined && r.balanceDue !== null ? String(r.balanceDue) : null,
+        paymentCount: r.paymentCount !== undefined && r.paymentCount !== null ? Number(r.paymentCount) : null,
         note: r.note ?? null,
         status: String(r.status || 'pending').toLowerCase(),
         createdAt: r.createdAt || new Date().toISOString(),
@@ -3119,6 +3216,10 @@ export const api = {
           : null,
       totals,
       deliveredAt: head.deliveredAt ?? null,
+      paymentStatus: head.paymentStatus ?? null,
+      paidTotal: head.paidTotal !== undefined && head.paidTotal !== null ? String(head.paidTotal) : null,
+      balanceDue: head.balanceDue !== undefined && head.balanceDue !== null ? String(head.balanceDue) : null,
+      paymentCount: head.paymentCount !== undefined && head.paymentCount !== null ? Number(head.paymentCount) : null,
       note: head.note ?? null,
       status: String(head.status || 'pending').toLowerCase(),
       createdAt: head.createdAt || new Date().toISOString(),
